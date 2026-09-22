@@ -1,5 +1,17 @@
 {
   "permissions": {
-    "defaultMode": "auto"
-  }
+    "defaultMode": "auto",
+    "deny": ["Read(./.env)", "Read(./.env.*)", "Read(~/.aws/**)", "Read(~/.ssh/**)"]
+  },
+  "sandbox": {
+    "enabled": true,
+    "allowUnsandboxedCommands": false,
+    "filesystem": {
+      "denyRead": ["~/.aws/", "~/.ssh/", "~/.config/gh/", "~/.kube/", "~/.npmrc", "~/.pypirc"],
+      "allowRead": ["."]
+    }
+  },
+  "hooks": {
+  },
+  "enableAllProjectMcpServers": true
 }
