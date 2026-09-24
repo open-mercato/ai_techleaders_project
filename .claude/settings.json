@@ -12,6 +12,9 @@
     }
   },
   "hooks": {
+    "PreToolUse": [
+      { "matcher": "Bash", "hooks": [{ "type": "command", "command": ".claude/hooks/pre-tool-use.sh" }] }
+    ]
   },
   "enableAllProjectMcpServers": true
 }
