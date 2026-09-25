@@ -68,12 +68,10 @@ Step 4 of the parent skill already requires publishing
 anything. On top of that, in this repo:
 
 - The moment that early runbook is written, say so **in the same turn**,
-  with the full local path (e.g.
-  `/workspace/qa/Issues/ISSUE-7-accounts-and-roles/runbook.html`) and a
-  clear instruction that it should be opened/downloaded locally
-  (`file://` path, no server needed — see "Serve it over HTTP" below for
-  the clickable-in-browser alternative). Do not wait until the end of the
-  session to mention it.
+  with the full sandbox path (e.g.
+  `/workspace/qa/Issues/ISSUE-7-accounts-and-roles/runbook.html`) and the
+  Explorer-download instruction from "Getting the runbook onto your own
+  machine" below. Do not wait until the end of the session to mention it.
 - When step 8 overwrites the same file with AI verdicts at the end of the
   session, announce that update as its **own, separate message** — the
   path does not change, only say plainly that it has now been refreshed
@@ -104,40 +102,39 @@ needs to just click and type — not a description of where to find it:
 This is a general rule for every `om-qa-buddy` run in this repo, PR or
 issue mode alike — not something to apply only when asked per session.
 
-### Serve it over HTTP, not just as a local file
+### Getting the runbook onto your own machine
 
-`runbook.html` is self-contained (no external requests — see the parent
-skill's `references/runbook.md`), so opening it directly as a `file://`
-path already works fully, including the Pass/Fail/Skip buttons. In
-addition to stating that path, also serve the artifacts folder over plain
-HTTP so it opens the same way as the app preview in the Web tab, both at
-the early publish and again after the step 8 update:
+**Confirmed (2026-09-25): this sandbox exposes exactly one HTTP endpoint,
+`0.0.0.0:3000`, wired to `openmercato.toml`'s single `[preview]` command —
+that file's own format forbids a second `port`/`env`/`cwd` entry per the
+sandbox's own `setup-my-stack` platform skill
+(`.agents/skills/setup-my-stack/SKILL.md`: *"The workspace preview on
+`0.0.0.0:3000` is the only supported way for an application to expose an
+HTTP or HTTPS endpoint from this sandbox... do not expose a different
+application port"*). No "Ports" panel, no alternate forwarded-port URL
+pattern, and no environment variable describing one were found either.
+**Do not start an ad hoc `python3 -m http.server`/`npx serve` for the
+runbook** — earlier drafts of this override said to; that instance was
+verified reachable only from *inside* the sandbox
+(`curl 127.0.0.1:<port>` returning `200`) and never reachable from the
+user's own browser, which is a different machine entirely. The same
+applies to a `file://` path: it names a location on the sandbox's
+filesystem, not the user's — it looks like it should work and does not.
 
-1. Pick a free local port (probe a handful starting around 8090 rather
-   than assuming one is free).
-2. Start a static file server rooted at `$ARTIFACTS_DIR`, bound to
-   `0.0.0.0` so the sandbox's port-forwarding (the same mechanism the
-   app's own `[preview]` command in `openmercato.toml` relies on) has a
-   chance to reach it: `python3 -m http.server <port> --bind 0.0.0.0` (or
-   `npx --yes serve -l <port> .` if Python is unavailable), run in the
-   background from inside `$ARTIFACTS_DIR`, logging to a temp file.
-3. Verify it locally first (`curl -sS -o /dev/null -w '%{http_code}'
-   http://127.0.0.1:<port>/runbook.html` should print `200`) before
-   reporting anything.
-4. Report the exact port and both URL forms
-   (`http://127.0.0.1:<port>/runbook.html` and
-   `http://0.0.0.0:<port>/runbook.html`) **honestly flagged as
-   unverified from the user's side** — this skill can confirm the server
-   answers locally, not that the sandbox's browser-facing proxy forwards
-   an ad hoc port the same way it forwards the configured `[preview]`
-   port. Ask the user to confirm it loads, and offer the plain `file://`
-   path from the section above as the fallback that is always guaranteed
-   to work, since it needs no server or port-forwarding at all.
-5. Never repurpose the app's own `[preview]` port or edit
-   `openmercato.toml` for this — that port is reserved for the running
-   app itself, which this skill's step 5 also needs at the same time.
-6. Stop the static server during step 10 teardown, same as everything
-   else this run started.
+The confirmed, working path instead: the same Explorer/Editor panel that
+already lists the `qa/` folder in the user's browser is, itself, the
+already-working channel — right-click `runbook.html` (and, once there are
+any, the files under `screens/` and `bugs/`) and use its **Download**
+action. State the exact sandbox path so the user can locate the file in
+that panel, and say plainly that Download (not the path itself as a URL)
+is how it reaches their machine.
+
+If a future session finds a genuine second reachable endpoint (a Ports
+panel appears, a documented forwarded-port URL pattern is confirmed
+working from the user's side, or the platform skill above changes) —
+update this section to match, but only after the user confirms it
+actually loads in their browser, the same way this section was corrected
+after the previous claim didn't.
 
 ## Never writes to GitHub — absolute, no exceptions
 
