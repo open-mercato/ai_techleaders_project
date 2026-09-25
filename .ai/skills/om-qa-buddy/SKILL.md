@@ -71,12 +71,73 @@ anything. On top of that, in this repo:
   with the full local path (e.g.
   `/workspace/qa/Issues/ISSUE-7-accounts-and-roles/runbook.html`) and a
   clear instruction that it should be opened/downloaded locally
-  (`file://` path, no server needed). Do not wait until the end of the
+  (`file://` path, no server needed — see "Serve it over HTTP" below for
+  the clickable-in-browser alternative). Do not wait until the end of the
   session to mention it.
 - When step 8 overwrites the same file with AI verdicts at the end of the
   session, announce that update as its **own, separate message** — the
   path does not change, only say plainly that it has now been refreshed
   with results.
+
+### Language: Polish, with the click path pre-filled per scenario
+
+Write `runbook.html`'s visible content — headings, the plain-language
+brief, every case's title/steps/expected result, the AI status lines, the
+Bugs section — in **Polish**, regardless of the language the rest of the
+session (chat, `test-suite.md`, `github-comment.md`, bug files, commit
+messages) is written in. This is specific to the runbook: it is the one
+artifact a human clicks through interactively, so it reads like something
+prepared for a Polish-speaking tester, not translated after the fact.
+
+Every case card's steps must already contain, inline, whatever the tester
+needs to just click and type — not a description of where to find it:
+
+- The **exact clickable URL** for each step that navigates somewhere
+  (`<a href="{{ full local base URL }}/sign-in" target="_blank">...</a>`,
+  not prose naming the page). Build it from the running test
+  environment's `baseUrl` (the `om-prepare-test-env` descriptor step 5
+  reads) plus the case's path.
+- The **literal test data** the step needs — email, password, IDs,
+  form values — as copy-pasteable text (a `<code>` span), never
+  "wprowadź prawidłowy e-mail" or another paraphrase.
+
+This is a general rule for every `om-qa-buddy` run in this repo, PR or
+issue mode alike — not something to apply only when asked per session.
+
+### Serve it over HTTP, not just as a local file
+
+`runbook.html` is self-contained (no external requests — see the parent
+skill's `references/runbook.md`), so opening it directly as a `file://`
+path already works fully, including the Pass/Fail/Skip buttons. In
+addition to stating that path, also serve the artifacts folder over plain
+HTTP so it opens the same way as the app preview in the Web tab, both at
+the early publish and again after the step 8 update:
+
+1. Pick a free local port (probe a handful starting around 8090 rather
+   than assuming one is free).
+2. Start a static file server rooted at `$ARTIFACTS_DIR`, bound to
+   `0.0.0.0` so the sandbox's port-forwarding (the same mechanism the
+   app's own `[preview]` command in `openmercato.toml` relies on) has a
+   chance to reach it: `python3 -m http.server <port> --bind 0.0.0.0` (or
+   `npx --yes serve -l <port> .` if Python is unavailable), run in the
+   background from inside `$ARTIFACTS_DIR`, logging to a temp file.
+3. Verify it locally first (`curl -sS -o /dev/null -w '%{http_code}'
+   http://127.0.0.1:<port>/runbook.html` should print `200`) before
+   reporting anything.
+4. Report the exact port and both URL forms
+   (`http://127.0.0.1:<port>/runbook.html` and
+   `http://0.0.0.0:<port>/runbook.html`) **honestly flagged as
+   unverified from the user's side** — this skill can confirm the server
+   answers locally, not that the sandbox's browser-facing proxy forwards
+   an ad hoc port the same way it forwards the configured `[preview]`
+   port. Ask the user to confirm it loads, and offer the plain `file://`
+   path from the section above as the fallback that is always guaranteed
+   to work, since it needs no server or port-forwarding at all.
+5. Never repurpose the app's own `[preview]` port or edit
+   `openmercato.toml` for this — that port is reserved for the running
+   app itself, which this skill's step 5 also needs at the same time.
+6. Stop the static server during step 10 teardown, same as everything
+   else this run started.
 
 ## Never writes to GitHub — absolute, no exceptions
 
