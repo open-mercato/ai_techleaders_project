@@ -72,10 +72,23 @@ anything. On top of that, in this repo:
   `/workspace/qa/Issues/ISSUE-7-accounts-and-roles/runbook.html`) and the
   Explorer-download instruction from "Getting the runbook onto your own
   machine" below. Do not wait until the end of the session to mention it.
+- **Hard requirement, no exceptions: the message that announces the
+  runbook always carries the full path (or, when the running environment
+  genuinely offers a hosted, clickable artifact link per the parent
+  skill's "Optional: a shareable hosted link" section, that URL) inline in
+  the same message.** Never say only "runbook published" or "runbook
+  updated" and leave the path/link for a follow-up turn or an implied
+  earlier mention — restate it every time, so the reader can click or copy
+  it without scrolling back. Check once per session whether a
+  hosted-artifact-publishing capability is actually available before
+  claiming one exists; when none is available, the local sandbox path plus
+  the Explorer-download instruction is the complete answer, not a fallback
+  to apologize for.
 - When step 8 overwrites the same file with AI verdicts at the end of the
   session, announce that update as its **own, separate message** — the
   path does not change, only say plainly that it has now been refreshed
-  with results.
+  with results, restating the same path/link per the hard requirement
+  above.
 
 ### Language: Polish, with the click path pre-filled per scenario
 
