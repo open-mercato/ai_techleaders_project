@@ -217,6 +217,8 @@ export default defineConfig({
         'packages/ui/src/components/ui/tooltip.tsx',
         'packages/ui/src/time/formatInstant.ts',
         'packages/ui/src/time/LocalTime.tsx',
+        'scripts/agents/check.mjs',
+        'scripts/agents/index.mjs',
         'scripts/invite.ts',
         'scripts/release/release.mjs',
         'scripts/setup/effects.mjs',

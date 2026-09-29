@@ -19,6 +19,7 @@
     "build": "npm run build --workspace @devmentor/app",
     "deploy:preflight": "tsx -e \"import('@devmentor/core').then(({ assertProductionSecrets, getEnv }) => assertProductionSecrets(getEnv()))\"",
     "start": "npm run start --workspace @devmentor/app --",
+    "check:agents": "node scripts/agents/index.mjs",
     "lint": "eslint",
     "typecheck": "tsc --noEmit",
     "test": "npm run test:unit",
