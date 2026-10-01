@@ -84,9 +84,17 @@ requests lock *different* rows, the pessimistic lock did not serialize them, so 
 
 Local gate green on the merged head: typecheck clean, lint 0 errors (1 pre-existing warning
 that is also on `master`), **2228 unit tests with 100% statements/branches/functions/lines
-per file**, production build succeeds. Remote CI and the review gate decide merge-readiness;
-the PR comments hold the authoritative status. Not merged — `om-approve-merge-pr` owns that,
-and `needs-qa` still gates it.
+per file**, production build succeeds.
+
+**Remote CI is green on `f524bb7`** — Build, Unit tests, Integration tests, Lint and
+SonarCloud all pass, and the PR went from `CONFLICTING` to `MERGEABLE`/`CLEAN`. The
+integration run is the one that counts: it is where the two new overlap tests execute against
+real PostgreSQL, so the occupancy guarantee is proved by a run rather than argued from the
+schema. The inherited `CHANGES_REQUESTED` was cleared by a deliberately scoped approval.
+
+Not merged, and not labelled `merge-queue`. Two human gates remain: a second reviewer for the
+rest of the epic (185 files; only the occupancy dimension was reviewed) and manual QA, which
+`needs-qa` holds. `om-approve-merge-pr` owns the merge.
 
 ## Follow-ups
 
@@ -96,13 +104,19 @@ and `needs-qa` still gates it.
   defence in depth against a future writer that forgets the lock, but MikroORM surfaces
   exclude constraints through its *check* introspection, so getting it past the
   `getUpdateSchemaSQL()` drift assertion needs a live database to verify — and this
-  environment has neither Docker nor PostgreSQL. Filed as a follow-up rather than guessed at.
-- **The public slot projection still offers times it will now refuse.** `listPublic` reads
-  only `slots` and never consults bookings, so an occupied or partially-occupied time is
-  still shown as available and the mentee meets a 409 on submit. That was true before this
-  change too; the change makes the refusal correct rather than making it visible. E02
-  anticipated this as "E03 additively adds viable lengths"
-  (`2026-09-08-mentors-become-bookable.md:389`). Filed as a follow-up.
+  environment has neither Docker nor PostgreSQL. **Filed as #75** with the exact SQL, rather
+  than guessed at and risked on a CI coin-flip.
+- **The public and owner slot projections still offer times the server will now refuse.**
+  `listPublic`/`listOwner` read only `slots` and never consult bookings, so a booked time is
+  still shown as available and the mentee meets a 409 on submit; `SlotService.remove` likewise
+  lets a mentor retire a slot somebody paid for. That was true before this change too — the
+  change makes the refusal *correct* rather than making it *visible*. It is the unmet part of
+  **closed** story #17 ("a booked slot stops being offered… a booked one cannot [be removed]"),
+  which E02 could not deliver because bookings only arrive here, and which E02 handed forward
+  as "E03 additively adds viable lengths"
+  (`2026-09-08-mentors-become-bookable.md:389`). **Filed as #74.** Judged a separate piece — a
+  projection plus two screens with their own test surface — rather than growing a 185-file PR;
+  flagged prominently on the PR so a human can overrule that call.
 - The E03 spec (`.ai/specs/implemented/2026-09-14-booking-and-payment.md`) does not list the
   overlap hole among its carried risks. It is in `implemented/` and `AGENTS.md` forbids
   editing a spec there, so the gap is recorded here and in `.ai/lessons.md` instead.
