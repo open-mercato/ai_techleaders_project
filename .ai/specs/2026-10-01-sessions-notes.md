@@ -331,7 +331,16 @@ address per session and one party check behind it. Both are colocated with that 
 (`answer-panel.tsx`, `note-panel.tsx`) because each has exactly one consumer; both compose DS
 components and draw no boxes of their own.
 
-Prototype: `.ai/specs/assets/sessions-notes/`
+Prototype: `.ai/specs/assets/sessions-notes/` — four self-contained HTML mockups, opened directly
+in a browser (no build step). They reuse the design system's own tokens and `.dm-product-*` rules
+so the layout is faithful, and they are illustrations of flow and state, never working software:
+
+| File | What it shows |
+| --- | --- |
+| `mockup-01-mentee-answer-owed.html` | the mentee after the window closed, answer still owed |
+| `mockup-02-mentor-draft-note.html` | the mentor with the answer posted and a draft ready to send |
+| `mockup-03-mentee-approve-or-decline.html` | the mentee's decision, with the comment required and no edit control |
+| `mockup-04-note-approved-private.html` | the settled approved note and the decline in its version history |
 
 **The written answer** uses `WrittenAnswer` (`state: 'owed' | 'posted'`):
 
