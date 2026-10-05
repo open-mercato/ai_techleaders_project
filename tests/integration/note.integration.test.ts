@@ -1,5 +1,5 @@
 import { resolve } from 'node:path';
-import { describe, expect, inject, it, vi } from 'vitest';
+import { describe, expect, inject, it } from 'vitest';
 import {
   captureBrowserFailure,
   closeAgentBrowser,

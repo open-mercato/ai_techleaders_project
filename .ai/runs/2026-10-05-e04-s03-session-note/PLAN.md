@@ -8,13 +8,13 @@
 
 | Phase | Step | Title | Exec | Status | Commit |
 | --- | --- | --- | --- | --- | --- |
-| 2 | 2.1 | `session-note-status.ts`, `session-note.entity.ts` (+ `note-limits`), migration `notes` | inline | done | 79b8439 |
-| 2 | 2.2 | `note-draft.schema.ts` | inline | done | PENDING |
-| 2 | 2.3 | `SessionNoteService` (`getForParty`, `saveDraft`, `sendForApproval`) + container/cradle | inline | done | PENDING |
-| 2 | 2.4 | `GET`/`PUT /api/notes/[bookingId]`, `POST .../send` | inline | done | PENDING |
-| 2 | 2.5 | `notes.note.sent`, `note_awaiting_approval` (+ enum CHECK migration), subscriber | inline | done | PENDING |
-| 2 | 2.6 | `note-panel.tsx` + session screen wiring | inline | done | PENDING |
-| 2 | 2.7 | Integration scenario (agent-browser + Testcontainers) | inline | done | PENDING |
+| 2 | 2.1 | `session-note-status.ts`, `session-note.entity.ts` (+ `note-limits`), migration `notes` | inline | done | 03de566 |
+| 2 | 2.2 | `note-draft.schema.ts` | inline | done | 54c4d30 |
+| 2 | 2.3 | `SessionNoteService` (`getForParty`, `saveDraft`, `sendForApproval`) + container/cradle | inline | done | 995b397 |
+| 2 | 2.4 | `GET`/`PUT /api/notes/[bookingId]`, `POST .../send` | inline | done | 4bfd80e |
+| 2 | 2.5 | `notes.note.sent`, `note_awaiting_approval` (+ enum CHECK migration), subscriber | inline | done | f3cf1ae |
+| 2 | 2.6 | `note-panel.tsx` + session screen wiring | inline | done | 84908ca |
+| 2 | 2.7 | Integration scenario (agent-browser + Testcontainers) | inline | done | d01ee3d |
 
 ## Goal
 Spec Steps 2.1–2.7; acceptance criteria 5–8 and 14. Migrations ship `up` and `down`; every new or
