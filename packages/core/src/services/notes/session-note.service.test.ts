@@ -10,6 +10,7 @@ import {
   type ISessionNote,
   type IUser,
 } from '@devmentor/db';
+import type { EventBus } from '../../events/event-bus';
 import type { Session } from '../../http/auth';
 import { ConflictError, ForbiddenError, NotFoundError, UnauthorizedError } from '../../http/errors';
 import {
@@ -102,6 +103,7 @@ function makeHarness({
     find: vi.fn(async () => versions),
     transactional: vi.fn(async (work: (inner: typeof tx) => unknown) => work(tx)),
   };
+  const eventBus = { emit: vi.fn(async () => undefined) };
   const textSessions = new TextSessionService({
     em: em as unknown as EntityManager,
     clock: { now: () => NOW },
@@ -111,9 +113,10 @@ function makeHarness({
   const service = new SessionNoteService({
     em: em as unknown as EntityManager,
     clock: { now: () => NOW },
+    eventBus: eventBus as unknown as EventBus,
     textSessionService: textSessions,
   });
-  return { service, em, tx, get created() { return created; } };
+  return { service, em, tx, eventBus, get created() { return created; } };
 }
 
 function unique(constraint: string): UniqueConstraintViolationException {
@@ -343,6 +346,29 @@ describe('SessionNoteService.sendForApproval', () => {
     expect(draft.sentAt).toBe(NOW);
     expect(harness.tx.flush).toHaveBeenCalledTimes(1);
     expect(dto).toMatchObject({ status: 'awaiting_approval', sentAt: NOW.toISOString() });
+  });
+
+  it('announces the send after the commit, with ids and a version and never the text', async () => {
+    const harness = makeHarness({ latest: note({ id: 'n7', version: 3 }) });
+
+    await harness.service.sendForApproval(BOOKING_ID);
+
+    expect(harness.eventBus.emit).toHaveBeenCalledExactlyOnceWith('notes.note.sent', {
+      bookingId: BOOKING_ID,
+      noteId: 'n7',
+      version: 3,
+    });
+    expect(JSON.stringify(harness.eventBus.emit.mock.calls)).not.toContain('Revisit');
+  });
+
+  it('announces nothing when the transition is refused or rolled back', async () => {
+    const refused = makeHarness({ latest: null });
+    await expect(refused.service.sendForApproval(BOOKING_ID)).rejects.toBeInstanceOf(ConflictError);
+    expect(refused.eventBus.emit).not.toHaveBeenCalled();
+
+    const failed = makeHarness({ latest: note(), flushError: new Error('boom') });
+    await expect(failed.service.sendForApproval(BOOKING_ID)).rejects.toThrow('boom');
+    expect(failed.eventBus.emit).not.toHaveBeenCalled();
   });
 
   it.each([

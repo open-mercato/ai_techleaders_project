@@ -78,6 +78,17 @@ export interface EventMap {
    * noise. The payload carries no answer text — the notification says an answer is waiting and
    * links to the session, and the text stays behind the party check (R02).
    */
+  /**
+   * A mentor sent a session note to the mentee for approval (R12).
+   *
+   * Emitted **after** the transition commits. The payload is ids and a version number only —
+   * never the note text, which stays behind the party check (R02).
+   */
+  'notes.note.sent': {
+    bookingId: string;
+    noteId: string;
+    version: number;
+  };
   'sessions.answer.posted': {
     bookingId: string;
     mentorProfileId: string;

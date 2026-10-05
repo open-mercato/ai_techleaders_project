@@ -19,8 +19,12 @@ function destinationFor(
   bookingId: string | null,
 ): string {
   if (kind === 'payout_held') return '/mentor/payouts';
-  // An answer is read in its own session, so the link goes there rather than to a list.
-  if (kind === 'answer_posted' && bookingId !== null) return `/sessions/${bookingId}`;
+  // An answer or a note is read in its own session, so the link goes there rather than to a list.
+  if (
+    (kind === 'answer_posted' || kind === 'note_awaiting_approval') && bookingId !== null
+  ) {
+    return `/sessions/${bookingId}`;
+  }
   return as === 'mentor' ? '/mentor/sessions' : '/home';
 }
 
@@ -40,6 +44,10 @@ const COPY: Record<NotificationDto['kind'], { title: string; description: string
   answer_posted: {
     title: 'Your written answer is ready',
     description: 'Your mentor posted the answer to your session. Read it in the session.',
+  },
+  note_awaiting_approval: {
+    title: 'A note is waiting for your approval',
+    description: 'Your mentor sent you a private note about your session. Review it in the session.',
   },
 };
 

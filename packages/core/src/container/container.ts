@@ -419,6 +419,12 @@ async function build(): Promise<AwilixContainer<Cradle>> {
       );
     },
   );
+  // Telling the mentee a note awaits their approval (E04-S03). Its own scope, for the same
+  // reason as the subscribers above; the payload carries no note text, and neither does the log.
+  container.cradle.eventBus.on('notes.note.sent', ({ bookingId, noteId, version }) => {
+    container.cradle.logger.info({ bookingId, noteId, version }, 'notes.note.sent');
+    return withScope(({ notificationService }) => notificationService.onNoteSent(bookingId));
+  });
   container.cradle.eventBus.on(
     'availability.slot.published',
     ({ mentorProfileId, slotId, startsAt }) => {

@@ -8,6 +8,7 @@ import {
   type NoteStatus,
 } from '@devmentor/db';
 import { ConflictError, ForbiddenError } from '../../http/errors';
+import type { EventBus } from '../../events/event-bus';
 import type { Clock } from '../../time/clock';
 import type { NoteDraftInput } from '../../validators/notes/note-draft.schema';
 import type { TextSessionService } from '../sessions/text-session.service';
@@ -86,24 +87,28 @@ function isRace(error: unknown): boolean {
  * instead of overwriting it.
  *
  * Note text is never logged and never put in an event: the only things this service hands
- * outward are the DTOs below, to a party.
+ * outward are the DTOs below, to a party, and the ids in `notes.note.sent`.
  */
 export class SessionNoteService {
   private readonly em: EntityManager;
   private readonly clock: Clock;
+  private readonly eventBus: EventBus;
   private readonly textSessions: TextSessionService;
 
   constructor({
     em,
     clock,
+    eventBus,
     textSessionService,
   }: {
     em: EntityManager;
     clock: Clock;
+    eventBus: EventBus;
     textSessionService: TextSessionService;
   }) {
     this.em = em;
     this.clock = clock;
+    this.eventBus = eventBus;
     this.textSessions = textSessionService;
   }
 
@@ -179,7 +184,7 @@ export class SessionNoteService {
   async sendForApproval(bookingId: string): Promise<NoteVersionDto> {
     const booking = await this.mentorParty(bookingId);
     const now = this.clock.now();
-    return this.em.transactional(async (tx) => {
+    const sent = await this.em.transactional(async (tx) => {
       const latest = await tx.findOne(
         SessionNote,
         { booking: booking.id },
@@ -193,5 +198,13 @@ export class SessionNoteService {
       await tx.flush();
       return toVersionDto(latest);
     });
+    // After the commit: an event for a transition that was rolled back would tell the mentee a
+    // decision is waiting on a note they cannot see. Ids and a version only, never the text.
+    await this.eventBus.emit('notes.note.sent', {
+      bookingId: booking.id,
+      noteId: sent.id,
+      version: sent.version,
+    });
+    return sent;
   }
 }

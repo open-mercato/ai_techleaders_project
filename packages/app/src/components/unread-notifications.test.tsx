@@ -107,6 +107,25 @@ describe('UnreadNotifications', () => {
       .toBe('/home');
   });
 
+  it('sends a note awaiting approval to its own session, for the mentee who must decide', () => {
+    resolves([{ ...unread, kind: 'note_awaiting_approval', bookingId: 'b-9' }]);
+    render(<UnreadNotifications as="mentee" />);
+
+    expect(
+      screen.getByRole('link', { name: 'A note is waiting for your approval' }).getAttribute('href'),
+    ).toBe('/sessions/b-9');
+    expect(screen.getByText(/Review it in the session/)).toBeTruthy();
+  });
+
+  it('falls back to the home list for a note notification with no booking to open', () => {
+    resolves([{ ...unread, kind: 'note_awaiting_approval', bookingId: null }]);
+    render(<UnreadNotifications as="mentee" />);
+
+    expect(
+      screen.getByRole('link', { name: 'A note is waiting for your approval' }).getAttribute('href'),
+    ).toBe('/home');
+  });
+
   it('marks one read and stops showing it, without waiting for the server', async () => {
     render(<UnreadNotifications as="mentee" />);
 
