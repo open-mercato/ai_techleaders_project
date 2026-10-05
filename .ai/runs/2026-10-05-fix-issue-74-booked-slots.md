@@ -23,6 +23,14 @@
 - Mentor timetable (`/mentor/slots`): a new Booking column shows `Booked for N minutes`,
   `Held while the mentee pays` or `Not booked`. Booked rows offer no Remove action.
 
+- Review (fresh agent, `om-code-review`) requested one change: `BACKWARD_COMPATIBILITY.md` §1
+  was stale. It was fixed in 4d7da7c, which also records the required `viableLengths` as a
+  deliberate exception. The re-review approved.
+- UI QA (`om-auto-qa-pr`, agent-browser, desktop and 375px) passed. It found that the
+  "Available times" list still called a booked slot `Available`; fixed in 1090915 (`SlotTime`
+  `booked` state). Evidence: `.ai/qa/artifacts_20261005-213116-pr83/`. The QA run also repaired
+  `.ai/scripts/test-env-up.sh` for macOS launchd (kickstart, then poll for the pid).
+
 ## Validation
 
 - `npm run typecheck`, `npm run lint` (0 errors), `npm run test:unit:coverage` (100% on all
