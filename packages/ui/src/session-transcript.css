@@ -46,7 +46,8 @@
 .dm-session-composer-footer { display: flex; align-items: center; flex-wrap: wrap; gap: var(--dm-space-8) var(--dm-space-16); }
 .dm-session-composer-footer .dm-button { margin-inline-start: auto; }
 .dm-session-composer-count[data-over="true"] { color: var(--dm-state-error-dark); }
-.dm-session-composer-error { color: var(--dm-state-error-dark); font-size: 12px; line-height: 18px; }
+/* Matches `.dm-field-error`, so inline validation reads the same in a form and here. */
+.dm-session-composer-error { color: var(--dm-state-error-base); font-size: 12px; line-height: 16px; }
 @media (max-width: 600px) {
   .dm-session-composer-footer .dm-button { margin-inline-start: 0; width: 100%; }
 }
