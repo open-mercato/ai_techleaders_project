@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import {
   Booking,
+  MentorProfile,
   Slot,
   UniqueConstraintViolationException,
   type EntityManager,
@@ -92,22 +93,48 @@ function uniqueViolation(constraint?: string): UniqueConstraintViolationExceptio
 function makeHarness({
   session = { userId: MENTEE_ID, roles: ['mentee'] },
   storedSlot = slot(),
+  lockedSlot,
   held = null,
+  overlapping,
   withoutSettings = false,
   gateway = new MockPaymentGateway(),
   onFlush,
 }: {
   session?: Session | null | Promise<Session | null>;
   storedSlot?: ISlot | null;
+  /**
+   * What the **locked** re-read finds, when that differs from the routing read — the window
+   * in which `SlotService.remove` can retire the slot, since it takes only the slot lock and
+   * so runs happily while this transaction holds the mentor's. Defaults to `storedSlot`.
+   */
+  lockedSlot?: ISlot | null;
   held?: IBooking | null;
+  /**
+   * What the mentor's interval query finds. Defaults to `held`, so a clash on the booked
+   * slot stays the one-liner it was; a test about a *different* slot overlapping passes
+   * the rows itself.
+   */
+  overlapping?: IBooking[];
   /** Explicit flag, not an `undefined` override: a default parameter would replace it. */
   withoutSettings?: boolean;
   gateway?: MockPaymentGateway;
   onFlush?: () => void;
 } = {}) {
   let created: Record<string, unknown> | null = null;
+  const active = overlapping ?? (held === null ? [] : [held]);
+  let slotReads = 0;
   const tx = {
-    findOne: vi.fn(async (entity: unknown) => (entity === Slot ? storedSlot : held)),
+    findOne: vi.fn(async (entity: unknown) => {
+      if (entity === Slot) {
+        slotReads += 1;
+        if (slotReads === 1) return storedSlot;
+        return lockedSlot === undefined ? storedSlot : lockedSlot;
+      }
+      // The mentor-profile lock `start` takes before anything is decided.
+      if (entity === MentorProfile) return storedSlot?.mentorProfile ?? null;
+      return held;
+    }),
+    find: vi.fn(async () => active),
     getReference: vi.fn((_entity: unknown, id: string) => ({ id })),
     create: vi.fn((_entity: unknown, data: Record<string, unknown>) => {
       created = {
@@ -256,13 +283,25 @@ describe('BookingService.start reservation rules', () => {
       .toMatchObject({ priceCents: 12_000, lengthMinutes: 25 });
   });
 
-  it('locks the slot row it is about to reserve', async () => {
+  it('locks the mentor profile before the slot, so same-mentor attempts serialize', async () => {
     const h = makeHarness();
 
     await h.service.start({ slotId: SLOT_ID, lengthMinutes: 25 });
 
+    // The routing read answers "whose slot is this" and takes no lock; nothing is decided
+    // from it.
+    expect(h.tx.findOne).toHaveBeenNthCalledWith(1, Slot, { id: SLOT_ID, removedAt: null });
+    // The mentor profile is locked *second* — before the slot — because the slot lock alone
+    // would let two mentees take two different overlapping slots concurrently, and because
+    // `SlotService.publish` takes the same two locks in this order.
     expect(h.tx.findOne).toHaveBeenNthCalledWith(
-      1,
+      2,
+      MentorProfile,
+      { id: PROFILE_ID },
+      expect.objectContaining({ lockMode: expect.anything() }),
+    );
+    expect(h.tx.findOne).toHaveBeenNthCalledWith(
+      3,
       Slot,
       { id: SLOT_ID, removedAt: null },
       expect.objectContaining({ lockMode: expect.anything() }),
@@ -275,6 +314,18 @@ describe('BookingService.start reservation rules', () => {
     await expect(h.service.start({ slotId: SLOT_ID, lengthMinutes: 25 })).rejects.toThrow(
       NotFoundError,
     );
+  });
+
+  it('refuses a slot the mentor retired between the routing read and the lock', async () => {
+    // `SlotService.remove` locks only the slot, so it can retire this one while the booking
+    // transaction holds the mentor's row. The decision therefore belongs to the *locked*
+    // re-read, and that read gets its own refusal rather than carrying a stale slot forward.
+    const h = makeHarness({ lockedSlot: null });
+
+    await expect(h.service.start({ slotId: SLOT_ID, lengthMinutes: 25 })).rejects.toThrow(
+      NotFoundError,
+    );
+    expect(h.tx.create).not.toHaveBeenCalled();
   });
 
   it(`accepts a start exactly ${MIN_LEAD_MINUTES} minutes away`, async () => {
@@ -307,6 +358,137 @@ describe('BookingService.start reservation rules', () => {
 
     await expect(h.service.start({ slotId: SLOT_ID, lengthMinutes: 25 })).rejects
       .toMatchObject({ code: 'conflict', message: MENTOR_NOT_BOOKABLE_MESSAGE });
+  });
+});
+
+/**
+ * The occupancy guarantee E02 handed this epic by name: overlapping active sessions for one
+ * mentor must be impossible.
+ *
+ * These assert the **decision** — given the rows the mentor's interval query returned, does
+ * `start` refuse? — because `tx.find` is a mock and cannot evaluate the `$lt`/`$gt` bounds.
+ * The bounds themselves are asserted as call arguments in "asks for the mentor's overlapping
+ * sessions", and the whole thing is proved end to end against real PostgreSQL in
+ * `tests/integration/mentor-booking.integration.test.ts`, where a 50-minute session at 14:00
+ * actually refuses the published 14:30.
+ */
+describe('BookingService.start mentor occupancy', () => {
+  const AT_1530 = new Date('2026-09-14T15:30:00.000Z');
+  const OTHER_SLOT_ID = '40000000-0000-4000-8000-000000000002';
+
+  /** A session already occupying part of this mentor's day, on some other slot. */
+  function occupying(overrides: Partial<IBooking> = {}): IBooking {
+    return {
+      id: '50000000-0000-4000-8000-000000000009',
+      status: 'confirmed',
+      expiresAt: null,
+      startsAt: FAR_ENOUGH,
+      // 15:00 + 50 minutes — the long session that swallows the next published slot.
+      endsAt: new Date('2026-09-14T15:50:00.000Z'),
+      ...overrides,
+    } as IBooking;
+  }
+
+  /** The 15:30 slot, published with no minimum gap after the 15:00 one. */
+  function laterSlot(): ISlot {
+    return slot({ id: OTHER_SLOT_ID, startsAt: AT_1530 });
+  }
+
+  it('refuses the published 15:30 while a paid 50-minute session runs 15:00-15:50', async () => {
+    const h = makeHarness({ storedSlot: laterSlot(), overlapping: [occupying()] });
+
+    await expect(h.service.start({ slotId: OTHER_SLOT_ID, lengthMinutes: 25 })).rejects
+      .toMatchObject({ code: 'conflict', message: SLOT_TAKEN_MESSAGE });
+    expect(h.tx.create).not.toHaveBeenCalled();
+  });
+
+  it('refuses it for a live hold too, not only for a paid session', async () => {
+    const h = makeHarness({
+      storedSlot: laterSlot(),
+      overlapping: [occupying({
+        status: 'pending',
+        expiresAt: new Date(NOW.getTime() + 60_000),
+      })],
+    });
+
+    await expect(h.service.start({ slotId: OTHER_SLOT_ID, lengthMinutes: 25 })).rejects
+      .toMatchObject({ code: 'conflict', message: SLOT_TAKEN_MESSAGE });
+  });
+
+  it('fails closed on an overlapping pending row that carries no expiry', async () => {
+    const h = makeHarness({
+      storedSlot: laterSlot(),
+      overlapping: [occupying({ status: 'pending', expiresAt: null })],
+    });
+
+    await expect(h.service.start({ slotId: OTHER_SLOT_ID, lengthMinutes: 25 })).rejects.toThrow(
+      ConflictError,
+    );
+  });
+
+  it('releases a lapsed hold on another slot and lets the reservation through', async () => {
+    const lapsed = occupying({ status: 'pending', expiresAt: new Date(NOW.getTime() - 1) });
+    const h = makeHarness({ storedSlot: laterSlot(), overlapping: [lapsed] });
+
+    await expect(h.service.start({ slotId: OTHER_SLOT_ID, lengthMinutes: 25 })).resolves
+      .toMatchObject({ status: 'pending' });
+    expect(lapsed.status).toBe('expired');
+    expect(lapsed.expiresAt).toBeNull();
+  });
+
+  it('releases every lapsed hold it found, not just the first', async () => {
+    const first = occupying({
+      id: '50000000-0000-4000-8000-00000000000a',
+      status: 'pending',
+      expiresAt: new Date(NOW.getTime() - 1),
+    });
+    const second = occupying({
+      id: '50000000-0000-4000-8000-00000000000b',
+      status: 'pending',
+      expiresAt: new Date(NOW.getTime() - 2),
+    });
+    const h = makeHarness({ storedSlot: laterSlot(), overlapping: [first, second] });
+
+    await expect(h.service.start({ slotId: OTHER_SLOT_ID, lengthMinutes: 25 })).resolves
+      .toMatchObject({ status: 'pending' });
+    expect([first.status, second.status]).toEqual(['expired', 'expired']);
+  });
+
+  it('refuses as soon as one of several overlapping sessions is live', async () => {
+    const lapsed = occupying({
+      id: '50000000-0000-4000-8000-00000000000a',
+      status: 'pending',
+      expiresAt: new Date(NOW.getTime() - 1),
+    });
+    const paid = occupying({ id: '50000000-0000-4000-8000-00000000000b' });
+    const h = makeHarness({ storedSlot: laterSlot(), overlapping: [lapsed, paid] });
+
+    await expect(h.service.start({ slotId: OTHER_SLOT_ID, lengthMinutes: 25 })).rejects.toThrow(
+      ConflictError,
+    );
+    // Nothing is released when the answer is "refused": expiring a hold on the way out would
+    // free a time this caller is not getting.
+    expect(lapsed.status).toBe('pending');
+  });
+
+  it('books when the mentor has nothing overlapping at all', async () => {
+    const h = makeHarness({ storedSlot: laterSlot(), overlapping: [] });
+
+    await expect(h.service.start({ slotId: OTHER_SLOT_ID, lengthMinutes: 25 })).resolves
+      .toMatchObject({ status: 'pending' });
+    expect(h.tx.flush).toHaveBeenCalledTimes(1);
+  });
+
+  it('stores the end the interval rule is read from, as start plus length', async () => {
+    const h = makeHarness();
+
+    await h.service.start({ slotId: SLOT_ID, lengthMinutes: 50 });
+
+    expect(h.created).toMatchObject({
+      startsAt: FAR_ENOUGH,
+      endsAt: new Date('2026-09-14T15:50:00.000Z'),
+      lengthMinutes: 50,
+    });
   });
 });
 
@@ -392,14 +574,19 @@ describe('BookingService.start slot arbitration', () => {
     );
   });
 
-  it('asks for the slot and its hold, and creates exactly one booking', async () => {
+  it('asks for the mentor’s overlapping sessions, and creates exactly one booking', async () => {
     const h = makeHarness();
 
     await h.service.start({ slotId: SLOT_ID, lengthMinutes: 25 });
 
-    expect(h.tx.findOne).toHaveBeenNthCalledWith(2, Booking, {
-      slot: SLOT_ID,
+    // Keyed on the mentor and the interval, not on the slot: that is the whole fix. The
+    // bounds are strict on both sides, so a session that ends exactly when this one starts
+    // is not a clash.
+    expect(h.tx.find).toHaveBeenCalledWith(Booking, {
+      mentorProfile: PROFILE_ID,
       status: { $in: ['pending', 'confirmed'] },
+      startsAt: { $lt: new Date('2026-09-14T15:25:00.000Z') },
+      endsAt: { $gt: FAR_ENOUGH },
     });
     expect(h.tx.create).toHaveBeenCalledTimes(1);
     expect(h.tx.persist).toHaveBeenCalledTimes(1);
