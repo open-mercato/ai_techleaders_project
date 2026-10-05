@@ -10,7 +10,7 @@
 | --- | --- | --- | --- | --- | --- |
 | 1 | 1.1 | `writtenAnswer`/`writtenAnswerAt` on Booking + `MAX_ANSWER_LENGTH` CHECK + migration `written_answer` | inline | done | bec684f |
 | 1 | 1.2 | `answer-update.schema.ts` | inline | done | a238641 |
-| 1 | 1.3 | `TextSessionService.postAnswer` + `answer`/`answerOwed`/`viewerRole` on the session view | inline | todo | |
+| 1 | 1.3 | `TextSessionService.postAnswer` + `answer`/`answerOwed`/`viewerRole` on the session view | inline | done | c04a1d9 |
 | 1 | 1.4 | `PUT /api/sessions/[bookingId]/answer` | inline | todo | |
 | 1 | 1.5 | `sessions.answer.posted`, `answer_posted` kind (+ enum CHECK migration), `onAnswerPosted` | inline | todo | |
 | 1 | 1.6 | `answer-panel.tsx` + `session-screen.tsx` wiring + `SETTLING_POLL_MS` | inline | todo | |

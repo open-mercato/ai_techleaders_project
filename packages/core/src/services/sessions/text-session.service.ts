@@ -6,9 +6,10 @@ import {
   type IBooking,
   type ISessionMessage,
 } from '@devmentor/db';
-import type { Session } from '../../http/auth';
+import { assertOwnership, type Session } from '../../http/auth';
 import { ConflictError, ForbiddenError, NotFoundError, UnauthorizedError } from '../../http/errors';
 import type { Clock } from '../../time/clock';
+import type { AnswerUpdateInput } from '../../validators/sessions/answer-update.schema';
 import type { MessageCreateInput } from '../../validators/sessions/message-create.schema';
 
 /**
@@ -47,6 +48,12 @@ export interface SessionMessageDto {
   createdAt: string;
 }
 
+/** The mentor's one written answer, and when it was first posted (D05). */
+export interface SessionAnswerDto {
+  body: string;
+  postedAt: string;
+}
+
 /**
  * One session as its own party sees it (#26).
  *
@@ -55,6 +62,12 @@ export interface SessionMessageDto {
  *
  * `maxMessageLength` travels with the session rather than being declared in the browser, so
  * the count a party reads is the bound the route actually enforces.
+ *
+ * `answer`, `answerOwed` and `viewerRole` are additive (#27). `answerOwed` is true once the
+ * window has ended and no answer has been posted — it names no date, because R14 promises
+ * nothing about how soon one arrives. `viewerRole` is reported rather than inferred in the
+ * browser, for the same reason as `viewerUserId`: one screen serves both sides, and a client
+ * that guessed which side it was on would eventually show a mentee an editor.
  */
 export interface SessionViewDto {
   bookingId: string;
@@ -64,6 +77,9 @@ export interface SessionViewDto {
   window: SessionWindow;
   messages: SessionMessageDto[];
   maxMessageLength: number;
+  answer: SessionAnswerDto | null;
+  answerOwed: boolean;
+  viewerRole: 'mentee' | 'mentor';
 }
 
 /**
@@ -99,6 +115,11 @@ function toMessageDto(message: ISessionMessage): SessionMessageDto {
     body: message.body,
     createdAt: message.createdAt.toISOString(),
   };
+}
+
+function toAnswerDto(booking: IBooking): SessionAnswerDto | null {
+  if (booking.writtenAnswer == null || booking.writtenAnswerAt == null) return null;
+  return { body: booking.writtenAnswer, postedAt: booking.writtenAnswerAt.toISOString() };
 }
 
 /**
@@ -190,6 +211,8 @@ export class TextSessionService {
     );
     messages.reverse();
     const isMentee = session.userId === booking.mentee.id;
+    const window = sessionWindow(booking, this.clock.now());
+    const answer = toAnswerDto(booking);
     return {
       bookingId: booking.id,
       viewerUserId: session.userId,
@@ -197,10 +220,35 @@ export class TextSessionService {
         ? booking.mentorProfile.user.displayName
         : booking.mentee.displayName,
       lengthMinutes: booking.lengthMinutes,
-      window: sessionWindow(booking, this.clock.now()),
+      window,
       messages: messages.map(toMessageDto),
       maxMessageLength: MAX_MESSAGE_LENGTH,
+      answer,
+      answerOwed: window.state === 'ended' && answer === null,
+      viewerRole: isMentee ? 'mentee' : 'mentor',
     };
+  }
+
+  /**
+   * Post — or replace — the written answer (#27). Only the booking's mentor may, and not
+   * before the window opens.
+   *
+   * Allowed while the session is still open: the answer is the deliverable, not a post-session
+   * ceremony. Replacing overwrites the body and leaves `writtenAnswerAt` at the first posting,
+   * so the mentee is told when the answer first arrived. The clock is read here rather than
+   * trusted from the read that drew the screen, so `409` is decided by the server.
+   */
+  async postAnswer(bookingId: string, input: AnswerUpdateInput): Promise<SessionAnswerDto> {
+    const { session, booking } = await this.party(bookingId);
+    assertOwnership(session, booking.mentorProfile.user.id);
+    const now = this.clock.now();
+    if (sessionWindow(booking, now).state === 'not_started') {
+      throw new ConflictError(SESSION_NOT_STARTED_MESSAGE);
+    }
+    booking.writtenAnswer = input.body;
+    booking.writtenAnswerAt ??= now;
+    await this.em.flush();
+    return { body: input.body, postedAt: booking.writtenAnswerAt.toISOString() };
   }
 
   /**

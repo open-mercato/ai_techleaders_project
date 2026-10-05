@@ -67,6 +67,9 @@ function view(overrides: Partial<SessionViewDto> = {}): SessionViewDto {
       },
     ],
     maxMessageLength: 4000,
+    answer: null,
+    answerOwed: false,
+    viewerRole: 'mentee',
     ...overrides,
   };
 }

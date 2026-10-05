@@ -126,6 +126,7 @@ export {
   SESSION_NOT_STARTED_MESSAGE,
   TextSessionService,
   sessionWindow,
+  type SessionAnswerDto,
   type SessionMessageDto,
   type SessionViewDto,
   type SessionWindow,
