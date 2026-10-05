@@ -1,0 +1,415 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>QA Runbook — Issue #7: E01 Accounts and roles</title>
+<style>
+  :root { --bg:#fff; --fg:#1a1a1a; --muted:#666; --border:#e2e2e2; --card:#fafafa;
+          --grey:#9e9e9e; --green:#2e7d32; --red:#c62828; --amber:#e08e00; }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg:#15181c; --fg:#e8e8e8; --muted:#9aa0a6; --border:#2a2f36; --card:#1c2026; }
+  }
+  * { box-sizing: border-box; }
+  body { margin:0; padding:16px 16px 96px; background:var(--bg); color:var(--fg);
+         font:15px/1.5 -apple-system,Segoe UI,Roboto,sans-serif; }
+  h1,h2 { margin:0 0 8px; }
+  .bar { position:sticky; top:0; background:var(--bg); border-bottom:1px solid var(--border);
+         padding:12px 0; margin-bottom:16px; z-index:10; }
+  .progress { height:8px; background:var(--border); border-radius:4px; overflow:hidden; }
+  .progress > div { height:100%; background:var(--green); transition:width .2s; }
+  .counts { font-size:13px; color:var(--muted); margin-top:6px; display:flex; gap:12px; flex-wrap:wrap; }
+  .card { border:1px solid var(--border); background:var(--card); border-radius:8px; padding:14px; margin:12px 0; }
+  .status-bar { height:6px; border-radius:3px; margin-bottom:10px; background:var(--grey); }
+  .status-bar.pass { background:var(--green); }
+  .status-bar.fail { background:var(--red); }
+  .status-bar.skip { background:var(--amber); }
+  .ai-status { font-size:13px; color:var(--muted); margin:6px 0; }
+  .verdict-btns button { padding:6px 14px; margin-right:6px; border:1px solid var(--border);
+          border-radius:6px; background:var(--bg); color:var(--fg); cursor:pointer; }
+  .verdict-btns button.active-pass { background:var(--green); color:#fff; }
+  .verdict-btns button.active-fail { background:var(--red); color:#fff; }
+  .verdict-btns button.active-skip { background:var(--amber); color:#fff; }
+  .reset { background:none; border:none; color:var(--muted); text-decoration:underline; cursor:pointer; }
+</style>
+</head>
+<body>
+  <div class="bar">
+    <h1>Issue #7 — E01: Accounts and roles</h1>
+    <div class="progress"><div id="progress-fill" style="width:0%"></div></div>
+    <div class="counts">
+      <span id="count-summary">0 / 16 judged</span>
+      <span>Est. retest: 2 min human-only (TC-AUTH-016, code-inspection only) + 30 min double-check of AI-run cases</span>
+      <button class="reset" onclick="if(confirm('Reset all your verdicts?')) resetAll()">reset my verdicts</button>
+    </div>
+  </div>
+
+  <section>
+    <h2>What this change does</h2>
+    <p>DevMentor now supports accounts and sign-in for three kinds of people: mentees
+    (developers looking for help), mentors (invited senior engineers), and operators
+    (the two founders). Anyone can sign in either with their GitHub account or with an
+    email and password. After signing in, each person lands on their own home screen
+    and can only reach the screens meant for their role: a mentee cannot get into
+    mentor or operator screens, and a mentor cannot get into operator screens.
+    Cancelling a GitHub sign-in creates no account. An expired or revoked session asks
+    for sign-in again before showing anything private. Wrong-password attempts get a
+    message that does not reveal whether the email or the password was wrong. There is
+    no button anywhere for a regular user to grant themselves mentor or operator
+    access &mdash; operator access lives on a founder-edited allowlist only.</p>
+  </section>
+
+  <section>
+    <h2>Test cases to cover</h2>
+
+    <div class="card" data-tc="TC-AUTH-001">
+      <div class="status-bar"></div>
+      <strong>TC-AUTH-001 &mdash; GitHub sign-in creates a mentee account and lands on the mentee home</strong> <span style="color:var(--muted)">(Critical)</span>
+      <p>Role: new visitor &middot; Login: mock GitHub identity <code>new-mentee-qa</code></p>
+      <ol>
+        <li>Open the sign-in page.</li>
+        <li>Click "Sign in with GitHub".</li>
+        <li>Complete the mock authorization for <code>new-mentee-qa</code>.</li>
+      </ol>
+      <p><strong>Test data:</strong> Mock GitHub login hint <code>new-mentee-qa</code>, no existing account for it</p>
+      <p><strong>Expected:</strong> Redirected to the mentee home; a new account exists tied to that GitHub identity.</p>
+      <p class="ai-status">AI: OK — confirmed working. Please double-check.</p>
+      <div class="verdict-btns">
+        <button onclick="setVerdict('TC-AUTH-001','pass')">Pass</button>
+        <button onclick="setVerdict('TC-AUTH-001','fail')">Fail</button>
+        <button onclick="setVerdict('TC-AUTH-001','skip')">Skip</button>
+      </div>
+    </div>
+
+    <div class="card" data-tc="TC-AUTH-002">
+      <div class="status-bar"></div>
+      <strong>TC-AUTH-002 &mdash; GitHub sign-in as a mentor lands on the mentor home</strong> <span style="color:var(--muted)">(High)</span>
+      <p>Role: mentor &middot; Login: mock GitHub identity <code>mock-mentor</code></p>
+      <ol>
+        <li>Open the sign-in page.</li>
+        <li>Click "Sign in with GitHub".</li>
+        <li>Complete the mock authorization for <code>mock-mentor</code>.</li>
+      </ol>
+      <p><strong>Test data:</strong> Mock GitHub login hint <code>mock-mentor</code></p>
+      <p><strong>Expected:</strong> Redirected to the mentor home, not <code>/admin</code> or the mentee home.</p>
+      <p class="ai-status">AI: OK — confirmed working. Please double-check.</p>
+      <div class="verdict-btns">
+        <button onclick="setVerdict('TC-AUTH-002','pass')">Pass</button>
+        <button onclick="setVerdict('TC-AUTH-002','fail')">Fail</button>
+        <button onclick="setVerdict('TC-AUTH-002','skip')">Skip</button>
+      </div>
+    </div>
+
+    <div class="card" data-tc="TC-AUTH-003">
+      <div class="status-bar"></div>
+      <strong>TC-AUTH-003 &mdash; GitHub sign-in as mentor+operator lands on /admin and can reach both surfaces</strong> <span style="color:var(--muted)">(High)</span>
+      <p>Role: mentor+operator &middot; Login: combined-role mock identity</p>
+      <ol>
+        <li>Sign in with the combined-role persona.</li>
+        <li>Observe the landing screen.</li>
+        <li>Navigate to the mentor surface, then back to <code>/admin</code>.</li>
+      </ol>
+      <p><strong>Test data:</strong> Mock GitHub login hint for the combined-role persona</p>
+      <p><strong>Expected:</strong> Lands on <code>/admin</code>; navigation reaches both the mentor and operator surfaces without a re-authorization.</p>
+      <p class="ai-status">AI: OK — confirmed working. A related, non-blocking, out-of-scope UI finding was filed (see Bugs). Please double-check.</p>
+      <div class="verdict-btns">
+        <button onclick="setVerdict('TC-AUTH-003','pass')">Pass</button>
+        <button onclick="setVerdict('TC-AUTH-003','fail')">Fail</button>
+        <button onclick="setVerdict('TC-AUTH-003','skip')">Skip</button>
+      </div>
+    </div>
+
+    <div class="card" data-tc="TC-AUTH-004">
+      <div class="status-bar"></div>
+      <strong>TC-AUTH-004 &mdash; Cancelling GitHub authorization creates no account</strong> <span style="color:var(--muted)">(High)</span>
+      <p>Role: new visitor &middot; Login: fresh mock identity, cancelled mid-flow</p>
+      <ol>
+        <li>Open the sign-in page and click "Sign in with GitHub".</li>
+        <li>Cancel the authorization instead of completing it.</li>
+      </ol>
+      <p><strong>Test data:</strong> A fresh mock identity, never used before</p>
+      <p><strong>Expected:</strong> Returned to the sign-in screen with a message explaining nothing happened; no account row created.</p>
+      <p class="ai-status">AI: OK — confirmed working (tested from a signed-out browser). Please double-check.</p>
+      <div class="verdict-btns">
+        <button onclick="setVerdict('TC-AUTH-004','pass')">Pass</button>
+        <button onclick="setVerdict('TC-AUTH-004','fail')">Fail</button>
+        <button onclick="setVerdict('TC-AUTH-004','skip')">Skip</button>
+      </div>
+    </div>
+
+    <div class="card" data-tc="TC-AUTH-005">
+      <div class="status-bar"></div>
+      <strong>TC-AUTH-005 &mdash; Expired session redirects to sign-in with no private content shown first</strong> <span style="color:var(--muted)">(Critical)</span>
+      <p>Role: mentee &middot; Login: any signed-in mentee session, then expired/invalidated</p>
+      <ol>
+        <li>Sign in as a mentee.</li>
+        <li>Invalidate the session (expire the cookie or revoke it).</li>
+        <li>Navigate to a private mentee page.</li>
+      </ol>
+      <p><strong>Test data:</strong> Signed-in mentee session, cookie expired or invalidated</p>
+      <p><strong>Expected:</strong> Redirected to sign-in before any private content renders; no flash of protected data.</p>
+      <p class="ai-status">AI: OK — confirmed working. Please double-check.</p>
+      <div class="verdict-btns">
+        <button onclick="setVerdict('TC-AUTH-005','pass')">Pass</button>
+        <button onclick="setVerdict('TC-AUTH-005','fail')">Fail</button>
+        <button onclick="setVerdict('TC-AUTH-005','skip')">Skip</button>
+      </div>
+    </div>
+
+    <div class="card" data-tc="TC-AUTH-006">
+      <div class="status-bar"></div>
+      <strong>TC-AUTH-006 &mdash; Sign-in screen offers GitHub before email</strong> <span style="color:var(--muted)">(Medium)</span>
+      <p>Role: anonymous visitor &middot; Login: none</p>
+      <ol>
+        <li>Open the sign-in page.</li>
+        <li>Observe the order of sign-in options top to bottom.</li>
+      </ol>
+      <p><strong>Test data:</strong> N/A</p>
+      <p><strong>Expected:</strong> "Sign in with GitHub" appears above the email/password form.</p>
+      <p class="ai-status">AI: OK — confirmed working. Please double-check.</p>
+      <div class="verdict-btns">
+        <button onclick="setVerdict('TC-AUTH-006','pass')">Pass</button>
+        <button onclick="setVerdict('TC-AUTH-006','fail')">Fail</button>
+        <button onclick="setVerdict('TC-AUTH-006','skip')">Skip</button>
+      </div>
+    </div>
+
+    <div class="card" data-tc="TC-AUTH-007">
+      <div class="status-bar"></div>
+      <strong>TC-AUTH-007 &mdash; Register with email/password, verify email, land on mentee home</strong> <span style="color:var(--muted)">(Critical)</span>
+      <p>Role: new visitor &middot; Login: <code>qa-mentee-&lt;runid&gt;@devmentor.test</code> / <code>Correct-Horse-Battery-42!</code></p>
+      <ol>
+        <li>Open the registration page.</li>
+        <li>Submit the email and password.</li>
+        <li>Retrieve the verification link (log mailer adapter) and open it.</li>
+        <li>Sign in with the same email and password.</li>
+      </ol>
+      <p><strong>Test data:</strong> <code>qa-mentee-&lt;runid&gt;@devmentor.test</code> / <code>Correct-Horse-Battery-42!</code></p>
+      <p><strong>Expected:</strong> Account created unverified, verification link activates it, sign-in lands on the mentee home.</p>
+      <p class="ai-status">AI: OK — confirmed working. Please double-check.</p>
+      <div class="verdict-btns">
+        <button onclick="setVerdict('TC-AUTH-007','pass')">Pass</button>
+        <button onclick="setVerdict('TC-AUTH-007','fail')">Fail</button>
+        <button onclick="setVerdict('TC-AUTH-007','skip')">Skip</button>
+      </div>
+    </div>
+
+    <div class="card" data-tc="TC-AUTH-008">
+      <div class="status-bar"></div>
+      <strong>TC-AUTH-008 &mdash; Wrong password gives a generic failure and starts no session</strong> <span style="color:var(--muted)">(Critical)</span>
+      <p>Role: registered mentee &middot; Login: account from TC-AUTH-007, wrong password <code>Wrong-Password-1!</code></p>
+      <ol>
+        <li>Open the sign-in page.</li>
+        <li>Enter the correct email and an incorrect password.</li>
+        <li>Submit.</li>
+      </ol>
+      <p><strong>Test data:</strong> Correct email, password <code>Wrong-Password-1!</code></p>
+      <p><strong>Expected:</strong> A generic error message (does not say whether the email or the password was wrong); no session cookie set; not redirected past sign-in.</p>
+      <p class="ai-status">AI: OK — confirmed working. Please double-check.</p>
+      <div class="verdict-btns">
+        <button onclick="setVerdict('TC-AUTH-008','pass')">Pass</button>
+        <button onclick="setVerdict('TC-AUTH-008','fail')">Fail</button>
+        <button onclick="setVerdict('TC-AUTH-008','skip')">Skip</button>
+      </div>
+    </div>
+
+    <div class="card" data-tc="TC-AUTH-009">
+      <div class="status-bar"></div>
+      <strong>TC-AUTH-009 &mdash; Email already tied to a GitHub account is refused with a pointer to GitHub sign-in</strong> <span style="color:var(--muted)">(High)</span>
+      <p>Role: new visitor &middot; Login: registering with an email already used by a GitHub account</p>
+      <ol>
+        <li>Open the registration page.</li>
+        <li>Attempt to register with the email already tied to the GitHub account (from TC-AUTH-001).</li>
+      </ol>
+      <p><strong>Test data:</strong> Email from the TC-AUTH-001 GitHub account</p>
+      <p><strong>Expected:</strong> Registration refused with a message pointing to GitHub sign-in instead.</p>
+      <p class="ai-status">AI: OK — confirmed working. Please double-check.</p>
+      <div class="verdict-btns">
+        <button onclick="setVerdict('TC-AUTH-009','pass')">Pass</button>
+        <button onclick="setVerdict('TC-AUTH-009','fail')">Fail</button>
+        <button onclick="setVerdict('TC-AUTH-009','skip')">Skip</button>
+      </div>
+    </div>
+
+    <div class="card" data-tc="TC-AUTH-010">
+      <div class="status-bar"></div>
+      <strong>TC-AUTH-010 &mdash; Mentee opening a mentor-only screen is refused and redirected home</strong> <span style="color:var(--muted)">(Critical)</span>
+      <p>Role: mentee &middot; Login: signed-in mentee, direct navigation to a mentor-only URL</p>
+      <ol>
+        <li>Sign in as a mentee.</li>
+        <li>Navigate directly to a mentor-only page URL.</li>
+      </ol>
+      <p><strong>Test data:</strong> Mentor-only page URL</p>
+      <p><strong>Expected:</strong> Refused and redirected to the mentee home; no mentor-only content rendered.</p>
+      <p class="ai-status">AI: OK — confirmed working (also checked /admin and /admin/users for this account). Please double-check.</p>
+      <div class="verdict-btns">
+        <button onclick="setVerdict('TC-AUTH-010','pass')">Pass</button>
+        <button onclick="setVerdict('TC-AUTH-010','fail')">Fail</button>
+        <button onclick="setVerdict('TC-AUTH-010','skip')">Skip</button>
+      </div>
+    </div>
+
+    <div class="card" data-tc="TC-AUTH-011">
+      <div class="status-bar"></div>
+      <strong>TC-AUTH-011 &mdash; Mentor-only user opening an operator screen is refused; mentor/operator is admitted</strong> <span style="color:var(--muted)">(Critical)</span>
+      <p>Role: mentor and mentor+operator &middot; Login: <code>mock-mentor</code> and the combined-role persona</p>
+      <ol>
+        <li>Sign in as the mentor-only persona and navigate directly to <code>/admin</code>.</li>
+        <li>Sign in as the mentor+operator persona and navigate to <code>/admin</code>.</li>
+      </ol>
+      <p><strong>Test data:</strong> N/A</p>
+      <p><strong>Expected:</strong> Mentor-only is refused and redirected away from <code>/admin</code>; mentor+operator is admitted.</p>
+      <p class="ai-status">AI: OK — confirmed working. Please double-check.</p>
+      <div class="verdict-btns">
+        <button onclick="setVerdict('TC-AUTH-011','pass')">Pass</button>
+        <button onclick="setVerdict('TC-AUTH-011','fail')">Fail</button>
+        <button onclick="setVerdict('TC-AUTH-011','skip')">Skip</button>
+      </div>
+    </div>
+
+    <div class="card" data-tc="TC-AUTH-012">
+      <div class="status-bar"></div>
+      <strong>TC-AUTH-012 &mdash; Revoked operator is refused on the next request, including client-side nav within /admin</strong> <span style="color:var(--muted)">(Critical)</span>
+      <p>Role: operator &middot; Login: combined-role persona, then removed from the operator allowlist</p>
+      <ol>
+        <li>Sign in as the operator persona and open <code>/admin</code>.</li>
+        <li>Remove the persona from the operator allowlist (server-side, without signing out the browser session).</li>
+        <li>In the still-open browser tab, click an in-app <code>/admin</code> navigation link (client-side transition, no full reload).</li>
+      </ol>
+      <p><strong>Test data:</strong> The combined-role persona's operator allowlist entry</p>
+      <p><strong>Expected:</strong> The next request (including the client-side navigation) is refused; the operator surface is no longer reachable without a fresh sign-in.</p>
+      <p class="ai-status">AI: OK — confirmed working. Tested by editing the operator allowlist and restarting the app (the allowlist is a deploy-time config, not a live DB toggle) while keeping the browser session open; the dev server's own reload already dropped the account from /admin to /mentor, and explicit re-navigation to /admin and /admin/users both confirmed the refusal with no sign-out. Please double-check.</p>
+      <div class="verdict-btns">
+        <button onclick="setVerdict('TC-AUTH-012','pass')">Pass</button>
+        <button onclick="setVerdict('TC-AUTH-012','fail')">Fail</button>
+        <button onclick="setVerdict('TC-AUTH-012','skip')">Skip</button>
+      </div>
+    </div>
+
+    <div class="card" data-tc="TC-AUTH-013">
+      <div class="status-bar"></div>
+      <strong>TC-AUTH-013 &mdash; Mentee listing users via the API is refused; only the operator may</strong> <span style="color:var(--muted)">(High)</span>
+      <p>Role: mentee and operator &middot; Login: both personas</p>
+      <ol>
+        <li>As the mentee, attempt to view the users list surface via its UI entry point.</li>
+        <li>As the operator, view the same surface.</li>
+      </ol>
+      <p><strong>Test data:</strong> N/A</p>
+      <p><strong>Expected:</strong> Mentee is refused (no link/button visible and the surface itself denies); operator sees the list.</p>
+      <p class="ai-status">AI: OK — confirmed working. Please double-check.</p>
+      <div class="verdict-btns">
+        <button onclick="setVerdict('TC-AUTH-013','pass')">Pass</button>
+        <button onclick="setVerdict('TC-AUTH-013','fail')">Fail</button>
+        <button onclick="setVerdict('TC-AUTH-013','skip')">Skip</button>
+      </div>
+    </div>
+
+    <div class="card" data-tc="TC-AUTH-014">
+      <div class="status-bar"></div>
+      <strong>TC-AUTH-014 &mdash; Signed-in user finds no path to self-grant the mentor role</strong> <span style="color:var(--muted)">(Medium)</span>
+      <p>Role: mentee &middot; Login: signed-in mentee</p>
+      <ol>
+        <li>Sign in as a mentee.</li>
+        <li>Look through the mentee's own screens (profile, settings, home) for any "become a mentor" action.</li>
+      </ol>
+      <p><strong>Test data:</strong> N/A</p>
+      <p><strong>Expected:</strong> No such action exists anywhere in the mentee's reachable UI.</p>
+      <p class="ai-status">AI: OK — confirmed working (also probed 4 guessed URLs, all 404). Please double-check.</p>
+      <div class="verdict-btns">
+        <button onclick="setVerdict('TC-AUTH-014','pass')">Pass</button>
+        <button onclick="setVerdict('TC-AUTH-014','fail')">Fail</button>
+        <button onclick="setVerdict('TC-AUTH-014','skip')">Skip</button>
+      </div>
+    </div>
+
+    <div class="card" data-tc="TC-AUTH-015">
+      <div class="status-bar"></div>
+      <strong>TC-AUTH-015 &mdash; Sign-out ends the session immediately</strong> <span style="color:var(--muted)">(High)</span>
+      <p>Role: any &middot; Login: any persona from the above cases</p>
+      <ol>
+        <li>Sign in.</li>
+        <li>Click sign-out.</li>
+        <li>Navigate back (browser back button) to a page that was private a moment ago.</li>
+      </ol>
+      <p><strong>Test data:</strong> N/A</p>
+      <p><strong>Expected:</strong> Signed out immediately; the back-navigated page redirects to sign-in rather than showing cached private content.</p>
+      <p class="ai-status">AI: OK — confirmed working. Please double-check.</p>
+      <div class="verdict-btns">
+        <button onclick="setVerdict('TC-AUTH-015','pass')">Pass</button>
+        <button onclick="setVerdict('TC-AUTH-015','fail')">Fail</button>
+        <button onclick="setVerdict('TC-AUTH-015','skip')">Skip</button>
+      </div>
+    </div>
+
+    <div class="card" data-tc="TC-AUTH-016">
+      <div class="status-bar"></div>
+      <strong>TC-AUTH-016 &mdash; State-changing auth route rejects a request missing the CSRF header</strong> <span style="color:var(--muted)">(High)</span>
+      <p>Role: anonymous visitor &middot; Login: none</p>
+      <ol>
+        <li>Verify the app's own login/register forms always attach the required header (there is no UI path that omits it).</li>
+      </ol>
+      <p><strong>Test data:</strong> N/A</p>
+      <p><strong>Expected:</strong> No UI-reachable way to submit login/register without the header; a request missing it is refused with 403.</p>
+      <p class="ai-status">AI: not run this session as a browser test — needs a human, OR accept the code-inspection finding: apiHandler's CSRF check defaults to on and none of login/register/logout opt out.</p>
+      <div class="verdict-btns">
+        <button onclick="setVerdict('TC-AUTH-016','pass')">Pass</button>
+        <button onclick="setVerdict('TC-AUTH-016','fail')">Fail</button>
+        <button onclick="setVerdict('TC-AUTH-016','skip')">Skip</button>
+      </div>
+    </div>
+
+  </section>
+
+  <section>
+    <h2>Bugs found during testing</h2>
+    <div id="bugs">
+      <p>No blocking bugs found in E01 (accounts and roles). One non-blocking, out-of-scope
+      finding was filed as a feature request:</p>
+      <div class="card">
+        <strong>FR-001 &mdash; Mentor workspace shows an error alert, not an onboarding empty state, for a mentor with no profile yet</strong>
+        <p>A signed-in user holding the <code>mentor</code> role with no mentor profile row
+        (a legitimate state, e.g. an operator who also holds <code>mentor</code>) sees
+        "Your mentor profile does not exist." with a "Try again" button &mdash; styled like a
+        transient error rather than a first-time setup prompt. This is E02 (mentor-profile
+        management) UI, not an E01 auth/role defect; the role guard and cross-surface
+        navigation under test both worked correctly. See <code>bugs/FR-001-mentor-without-profile-error-styling.md</code>.</p>
+      </div>
+    </div>
+  </section>
+
+<script>
+(function(){
+  var KEY_PREFIX = 'qa-buddy:issue-7:';
+  var ids = Array.prototype.map.call(document.querySelectorAll('[data-tc]'), function(el){ return el.getAttribute('data-tc'); });
+  function safe(fn, fallback) { try { return fn(); } catch (e) { return fallback; } }
+  window.setVerdict = function(id, verdict) {
+    safe(function(){ localStorage.setItem(KEY_PREFIX + id, verdict); });
+    render();
+  };
+  window.resetAll = function() {
+    ids.forEach(function(id){ safe(function(){ localStorage.removeItem(KEY_PREFIX + id); }); });
+    render();
+  };
+  function render() {
+    var judged = 0, pass = 0, fail = 0, skip = 0;
+    ids.forEach(function(id){
+      var v = safe(function(){ return localStorage.getItem(KEY_PREFIX + id); }, null);
+      var card = document.querySelector('[data-tc="' + CSS.escape(id) + '"]');
+      if (!card) return;
+      card.querySelector('.status-bar').className = 'status-bar' + (v ? ' ' + v : '');
+      var btns = card.querySelectorAll('.verdict-btns button');
+      btns.forEach(function(b){ b.className = ''; });
+      if (v) {
+        judged++;
+        if (v === 'pass') { pass++; btns[0].className = 'active-pass'; }
+        if (v === 'fail') { fail++; btns[1].className = 'active-fail'; }
+        if (v === 'skip') { skip++; btns[2].className = 'active-skip'; }
+      }
+    });
+    document.getElementById('progress-fill').style.width = (ids.length ? (100 * judged / ids.length) : 0) + '%';
+    document.getElementById('count-summary').textContent = judged + ' / ' + ids.length + ' judged — ' + pass + ' pass, ' + fail + ' fail, ' + skip + ' skipped';
+  }
+  render();
+})();
+</script>
+</body>
+</html>

@@ -24,6 +24,13 @@ const p = defineEntity.properties;
  * `expired` and `cancelled` rows drop out of the index, which is what lets a lapsed hold
  * release its slot while the history stays.
  *
+ * **One slot free is not the same question as the mentor being free.** That index arbitrates
+ * a slot and nothing more, and a slot is booked at 25 or 50 minutes against a published
+ * timetable with no minimum spacing — so a 50-minute session at 14:00 occupies a published
+ * 14:30 that the index does not cover. `startsAt`/`endsAt` make the occupied interval a
+ * comparable value, and `BookingService.start` refuses an overlapping one under the
+ * mentor-profile lock. The interval is the mentor's availability; the slot is only its label.
+ *
  * **`startsAt` is copied from the slot rather than read through it**, and `bookedAt` is
  * stamped at confirmation. Together they make booking-to-start (R15, D22's median)
  * readable from this row alone — no join to a mutable slot, and no dependence on a slot
@@ -56,6 +63,16 @@ export const Booking = defineSingletonEntity('Booking', () =>
       currency: p.string().length(3),
       status: p.enum(BOOKING_STATUSES).default('pending'),
       startsAt: p.datetime(),
+      /**
+       * When the session ends — `startsAt` plus `lengthMinutes`, stored rather than derived.
+       *
+       * Stored because the occupancy rule is about **intervals**, and an interval a query has
+       * to recompute from two columns cannot be compared, indexed or constrained. It is
+       * redundant on purpose and `bookings_ends_at_matches_length` keeps the redundancy
+       * honest: the database refuses a row whose end does not follow from its start and its
+       * length, so moving a session means moving both.
+       */
+      endsAt: p.datetime(),
       /** Stamped at confirmation (R15). Null while pending, and on an expired hold. */
       bookedAt: p.datetime().nullable(),
       /** When a `pending` hold lapses. Null once the booking leaves `pending`. */
@@ -115,6 +132,10 @@ export const Booking = defineSingletonEntity('Booking', () =>
         expression: '"length_minutes" in (25, 50)',
       },
       { name: 'bookings_price_cents_positive', expression: '"price_cents" > 0' },
+      {
+        name: 'bookings_ends_at_matches_length',
+        expression: '"ends_at" = "starts_at" + make_interval(mins => "length_minutes")',
+      },
     ],
   }),
 );
