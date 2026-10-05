@@ -2,6 +2,7 @@ import type { EntityManager } from '@mikro-orm/core';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { Booking } from '../entities/bookings/booking.entity';
 import { MentorProfile } from '../entities/mentors/mentor-profile.entity';
+import { Payout } from '../entities/payments/payout.entity';
 import { SessionMessage } from '../entities/sessions/session-message.entity';
 import { Slot } from '../entities/availability/slot.entity';
 import { User } from '../entities/auth/user.entity';
@@ -152,14 +153,16 @@ describe('QaSessionSeeder', () => {
 
     await new QaSessionSeeder().run(harness.em);
 
-    // Messages, then the booking, then the slot: a booking restricts its slot, so the slot
-    // cannot go first, and leaving it behind would eventually hit the active-slot index.
+    // Messages, then any payout, then the booking, then the slot: a payout restricts its
+    // booking and a booking restricts its slot, so neither can go before what points at it,
+    // and leaving the slot behind would eventually hit the active-slot index.
     expect(harness.deleted.map((call) => call.entity)).toEqual([
-      SessionMessage, Booking, Slot,
-      SessionMessage, Booking, Slot,
-      SessionMessage, Booking, Slot,
+      SessionMessage, Payout, Booking, Slot,
+      SessionMessage, Payout, Booking, Slot,
+      SessionMessage, Payout, Booking, Slot,
     ]);
-    expect(harness.deleted.slice(0, 3).map((call) => call.where)).toEqual([
+    expect(harness.deleted.slice(0, 4).map((call) => call.where)).toEqual([
+      { booking: 'old-booking' },
       { booking: 'old-booking' },
       { id: 'old-booking' },
       { id: 'old-slot' },

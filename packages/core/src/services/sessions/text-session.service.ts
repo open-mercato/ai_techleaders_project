@@ -179,10 +179,16 @@ export class TextSessionService {
         // `createdAt` and not `id`: the ids are uuid v4 and do not sort by creation time.
         // `id` is the tiebreaker so two messages in the same millisecond keep a stable order
         // across polls rather than swapping places under the reader.
-        orderBy: { createdAt: 'asc', id: 'asc' },
+        //
+        // Newest first, then reversed below: the post-side bound is a check-then-write, so
+        // two posts racing at the limit can store one message past it. Reading the newest
+        // `MAX_SESSION_MESSAGES` means that overshoot drops the oldest line from the screen,
+        // never the message the server just accepted with a 201.
+        orderBy: { createdAt: 'desc', id: 'desc' },
         limit: MAX_SESSION_MESSAGES,
       },
     );
+    messages.reverse();
     const isMentee = session.userId === booking.mentee.id;
     return {
       bookingId: booking.id,
