@@ -59,6 +59,6 @@ non-major version, touching only `package.json` files and `package-lock.json`.
 
 ### Phase 2: Verify
 
-- [ ] 2.1 Run typecheck, lint, unit coverage and build
+- [x] 2.1 Run typecheck, lint, unit coverage and build — 8eb852f
 - [ ] 2.2 Run storybook and prototype checks
 - [ ] 2.3 Run integration suite
