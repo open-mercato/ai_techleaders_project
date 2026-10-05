@@ -99,15 +99,24 @@ describe('AnswerPanel for the mentee', () => {
     expect(screen.getByText('Posted')).toBeTruthy();
   });
 
-  it('announces its changes politely, because it changes under a poll', () => {
-    const { container } = panel();
+  it('announces a short status politely rather than the whole answer', () => {
+    const awaited = panel();
+    expect(awaited.container.querySelector('[aria-live="polite"]')?.textContent)
+      .toBe('The written answer is awaited.');
+    cleanup();
 
-    expect(container.firstElementChild?.getAttribute('aria-live')).toBe('polite');
+    const posted = panel({ answer: POSTED, answerOwed: false });
+    expect(posted.container.querySelector('[aria-live="polite"]')?.textContent)
+      .toBe('The written answer has been posted.');
+    cleanup();
+
+    const absent = panel({ windowState: 'open', answerOwed: false });
+    expect(absent.container.querySelector('[aria-live="polite"]')?.textContent).toBe('');
   });
 });
 
 describe('AnswerPanel for the mentor', () => {
-  const mentor = { viewerRole: 'mentor', mentorName: 'You' } as const;
+  const mentor = { viewerRole: 'mentor', mentorName: 'you' } as const;
 
   it('is absent before the session starts, because the route would refuse the post', () => {
     panel({ ...mentor, windowState: 'not_started', answerOwed: false });

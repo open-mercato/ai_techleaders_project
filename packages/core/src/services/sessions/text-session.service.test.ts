@@ -20,6 +20,7 @@ import {
   MAX_SESSION_MESSAGES,
   SESSION_ENDED_MESSAGE,
   SESSION_FULL_MESSAGE,
+  SESSION_MENTOR_ONLY_ANSWER_MESSAGE,
   SESSION_NOT_A_PARTY_MESSAGE,
   SESSION_NOT_FOUND_MESSAGE,
   SESSION_NOT_STARTED_MESSAGE,
@@ -468,7 +469,7 @@ describe('TextSessionService.postAnswer', () => {
     const harness = makeHarness({ stored });
 
     await expect(harness.service.postAnswer(BOOKING_ID, { body: 'Mine now.' }))
-      .rejects.toBeInstanceOf(ForbiddenError);
+      .rejects.toMatchObject({ code: 'forbidden', message: SESSION_MENTOR_ONLY_ANSWER_MESSAGE });
     expect(harness.em.flush).not.toHaveBeenCalled();
     expect(stored.writtenAnswer).toBeUndefined();
   });

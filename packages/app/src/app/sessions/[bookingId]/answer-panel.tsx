@@ -80,13 +80,16 @@ function Editor({
  *
  * One component for both sides, deciding what each may see from `viewerRole`:
  *
- * - **The mentee** never gets an editor. Before the window closes the panel is absent; after,
- *   it says the answer is awaited (no date, R14) until it is posted, and then shows it.
+ * - **The mentee** never gets an editor. The panel is absent until the window closes with no
+ *   answer; then it says the answer is awaited (no date, R14) until it is posted. A mentor may
+ *   answer while the session is still open (edge case 2), and the mentee then reads it at once.
  * - **The mentor** gets the editor while the session is open or the answer is owed, and the
  *   posted answer with **Replace the answer** afterwards. Before the session starts the panel
  *   is absent for both, because the route refuses a post that early.
  *
- * `aria-live` is on the wrapper because the panel changes under a poll rather than a click.
+* The `aria-live` region is a short status line rather than the whole panel: the panel changes
+ * under a poll rather than a click, but announcing a 20,000-character answer aloud when it
+ * arrives would be worse than announcing that it has.
  */
 export function AnswerPanel({
   bookingId,
@@ -153,5 +156,11 @@ export function AnswerPanel({
     />;
   })();
 
-  return <div aria-live="polite">{panel}</div>;
+  const status = answer !== null
+    ? 'The written answer has been posted.'
+    : panel !== null && !isMentor ? 'The written answer is awaited.' : '';
+  return <div>
+    <p className="sr-only" aria-live="polite">{status}</p>
+    {panel}
+  </div>;
 }

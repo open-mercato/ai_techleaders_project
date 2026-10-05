@@ -6,7 +6,7 @@ import {
   type IBooking,
   type ISessionMessage,
 } from '@devmentor/db';
-import { assertOwnership, type Session } from '../../http/auth';
+import type { Session } from '../../http/auth';
 import { ConflictError, ForbiddenError, NotFoundError, UnauthorizedError } from '../../http/errors';
 import type { EventBus } from '../../events/event-bus';
 import type { Clock } from '../../time/clock';
@@ -26,6 +26,8 @@ export const MAX_SESSION_MESSAGES = 500;
 export const SESSION_NOT_FOUND_MESSAGE = 'This session does not exist.';
 export const SESSION_NOT_A_PARTY_MESSAGE =
   'This session belongs to the mentee and the mentor who booked it.';
+export const SESSION_MENTOR_ONLY_ANSWER_MESSAGE =
+  "Only this session's mentor can post the written answer.";
 export const SESSION_NOT_STARTED_MESSAGE = 'This session has not started yet.';
 export const SESSION_ENDED_MESSAGE =
   "This session has ended. The mentor's written answer comes next.";
@@ -245,7 +247,10 @@ export class TextSessionService {
    */
   async postAnswer(bookingId: string, input: AnswerUpdateInput): Promise<SessionAnswerDto> {
     const { session, booking } = await this.party(bookingId);
-    assertOwnership(session, booking.mentorProfile.user.id);
+    // A party but not the mentor (the mentee) gets the session's own wording, not the generic one.
+    if (session.userId !== booking.mentorProfile.user.id) {
+      throw new ForbiddenError(SESSION_MENTOR_ONLY_ANSWER_MESSAGE);
+    }
     const now = this.clock.now();
     if (sessionWindow(booking, now).state === 'not_started') {
       throw new ConflictError(SESSION_NOT_STARTED_MESSAGE);

@@ -271,7 +271,7 @@ export function SessionScreen({ bookingId, backHref }: SessionScreenProps) {
     <AnswerPanel
       bookingId={view.bookingId}
       viewerRole={view.viewerRole}
-      mentorName={view.viewerRole === 'mentee' ? view.counterpartName : 'You'}
+      mentorName={view.viewerRole === 'mentee' ? view.counterpartName : 'you'}
       windowState={view.window.state}
       answer={answer}
       answerOwed={view.answerOwed && answer === null}
