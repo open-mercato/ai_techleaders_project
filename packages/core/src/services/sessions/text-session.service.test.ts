@@ -8,6 +8,7 @@ import {
   type ISessionMessage,
   type IUser,
 } from '@devmentor/db';
+import type { EventBus } from '../../events/event-bus';
 import type { Session } from '../../http/auth';
 import {
   ConflictError,
@@ -19,6 +20,7 @@ import {
   MAX_SESSION_MESSAGES,
   SESSION_ENDED_MESSAGE,
   SESSION_FULL_MESSAGE,
+  SESSION_MENTOR_ONLY_ANSWER_MESSAGE,
   SESSION_NOT_A_PARTY_MESSAGE,
   SESSION_NOT_FOUND_MESSAGE,
   SESSION_NOT_STARTED_MESSAGE,
@@ -86,12 +88,14 @@ function makeHarness({
     persist: vi.fn(),
     flush: vi.fn(async () => undefined),
   };
+  const eventBus = { emit: vi.fn(async () => undefined) };
   const service = new TextSessionService({
     em: em as unknown as EntityManager,
     clock: { now: () => now },
+    eventBus: eventBus as unknown as EventBus,
     session: session instanceof Promise ? session : Promise.resolve(session),
   });
-  return { service, em, get created() { return created; } };
+  return { service, em, eventBus, get created() { return created; } };
 }
 
 describe('sessionWindow', () => {
@@ -147,6 +151,68 @@ describe('TextSessionService.getForParty', () => {
         },
       ],
       maxMessageLength: MAX_MESSAGE_LENGTH,
+      answer: null,
+      answerOwed: false,
+      viewerRole: 'mentee',
+    });
+  });
+
+  it('reports the mentor as the viewer role when the mentor is reading', async () => {
+    const { service } = makeHarness({
+      session: { userId: MENTOR_USER_ID, roles: ['mentor'] } as Session,
+    });
+
+    await expect(service.getForParty(BOOKING_ID)).resolves.toMatchObject({ viewerRole: 'mentor' });
+  });
+
+  it('owes no answer while the window is open or has not started', async () => {
+    for (const now of [BEFORE, DURING]) {
+      const { service } = makeHarness({ now });
+
+      await expect(service.getForParty(BOOKING_ID)).resolves.toMatchObject({
+        answer: null,
+        answerOwed: false,
+      });
+    }
+  });
+
+  it('owes the answer once the window has ended and none was posted', async () => {
+    const { service } = makeHarness({ now: ENDS_AT });
+
+    await expect(service.getForParty(BOOKING_ID)).resolves.toMatchObject({
+      answer: null,
+      answerOwed: true,
+    });
+  });
+
+  it('shows a posted answer to both parties, and no longer owes it', async () => {
+    const answered = booking({
+      writtenAnswer: 'Validate at the boundary.',
+      writtenAnswerAt: new Date('2026-09-14T17:00:00.000Z'),
+    });
+    for (const userId of [MENTEE_ID, MENTOR_USER_ID]) {
+      const { service } = makeHarness({
+        session: { userId, roles: [] } as unknown as Session,
+        stored: answered,
+        now: ENDS_AT,
+      });
+
+      await expect(service.getForParty(BOOKING_ID)).resolves.toMatchObject({
+        answer: { body: 'Validate at the boundary.', postedAt: '2026-09-14T17:00:00.000Z' },
+        answerOwed: false,
+      });
+    }
+  });
+
+  it('treats an answer with no posting instant as not posted', async () => {
+    const { service } = makeHarness({
+      stored: booking({ writtenAnswer: 'orphan', writtenAnswerAt: null }),
+      now: ENDS_AT,
+    });
+
+    await expect(service.getForParty(BOOKING_ID)).resolves.toMatchObject({
+      answer: null,
+      answerOwed: true,
     });
   });
 
@@ -326,5 +392,115 @@ describe('TextSessionService.postMessage', () => {
 
     await expect(harness.service.postMessage(BOOKING_ID, { body: 'Hello' }))
       .rejects.toBeInstanceOf(UnauthorizedError);
+  });
+});
+
+describe('TextSessionService.postAnswer', () => {
+  const mentor = { userId: MENTOR_USER_ID, roles: ['mentor'] } as Session;
+
+  it('posts the first answer and stamps when it arrived', async () => {
+    const stored = booking({ writtenAnswer: null, writtenAnswerAt: null });
+    const harness = makeHarness({ session: mentor, stored, now: ENDS_AT });
+
+    await expect(harness.service.postAnswer(BOOKING_ID, { body: 'Use a transaction.' })).resolves
+      .toEqual({ body: 'Use a transaction.', postedAt: ENDS_AT.toISOString() });
+    expect(stored.writtenAnswer).toBe('Use a transaction.');
+    expect(stored.writtenAnswerAt).toEqual(ENDS_AT);
+    expect(harness.em.flush).toHaveBeenCalledOnce();
+  });
+
+  it('announces the first posting only after it is stored, with no answer text', async () => {
+    const stored = booking({
+      mentorProfile: {
+        id: 'profile-1',
+        user: { id: MENTOR_USER_ID, displayName: 'Alex Laurent' },
+      } as IMentorProfile,
+    });
+    const harness = makeHarness({ session: mentor, stored, now: ENDS_AT });
+    harness.em.flush.mockImplementation(async () => {
+      expect(harness.eventBus.emit).not.toHaveBeenCalled();
+    });
+
+    await harness.service.postAnswer(BOOKING_ID, { body: 'Private words.' });
+
+    expect(harness.eventBus.emit).toHaveBeenCalledExactlyOnceWith('sessions.answer.posted', {
+      bookingId: BOOKING_ID,
+      mentorProfileId: 'profile-1',
+      menteeId: MENTEE_ID,
+      postedAt: ENDS_AT.toISOString(),
+    });
+  });
+
+  it('announces nothing when the answer is replaced, or when the post is refused', async () => {
+    const replaced = makeHarness({
+      session: mentor,
+      stored: booking({ writtenAnswer: 'Old.', writtenAnswerAt: STARTS_AT }),
+      now: ENDS_AT,
+    });
+    await replaced.service.postAnswer(BOOKING_ID, { body: 'New.' });
+    const early = makeHarness({ session: mentor, now: BEFORE });
+    await early.service.postAnswer(BOOKING_ID, { body: 'Early.' }).catch(() => undefined);
+
+    expect(replaced.eventBus.emit).not.toHaveBeenCalled();
+    expect(early.eventBus.emit).not.toHaveBeenCalled();
+  });
+
+  it('may answer while the session is still open', async () => {
+    const stored = booking();
+    const harness = makeHarness({ session: mentor, stored, now: DURING });
+
+    await expect(harness.service.postAnswer(BOOKING_ID, { body: 'Early answer.' }))
+      .resolves.toMatchObject({ postedAt: DURING.toISOString() });
+  });
+
+  it('replaces the answer but keeps the instant of the first posting', async () => {
+    const first = new Date('2026-09-14T17:00:00.000Z');
+    const stored = booking({ writtenAnswer: 'Old.', writtenAnswerAt: first });
+    const harness = makeHarness({ session: mentor, stored, now: ENDS_AT });
+
+    await expect(harness.service.postAnswer(BOOKING_ID, { body: 'New.' })).resolves
+      .toEqual({ body: 'New.', postedAt: first.toISOString() });
+    expect(stored.writtenAnswer).toBe('New.');
+    expect(stored.writtenAnswerAt).toBe(first);
+  });
+
+  it('refuses the mentee, who is a party but not the mentor', async () => {
+    const stored = booking();
+    const harness = makeHarness({ stored });
+
+    await expect(harness.service.postAnswer(BOOKING_ID, { body: 'Mine now.' }))
+      .rejects.toMatchObject({ code: 'forbidden', message: SESSION_MENTOR_ONLY_ANSWER_MESSAGE });
+    expect(harness.em.flush).not.toHaveBeenCalled();
+    expect(stored.writtenAnswer).toBeUndefined();
+  });
+
+  it('refuses the mentor of a different session, operators included', async () => {
+    const harness = makeHarness({
+      session: { userId: STRANGER_ID, roles: ['mentor', 'operator'] } as Session,
+    });
+
+    await expect(harness.service.postAnswer(BOOKING_ID, { body: 'Not mine.' }))
+      .rejects.toMatchObject({ code: 'forbidden', message: SESSION_NOT_A_PARTY_MESSAGE });
+    expect(harness.em.flush).not.toHaveBeenCalled();
+  });
+
+  it('refuses an answer before the session starts', async () => {
+    const stored = booking();
+    const harness = makeHarness({ session: mentor, stored, now: BEFORE });
+
+    await expect(harness.service.postAnswer(BOOKING_ID, { body: 'Too early.' })).rejects
+      .toMatchObject({ code: 'conflict', message: SESSION_NOT_STARTED_MESSAGE });
+    expect(harness.em.flush).not.toHaveBeenCalled();
+    expect(stored.writtenAnswer).toBeUndefined();
+  });
+
+  it('does not exist for a booking that is not confirmed, and needs a session', async () => {
+    await expect(
+      makeHarness({ session: mentor, stored: booking({ status: 'cancelled' }) })
+        .service.postAnswer(BOOKING_ID, { body: 'x' }),
+    ).rejects.toBeInstanceOf(NotFoundError);
+    await expect(
+      makeHarness({ session: null }).service.postAnswer(BOOKING_ID, { body: 'x' }),
+    ).rejects.toBeInstanceOf(UnauthorizedError);
   });
 });

@@ -313,3 +313,53 @@ describe('NotificationService.onPayoutHeld', () => {
     );
   });
 });
+
+describe('NotificationService.onAnswerPosted', () => {
+  it('tells the mentee the answer is there and links to the session, never the answer', async () => {
+    const h = makeHarness();
+
+    await h.service.onAnswerPosted(BOOKING_ID);
+
+    expect(h.created).toHaveLength(1);
+    expect(h.created[0]).toMatchObject({ kind: 'answer_posted' });
+    expect((h.created[0]!.user as { id: string }).id).toBe(MENTEE_ID);
+    expect(h.mailer.send).toHaveBeenCalledExactlyOnceWith({
+      to: 'ada@devmentor.test',
+      subject: 'Mock Mentor posted the written answer to your session',
+      text: expect.stringContaining(`${APP_URL}/sessions/${BOOKING_ID}`),
+    });
+  });
+
+  it('keeps the answer text out of the notification entirely', async () => {
+    const stored = booking();
+    (stored as unknown as { writtenAnswer: string }).writtenAnswer = 'SECRET ANSWER BODY';
+    const h = makeHarness({ stored });
+
+    await h.service.onAnswerPosted(BOOKING_ID);
+
+    // The row holds ids and a kind (it references the booking, which is where the text stays).
+    expect(Object.keys(h.created[0]!).sort()).toEqual(['booking', 'kind', 'readAt', 'user']);
+    expect(JSON.stringify(h.mailer.send.mock.calls)).not.toContain('SECRET ANSWER BODY');
+  });
+
+  it('leaves the in-product row when the email cannot be delivered', async () => {
+    const h = makeHarness({ sendFails: true });
+
+    await expect(h.service.onAnswerPosted(BOOKING_ID)).resolves.toBeUndefined();
+
+    expect(h.em.flush).toHaveBeenCalledOnce();
+    expect(h.logger.warn).toHaveBeenCalled();
+  });
+
+  it('says nothing when the booking has gone', async () => {
+    const h = makeHarness({ stored: null });
+
+    await expect(h.service.onAnswerPosted(BOOKING_ID)).resolves.toBeUndefined();
+
+    expect(h.created).toHaveLength(0);
+    expect(h.logger.warn).toHaveBeenCalledWith(
+      { bookingId: BOOKING_ID },
+      'answered booking vanished before notification',
+    );
+  });
+});

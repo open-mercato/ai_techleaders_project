@@ -431,7 +431,7 @@ for Next, the ORM, and request headroom, or deliberately lower the concurrency s
 | `npm run db:migration:create -- --name <x>` | Generate a migration from entity diff |
 | `npm run db:migrate` / `npm run db:migrate:down` | Apply / revert migrations |
 | `npm run db:seed` | Run the default seeder |
-| `npm run db:seed:sessions` | Plant three confirmed text-session fixtures for manual QA — one before its start, one open now, one ended. Needs `db:seed` first, is safe to re-run, and is never part of `db:seed` |
+| `npm run db:seed:sessions` | Plant four confirmed text-session fixtures for manual QA — one before its start, one open now, one ended with the written answer still owed, one ended with it posted. Needs `db:seed` first, is safe to re-run, and is never part of `db:seed` |
 
 ## Testing and pull-request checks
 

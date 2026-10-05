@@ -13,8 +13,14 @@ import { useViewerTimeZone } from './sessions-list';
  * reader's own sessions list either way. A held payout is the exception, because it is about
  * money rather than a session and its detail is on a different screen.
  */
-function destinationFor(kind: NotificationDto['kind'], as: 'mentee' | 'mentor'): string {
+function destinationFor(
+  kind: NotificationDto['kind'],
+  as: 'mentee' | 'mentor',
+  bookingId: string | null,
+): string {
   if (kind === 'payout_held') return '/mentor/payouts';
+  // An answer is read in its own session, so the link goes there rather than to a list.
+  if (kind === 'answer_posted' && bookingId !== null) return `/sessions/${bookingId}`;
   return as === 'mentor' ? '/mentor/sessions' : '/home';
 }
 
@@ -30,6 +36,10 @@ const COPY: Record<NotificationDto['kind'], { title: string; description: string
   payout_held: {
     title: 'A payout is waiting',
     description: 'Your share cannot be sent until your payout account is set up.',
+  },
+  answer_posted: {
+    title: 'Your written answer is ready',
+    description: 'Your mentor posted the answer to your session. Read it in the session.',
   },
 };
 
@@ -93,7 +103,7 @@ export function UnreadNotifications({ as }: UnreadNotificationsProps) {
       timeLabel={when.format(new Date(notification.createdAt))}
       read={false}
       onMarkRead={() => void markRead(notification.id)}
-      href={destinationFor(notification.kind, as)}
+      href={destinationFor(notification.kind, as, notification.bookingId)}
     />)}
     {failure === null ? null : <ErrorMessage message={failure} />}
   </section>;

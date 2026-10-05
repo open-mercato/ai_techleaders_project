@@ -1,7 +1,8 @@
 import type { EntityProperty } from '@mikro-orm/core';
 import { describe, expect, it } from 'vitest';
 import { entities } from '../index';
-import { Booking } from './booking.entity';
+import { MAX_ANSWER_LENGTH as LIMIT } from './answer-limits';
+import { Booking, MAX_ANSWER_LENGTH } from './booking.entity';
 import {
   ACTIVE_BOOKING_STATUSES,
   BOOKING_STATUSES,
@@ -57,6 +58,8 @@ describe('Booking entity', () => {
       'stripePaymentIntentId',
       'stripeRefundId',
       'updatedAt',
+      'writtenAnswer',
+      'writtenAnswerAt',
     ]);
   });
 
@@ -164,7 +167,29 @@ describe('Booking entity', () => {
         name: 'bookings_ends_at_matches_length',
         expression: '"ends_at" = "starts_at" + make_interval(mins => "length_minutes")',
       },
+      {
+        name: 'bookings_written_answer_length',
+        expression: 'length("written_answer") >= 1 and length("written_answer") <= 20000',
+      },
     ]);
+  });
+
+  it('keeps the written answer and its first posting open until a mentor posts (D05)', () => {
+    expect(typeName(properties.writtenAnswer!)).toBe('TextType');
+    expect(properties.writtenAnswer!.nullable).toBe(true);
+    expect(typeName(properties.writtenAnswerAt!)).toBe('DateTimeType');
+    expect(properties.writtenAnswerAt!.nullable).toBe(true);
+  });
+
+  it('bounds the answer with one constant, spelled as two comparisons rather than between', () => {
+    expect(MAX_ANSWER_LENGTH).toBe(20000);
+    // The entity re-exports the browser-safe constant rather than declaring a second one.
+    expect(MAX_ANSWER_LENGTH).toBe(LIMIT);
+    const check = meta.checks.find((c) => c.name === 'bookings_written_answer_length');
+    expect(check!.expression).toBe(
+      `length("written_answer") >= 1 and length("written_answer") <= ${MAX_ANSWER_LENGTH}`,
+    );
+    expect(check!.expression).not.toMatch(/between/i);
   });
 
   it('stores the session end and pins it to the start and the length', () => {

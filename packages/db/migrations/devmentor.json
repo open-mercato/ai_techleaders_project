@@ -544,6 +544,40 @@
           "collation": null,
           "enumItems": [],
           "mappedType": "datetime"
+        },
+        "written_answer": {
+          "name": "written_answer",
+          "type": "text",
+          "unsigned": false,
+          "autoincrement": false,
+          "primary": false,
+          "nullable": true,
+          "unique": false,
+          "length": null,
+          "precision": null,
+          "scale": null,
+          "default": null,
+          "comment": null,
+          "collation": null,
+          "enumItems": [],
+          "mappedType": "text"
+        },
+        "written_answer_at": {
+          "name": "written_answer_at",
+          "type": "timestamptz(6)",
+          "unsigned": false,
+          "autoincrement": false,
+          "primary": false,
+          "nullable": true,
+          "unique": false,
+          "length": 6,
+          "precision": null,
+          "scale": null,
+          "default": null,
+          "comment": null,
+          "collation": null,
+          "enumItems": [],
+          "mappedType": "datetime"
         }
       },
       "indexes": [
@@ -647,6 +681,12 @@
           "expression": "\"status\" in ('pending', 'confirmed', 'cancelled', 'expired')",
           "definition": "check (\"status\" in ('pending', 'confirmed', 'cancelled', 'expired'))",
           "columnName": "status"
+        },
+        {
+          "name": "bookings_written_answer_length",
+          "expression": "length(\"written_answer\") >= 1 and length(\"written_answer\") <= 20000",
+          "definition": "check (length(\"written_answer\") >= 1 and length(\"written_answer\") <= 20000)",
+          "columnName": "written_answer"
         }
       ],
       "triggers": [],
@@ -1404,7 +1444,8 @@
           "enumItems": [
             "booking_confirmed",
             "booking_cancelled",
-            "payout_held"
+            "payout_held",
+            "answer_posted"
           ],
           "mappedType": "enum"
         },
@@ -1486,8 +1527,8 @@
       "checks": [
         {
           "name": "notifications_kind_check",
-          "expression": "\"kind\" in ('booking_confirmed', 'booking_cancelled', 'payout_held')",
-          "definition": "check (\"kind\" in ('booking_confirmed', 'booking_cancelled', 'payout_held'))",
+          "expression": "\"kind\" in ('booking_confirmed', 'booking_cancelled', 'payout_held', 'answer_posted')",
+          "definition": "check (\"kind\" in ('booking_confirmed', 'booking_cancelled', 'payout_held', 'answer_posted'))",
           "columnName": "kind"
         }
       ],

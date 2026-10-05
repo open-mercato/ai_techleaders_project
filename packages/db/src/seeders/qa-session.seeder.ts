@@ -28,7 +28,10 @@ import { SEED_MENTEE_EMAIL, SEED_MOCK_MENTOR_EMAIL } from './database.seeder';
 const FIXTURE_KEYS = {
   notStarted: 'qa-fixture-session-not-started',
   open: 'qa-fixture-session-open',
+  /** Ended with **no** written answer: the owed state, for the mentee and the mentor (#27). */
   ended: 'qa-fixture-session-ended',
+  /** Ended **with** a written answer: the posted state both parties read (#27). */
+  endedAnswered: 'qa-fixture-session-answered',
 } as const;
 
 const MINUTE = 60_000;
@@ -41,6 +44,8 @@ interface Fixture {
   priceCents: number;
   /** Seeded exchange, `author: 'mentee' | 'mentor'`, oldest first. */
   messages: readonly { author: 'mentee' | 'mentor'; body: string }[];
+  /** The mentor's written answer, posted twenty minutes after the session ended. */
+  answer?: string;
 }
 
 /**
@@ -70,14 +75,29 @@ const FIXTURES: readonly Fixture[] = [
       { author: 'mentor', body: 'I will write the rest up as the answer.' },
     ],
   },
+  {
+    key: FIXTURE_KEYS.endedAnswered,
+    startsInMinutes: -240,
+    lengthMinutes: 25,
+    priceCents: 12_000,
+    messages: [
+      { author: 'mentee', body: 'Should the parser or the caller own the validation?' },
+      { author: 'mentor', body: 'The parser. I will put the reasoning in the written answer.' },
+    ],
+    answer:
+      'Validate once, at the boundary, and return a typed result.\n\n'
+      + 'The parser owns the check, so callers receive either the value or a failure and never '
+      + 're-check optional fields. Keep the failure case a separate type from the success case.',
+  },
 ];
 
 export const QA_SESSION_SEEDER_PREREQUISITE =
   'Run `npm run db:seed` first: this fixture needs the seeded mock mentee and mock mentor.';
 
 /**
- * Confirmed bookings for manual QA of the text session (#26) — one before its start, one open
- * now, one already ended — between the two personas a mock sign-in can reach.
+ * Confirmed bookings for manual QA of the text session (#26) and its written answer (#27): one
+ * before its start, one open now, one ended with the answer still owed and one ended with the
+ * answer posted, between the two personas a mock sign-in can reach.
  *
  * **Never part of `npm run db:seed`.** Run it explicitly with `npm run db:seed:sessions`. The
  * default seed's empty sessions list is a state E03's screens and its integration tests
@@ -133,6 +153,14 @@ export class QaSessionSeeder extends Seeder {
         paidAt: new Date(now),
         amountPaidCents: fixture.priceCents,
         expiresAt: null,
+        ...(fixture.answer === undefined
+          ? {}
+          : {
+              writtenAnswer: fixture.answer,
+              writtenAnswerAt: new Date(
+                startsAt.getTime() + (fixture.lengthMinutes + 20) * MINUTE,
+              ),
+            }),
       });
 
       fixture.messages.forEach((message, index) => {

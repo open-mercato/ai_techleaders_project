@@ -334,6 +334,20 @@ describe('getContainer', () => {
     expect(logger.info).toHaveBeenCalledWith(payload, 'bookings.booking.cancelled');
   });
 
+  it('logs the default sessions.answer.posted subscriber, without any answer text', async () => {
+    const container = await getContainer();
+    const payload = {
+      bookingId: 'booking-1',
+      mentorProfileId: 'profile-1',
+      menteeId: 'user-1',
+      postedAt: '2026-09-14T17:00:00.000Z',
+    };
+
+    await container.cradle.eventBus.emit('sessions.answer.posted', payload);
+
+    expect(logger.info).toHaveBeenCalledWith(payload, 'sessions.answer.posted');
+  });
+
   it('logs the default bookings.booking.confirmed subscriber', async () => {
     const container = await getContainer();
     const payload = {

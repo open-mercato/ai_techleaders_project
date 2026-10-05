@@ -12,7 +12,7 @@ import { MentorProfile } from './mentors/mentor-profile.entity';
 export { User, type IUser } from './auth/user.entity';
 export { AuthRateLimit, type IAuthRateLimit } from './auth/rate-limit.entity';
 export { Slot, type ISlot } from './availability/slot.entity';
-export { Booking, type IBooking } from './bookings/booking.entity';
+export { Booking, MAX_ANSWER_LENGTH, type IBooking } from './bookings/booking.entity';
 export {
   ACTIVE_BOOKING_STATUSES,
   BOOKING_STATUSES,
