@@ -175,10 +175,112 @@ describe('NotePanel for the mentee', () => {
     expect(screen.getByText('By Alex Laurent')).toBeTruthy();
     expect(screen.getByText('Sent Monday 14 September at 17:30 UTC')).toBeTruthy();
     expect(screen.getByText('A note is waiting for your approval.')).toBeTruthy();
-    // R12: the absence is the feature. Phase 2 has no decision controls either.
+    // R12: the absence is the feature. The mentee decides; they never edit.
     expect(screen.queryByRole('textbox')).toBeNull();
     expect(container.querySelector('textarea, input')).toBeNull();
+    expect(screen.getAllByRole('button').map((button) => button.textContent)).toEqual([
+      'Decline with a comment',
+      'Approve note',
+    ]);
+  });
+
+  it('asks for confirmation before approving, and cancelling puts the choice back', () => {
+    resourceOf(noteView({ current: version({ status: 'awaiting_approval', sentAt: SENT_AT }) }));
+    panel('mentee');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Approve note' }));
+
+    expect(screen.getByText(/Approving is final/)).toBeTruthy();
+    expect(fetchMock).not.toHaveBeenCalled();
+    expect(screen.getAllByRole('button').map((button) => button.textContent)).toEqual([
+      'Cancel',
+      'Yes, approve this note',
+    ]);
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+    expect(screen.getByRole('button', { name: 'Approve note' })).toBeTruthy();
+  });
+
+  it('approves through the route once confirmed, then re-reads the note', async () => {
+    const reload = resourceOf(noteView({
+      current: version({ status: 'awaiting_approval', sentAt: SENT_AT }),
+    }));
+    respondWith(version({ status: 'approved', sentAt: SENT_AT }));
+    panel('mentee');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Approve note' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Yes, approve this note' }));
+
+    await waitFor(() => expect(reload).toHaveBeenCalledOnce());
+    const [url, init] = fetchMock.mock.calls[0] as [string, RequestInit];
+    expect(url).toBe(`/api/notes/${BOOKING_ID}/approve`);
+    expect(init.method).toBe('POST');
+    expect(screen.getByText('Note approved.')).toBeTruthy();
+  });
+
+  it('declines with a comment through the route, then re-reads the note', async () => {
+    const reload = resourceOf(noteView({
+      current: version({ status: 'awaiting_approval', sentAt: SENT_AT }),
+    }));
+    respondWith(version({ status: 'declined', declineComment: 'Too vague.', sentAt: SENT_AT }));
+    panel('mentee');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Decline with a comment' }));
+    // Cancel before the primary action, right-aligned by the form's own footer.
+    expect(screen.getAllByRole('button').map((button) => button.textContent)).toEqual([
+      'Cancel',
+      'Decline note',
+    ]);
+    fireEvent.change(screen.getByRole('textbox', { name: /What should change/ }), {
+      target: { value: 'Too vague.' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Decline note' }));
+
+    await waitFor(() => expect(reload).toHaveBeenCalledOnce());
+    const [url, init] = fetchMock.mock.calls[0] as [string, RequestInit];
+    expect(url).toBe(`/api/notes/${BOOKING_ID}/decline`);
+    expect(init.method).toBe('POST');
+    expect(JSON.parse(init.body as string)).toEqual({ comment: 'Too vague.' });
+    expect(screen.getByText('Note declined. Your mentor will redraft it.')).toBeTruthy();
+  });
+
+  it('refuses a decline with no comment on the comment field, before any request', async () => {
+    resourceOf(noteView({ current: version({ status: 'awaiting_approval', sentAt: SENT_AT }) }));
+    panel('mentee');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Decline with a comment' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Decline note' }));
+
+    expect(
+      await screen.findByText('Say what you would like changed, so your mentor can redraft.'),
+    ).toBeTruthy();
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it('backs out of a decline without sending anything', () => {
+    resourceOf(noteView({ current: version({ status: 'awaiting_approval', sentAt: SENT_AT }) }));
+    panel('mentee');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Decline with a comment' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+
+    expect(screen.getByRole('button', { name: 'Approve note' })).toBeTruthy();
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it('offers no decision on an approved note, and the mentee has no editor on a declined one', () => {
+    resourceOf(noteView({ current: version({ status: 'approved', sentAt: SENT_AT }) }));
+    const approved = panel('mentee');
     expect(screen.queryByRole('button')).toBeNull();
+    approved.unmount();
+
+    resourceOf(noteView({
+      current: version({ status: 'declined', declineComment: 'Too vague.', sentAt: SENT_AT }),
+    }));
+    panel('mentee');
+    expect(screen.queryByRole('button')).toBeNull();
+    expect(screen.queryByRole('textbox')).toBeNull();
+    expect(screen.getByText('Requested changes')).toBeTruthy();
+    expect(screen.getByText(/waiting for your mentor's redraft/)).toBeTruthy();
   });
 
   it('shows an approved note without any status announcement', () => {
@@ -278,6 +380,66 @@ describe('NotePanel for the mentor', () => {
 
     expect(screen.getByText("The note is waiting for the mentee's decision.")).toBeTruthy();
     expect(screen.getByText('By you')).toBeTruthy();
+    expect(screen.queryByRole('textbox')).toBeNull();
+    expect(screen.queryByRole('button')).toBeNull();
+  });
+
+  it('shows the mentee\'s comment against a declined version and redrafts it as the next one', async () => {
+    const declined = version({
+      body: 'Old text.',
+      status: 'declined',
+      declineComment: 'Too vague.',
+      sentAt: SENT_AT,
+    });
+    const reload = resourceOf(noteView({
+      viewerRole: 'mentor',
+      canDraft: true,
+      current: declined,
+      declineCount: 1,
+    }));
+    respondWith(version({ version: 2 }));
+    panel('mentor');
+
+    expect(screen.getByText('Changes requested')).toBeTruthy();
+    expect(screen.getByText('Requested changes')).toBeTruthy();
+    expect(screen.getAllByText('Too vague.').length).toBeGreaterThan(0);
+    expect(screen.getByText('The mentee asked for changes. Redraft the note below.')).toBeTruthy();
+    const box = screen.getByRole('textbox', { name: 'Redraft as version 2' }) as HTMLTextAreaElement;
+    expect(box.value).toBe('Old text.');
+    fireEvent.change(box, { target: { value: 'Sharper text.' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Save redraft' }));
+
+    await waitFor(() => expect(reload).toHaveBeenCalledOnce());
+    const [url, init] = fetchMock.mock.calls[0] as [string, RequestInit];
+    expect(url).toBe(`/api/notes/${BOOKING_ID}`);
+    expect(init.method).toBe('PUT');
+    expect(JSON.parse(init.body as string)).toEqual({ body: 'Sharper text.' });
+    expect(screen.getByText('Redraft saved.')).toBeTruthy();
+  });
+
+  it('still offers the redraft when a declined version somehow carries no comment', () => {
+    resourceOf(noteView({
+      viewerRole: 'mentor',
+      canDraft: true,
+      current: version({ status: 'declined', sentAt: SENT_AT }),
+    }));
+
+    panel('mentor');
+
+    expect(screen.queryByText('Requested changes')).toBeNull();
+    expect(screen.getByRole('textbox', { name: 'Redraft as version 2' })).toBeTruthy();
+  });
+
+  it('shows an approved note to the mentor, private and with nothing to change', () => {
+    resourceOf(noteView({
+      viewerRole: 'mentor',
+      current: version({ status: 'approved', sentAt: SENT_AT }),
+    }));
+
+    panel('mentor');
+
+    expect(screen.getByText('Approved')).toBeTruthy();
+    expect(screen.getByText('This note is private. Approving it does not publish it.')).toBeTruthy();
     expect(screen.queryByRole('textbox')).toBeNull();
     expect(screen.queryByRole('button')).toBeNull();
   });
