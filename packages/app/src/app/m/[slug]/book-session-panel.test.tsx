@@ -16,9 +16,21 @@ const { BookSessionPanel, bookingReturnTo, leaveForCheckout } = await import(
   './book-session-panel'
 );
 
-afterEach(cleanup);
+const realResolvedOptions = Intl.DateTimeFormat.prototype.resolvedOptions;
+
+afterEach(() => {
+  cleanup();
+  vi.restoreAllMocks();
+});
 beforeEach(() => {
   vi.clearAllMocks();
+  // The panel switches to the viewer's zone after mounting, so a test that waits sees the
+  // host's zone. Pin the viewer to UTC so '09:00' means the seeded slot on every machine.
+  vi.spyOn(Intl.DateTimeFormat.prototype, 'resolvedOptions').mockImplementation(
+    function (this: Intl.DateTimeFormat) {
+      return { ...realResolvedOptions.call(this), timeZone: 'UTC' };
+    },
+  );
   api.apiCall.mockImplementation(async (path: string) =>
     path === '/api/bookings'
       ? { ok: true, data: { id: 'booking-1' } }
