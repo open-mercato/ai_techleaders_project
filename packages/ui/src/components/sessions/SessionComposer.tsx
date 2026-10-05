@@ -77,10 +77,15 @@ export function SessionComposer({
 }: SessionComposerProps) {
   const fieldId = useId();
 
-  const over = value.length > maxLength;
+  // The server trims the body before bounding it, so the count and the limit do too: a
+  // message at the bound plus a trailing newline is one the route accepts.
+  const length = value.trim().length;
+  const over = length > maxLength;
   // Whitespace alone is not a message. The server trims and refuses it too; refusing it here
   // as well means the party is never told "message required" by a round trip.
-  const blocked = pending || over || value.trim().length === 0;
+  const blocked = pending || over || length === 0;
+  const countId = `${fieldId}-count`;
+  const errorId = `${fieldId}-error`;
 
   // A text session is a conversation, so Enter has to stay newline; the send shortcut is the
   // modified one. Nothing is submitted natively — there is no form element to post.
@@ -98,16 +103,16 @@ export function SessionComposer({
       value={value}
       placeholder={placeholder}
       disabled={pending}
-      aria-describedby={`${fieldId}-count`}
+      aria-describedby={error === undefined ? countId : `${countId} ${errorId}`}
       aria-invalid={error !== undefined}
       onChange={(event) => onChange(event.target.value)}
       onKeyDown={handleKeyDown}
     />
     <div className="dm-session-composer-footer">
-      <p id={`${fieldId}-count`} className="dm-product-caption dm-session-composer-count" data-over={over}>
-        {composerCount(value.length, maxLength)}
+      <p id={countId} className="dm-product-caption dm-session-composer-count" data-over={over}>
+        {composerCount(length, maxLength)}
       </p>
-      {error === undefined ? null : <p className="dm-session-composer-error" role="alert">{error}</p>}
+      {error === undefined ? null : <p id={errorId} className="dm-session-composer-error" role="alert">{error}</p>}
       <Button type="button" disabled={blocked} onClick={onSend}>
         {pending ? 'Sending…' : sendLabel}
       </Button>
