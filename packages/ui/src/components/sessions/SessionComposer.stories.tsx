@@ -20,7 +20,8 @@ function ComposerExample(args: SessionComposerProps) {
 
 const meta = {
   title: 'Product/Session composer', component: SessionComposer, tags: ['autodocs'],
-  render: (args) => <ComposerExample {...args} />,
+  // Keyed on the `value` control so changing it in the Controls panel re-seeds the draft.
+  render: (args) => <ComposerExample key={args.value} {...args} />,
   args: { value: '', maxLength: MAX, onChange: fn(), onSend: fn() },
   parameters: { docs: { description: { component: 'The control a party writes a text-session message with (#26), reused later by the written answer (#27) and the session note (#28). It is presentational: the caller owns the clock and decides whether the session is open, which is why every state below is reachable here with no database. Enter keeps its newline; the send shortcut is Ctrl or Cmd with Enter. Whitespace alone is not a message, and a closed session replaces the controls with the reason rather than disabling them, because a disabled textarea invites typing and then discards it.' } } },
 } satisfies Meta<typeof SessionComposer>;
