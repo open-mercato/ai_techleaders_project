@@ -114,6 +114,38 @@ it('polls silently, so a refresh never blanks what is on screen', async () => {
   }
 });
 
+it('lets a poll slower than the interval land instead of aborting it on the next tick', async () => {
+  let answerSlowPoll: (value: { ok: true; data: { name: string } }) => void = () => undefined;
+  request
+    .mockResolvedValueOnce({ ok: true, data: { name: 'First' } })
+    .mockImplementationOnce(() => new Promise((resolve) => { answerSlowPoll = resolve; }))
+    .mockResolvedValueOnce({ ok: true, data: { name: 'Third' } });
+  vi.useFakeTimers();
+  try {
+    render(<Harness path="/api/session" pollMs={5_000} />);
+    await act(async () => undefined);
+
+    await act(async () => { vi.advanceTimersByTime(5_000); });
+    expect(request).toHaveBeenCalledTimes(2);
+    const slowSignal = request.mock.calls[1]?.[1]?.signal;
+
+    // Two more ticks pass while the poll is still out: neither starts a request or aborts it.
+    await act(async () => { vi.advanceTimersByTime(10_000); });
+    expect(request).toHaveBeenCalledTimes(2);
+    expect(slowSignal?.aborted).toBe(false);
+
+    await act(async () => { answerSlowPoll({ ok: true, data: { name: 'Second' } }); });
+    expect(screen.getByText('Second')).toBeTruthy();
+
+    // Once it has landed, the next tick polls again.
+    await act(async () => { vi.advanceTimersByTime(5_000); });
+    expect(request).toHaveBeenCalledTimes(3);
+    expect(screen.getByText('Third')).toBeTruthy();
+  } finally {
+    vi.useRealTimers();
+  }
+});
+
 it('keeps the loaded data when a poll fails, and still reports a first-load failure', async () => {
   request
     .mockResolvedValueOnce({ ok: true, data: { name: 'Still here' } })

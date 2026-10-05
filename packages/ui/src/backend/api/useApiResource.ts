@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { apiCall } from './apiCall';
 
 type ResourceState<T> =
@@ -66,6 +66,7 @@ export function useApiResource<T>(
 ): ApiResource<T> {
   const [revision, setRevision] = useState(0);
   const [state, setState] = useState<ResourceState<T>>({ path, status: 'loading' });
+  const inFlight = useRef(false);
 
   const reload = useCallback(() => {
     setState({ path, status: 'loading' });
@@ -78,16 +79,22 @@ export function useApiResource<T>(
   useEffect(() => {
     if (!polling) return;
     // Bumping the revision alone re-runs the fetch below without touching `state`, so a
-    // consumer keeps rendering the data it already has until the answer arrives.
-    const timer = setInterval(() => setRevision((current) => current + 1), pollMs);
+    // consumer keeps rendering the data it already has until the answer arrives. A tick that
+    // finds a request still in flight does nothing: bumping then would abort a slow answer,
+    // and on a connection slower than `pollMs` no poll would ever land.
+    const timer = setInterval(() => {
+      if (!inFlight.current) setRevision((current) => current + 1);
+    }, pollMs);
     return () => clearInterval(timer);
   }, [path, pollMs, polling]);
 
   useEffect(() => {
     const controller = new AbortController();
+    inFlight.current = true;
     void apiCall<T>(path, { signal: controller.signal }).then(
       (result) => {
         if (controller.signal.aborted) return;
+        inFlight.current = false;
         if (result.ok) {
           setState({ path, status: 'loaded', data: result.data });
           return;
@@ -96,11 +103,15 @@ export function useApiResource<T>(
       },
       () => {
         if (controller.signal.aborted) return;
+        inFlight.current = false;
         setState((current) =>
           keepOrFail(current, path, 'We could not load this information. Try again.'));
       },
     );
-    return () => controller.abort();
+    return () => {
+      controller.abort();
+      inFlight.current = false;
+    };
   }, [path, revision]);
 
   if (state.path !== path || state.status === 'loading') {

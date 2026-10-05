@@ -27,6 +27,12 @@ describe('session page', () => {
     expect(session.requirePageSession).toHaveBeenCalledWith(`/sessions/${BOOKING_ID}`);
   });
 
+  it('encodes the id in the return address', async () => {
+    await SessionPage({ params: Promise.resolve({ bookingId: '../users' }) });
+
+    expect(session.requirePageSession).toHaveBeenCalledWith('/sessions/..%2Fusers');
+  });
+
   it('asks for no role, because a party is not a role', async () => {
     await SessionPage({ params: params() });
 

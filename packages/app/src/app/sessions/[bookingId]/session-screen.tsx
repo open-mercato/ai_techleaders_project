@@ -138,11 +138,14 @@ export interface SessionScreenProps {
  */
 export function SessionScreen({ bookingId, backHref }: SessionScreenProps) {
   const timeZone = useViewerTimeZone();
-  const resource = useApiResource<SessionViewDto>(`/api/sessions/${bookingId}`, {
+  const resource = useApiResource<SessionViewDto>(`/api/sessions/${encodeURIComponent(bookingId)}`, {
     pollMs: SESSION_POLL_MS,
     // The answer that stops the polling arrives in the polled response, so it is a predicate
     // the hook evaluates rather than something this component switches off in an effect.
-    pollWhile: (view) => view?.window.state !== 'ended',
+    // Only a loaded, unfinished session is worth re-reading. With no data in hand the first
+    // read is already on its way, and a refused one (a third user, a cancelled or unpaid
+    // booking) would be refused again every few seconds for as long as the tab stays open.
+    pollWhile: (view) => view !== undefined && view.window.state !== 'ended',
   });
 
   if (resource.loading) return <LoadingMessage message="Opening your text session" />;

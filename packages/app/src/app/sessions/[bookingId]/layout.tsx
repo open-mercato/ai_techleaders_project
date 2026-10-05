@@ -26,7 +26,7 @@ export default async function SessionLayout({
   params: Promise<{ bookingId: string }>;
 }) {
   const { bookingId } = await params;
-  const session = await requirePageSession(`/sessions/${bookingId}`);
+  const session = await requirePageSession(`/sessions/${encodeURIComponent(bookingId)}`);
 
   return <WorkspaceShell session={session}>{children}</WorkspaceShell>;
 }
