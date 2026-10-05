@@ -223,6 +223,8 @@ describe('TC-ANSWER-002 the session screen shows the answer as owed, posts it an
       // A second mentor is refused on the screen as well as in JSON.
       await signInAs(session, baseUrl, OTHER_MENTOR_LOGIN);
       await runAgentBrowser(session, 'open', screen);
+      // The screen renders "Opening your text session" before the refusal arrives.
+      await runAgentBrowser(session, 'wait', '--text', 'belongs to the mentee and the mentor');
       const refused = await runAgentBrowser(session, 'snapshot');
       expect(refused).toContain('belongs to the mentee and the mentor');
       expect(refused).not.toContain(ANSWER);
