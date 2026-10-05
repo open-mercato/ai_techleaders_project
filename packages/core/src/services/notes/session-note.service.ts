@@ -1,0 +1,197 @@
+import {
+  Booking,
+  LockMode,
+  SessionNote,
+  UniqueConstraintViolationException,
+  type EntityManager,
+  type ISessionNote,
+  type NoteStatus,
+} from '@devmentor/db';
+import { ConflictError, ForbiddenError } from '../../http/errors';
+import type { Clock } from '../../time/clock';
+import type { NoteDraftInput } from '../../validators/notes/note-draft.schema';
+import type { TextSessionService } from '../sessions/text-session.service';
+
+export const NOTE_MENTOR_ONLY_MESSAGE = "Only this session's mentor can write the note.";
+export const NOTE_ANSWER_FIRST_MESSAGE = 'The written answer comes first.';
+export const NOTE_AWAITING_MESSAGE =
+  "This note is waiting for the mentee's decision, so it can no longer be changed.";
+export const NOTE_DECIDED_MESSAGE = 'This version of the note has already been decided.';
+export const NOTE_NOTHING_TO_SEND_MESSAGE = 'There is no draft to send.';
+export const NOTE_CHANGED_MESSAGE =
+  'The note changed while you were working on it. Reload to see where it stands.';
+
+/** The constraints that make "one live version per session" the database's decision. */
+const NOTE_RACE_CONSTRAINTS = [
+  'session_notes_live_booking_unique',
+  'session_notes_booking_version_unique',
+];
+
+/** One version of the note, as a party may read it. */
+export interface NoteVersionDto {
+  id: string;
+  version: number;
+  body: string;
+  status: NoteStatus;
+  declineComment: string | null;
+  sentAt: string | null;
+  decidedAt: string | null;
+}
+
+/**
+ * The note as one party sees it (#28): one DTO for both, **scoped by who is asking**.
+ *
+ * `current` is the newest version the caller may see, and `history` is every version they may
+ * see, newest first (so it includes `current`). A `draft` the mentor has not sent is excluded
+ * from both for the mentee, who therefore sees "nothing awaits you" rather than a 403 — R12
+ * gives the mentee a decision on a *sent* note, and an unsent draft is the mentor working.
+ */
+export interface NoteViewDto {
+  current: NoteVersionDto | null;
+  history: NoteVersionDto[];
+  declineCount: number;
+  canDraft: boolean;
+  viewerRole: 'mentee' | 'mentor';
+}
+
+function toVersionDto(note: ISessionNote): NoteVersionDto {
+  return {
+    id: note.id,
+    version: note.version,
+    body: note.body,
+    status: note.status,
+    declineComment: note.declineComment ?? null,
+    sentAt: note.sentAt?.toISOString() ?? null,
+    decidedAt: note.decidedAt?.toISOString() ?? null,
+  };
+}
+
+function isRace(error: unknown): boolean {
+  if (!(error instanceof UniqueConstraintViolationException)) return false;
+  const constraint = (error as { constraint?: unknown }).constraint;
+  return typeof constraint === 'string' && NOTE_RACE_CONSTRAINTS.includes(constraint);
+}
+
+/**
+ * The private note a mentor drafts about a session, and the mentee decides on (R12).
+ *
+ * **The party check is not re-implemented here.** `TextSessionService.party()` is the one
+ * place that decides who may read a private exchange, so every entry point resolves the
+ * booking through it: an operator or a third user is refused exactly as they are on the
+ * transcript, with the session's own wording and no hint of whether a note exists.
+ *
+ * Every write re-reads the newest version **inside** a transaction under a row lock, and the
+ * partial unique indexes on `session_notes` are the backstop for the case there is no row to
+ * lock yet — so a tab left open across a transition is told what actually happened (409)
+ * instead of overwriting it.
+ *
+ * Note text is never logged and never put in an event: the only things this service hands
+ * outward are the DTOs below, to a party.
+ */
+export class SessionNoteService {
+  private readonly em: EntityManager;
+  private readonly clock: Clock;
+  private readonly textSessions: TextSessionService;
+
+  constructor({
+    em,
+    clock,
+    textSessionService,
+  }: {
+    em: EntityManager;
+    clock: Clock;
+    textSessionService: TextSessionService;
+  }) {
+    this.em = em;
+    this.clock = clock;
+    this.textSessions = textSessionService;
+  }
+
+  /** The booking's mentor, or the session's own refusal. */
+  private async mentorParty(bookingId: string) {
+    const { session, booking } = await this.textSessions.party(bookingId);
+    if (session.userId !== booking.mentorProfile.user.id) {
+      throw new ForbiddenError(NOTE_MENTOR_ONLY_MESSAGE);
+    }
+    return booking;
+  }
+
+  async getForParty(bookingId: string): Promise<NoteViewDto> {
+    const { session, booking } = await this.textSessions.party(bookingId);
+    const isMentor = session.userId === booking.mentorProfile.user.id;
+    const versions = await this.em.find(
+      SessionNote,
+      isMentor ? { booking: booking.id } : { booking: booking.id, status: { $ne: 'draft' } },
+      { orderBy: { version: 'desc' } },
+    );
+    const latest = versions[0];
+    return {
+      current: latest === undefined ? null : toVersionDto(latest),
+      history: versions.map(toVersionDto),
+      declineCount: versions.filter((version) => version.status === 'declined').length,
+      canDraft:
+        isMentor
+        && booking.writtenAnswerAt != null
+        && (latest === undefined || latest.status === 'draft'),
+      viewerRole: isMentor ? 'mentor' : 'mentee',
+    };
+  }
+
+  /**
+   * Write — or rewrite — the draft. Only the booking's mentor may, only once the written
+   * answer exists (D05 orders them: the note is written *about* the answer), and never while a
+   * version awaits the mentee.
+   */
+  async saveDraft(bookingId: string, input: NoteDraftInput): Promise<NoteVersionDto> {
+    const booking = await this.mentorParty(bookingId);
+    if (booking.writtenAnswerAt == null) throw new ConflictError(NOTE_ANSWER_FIRST_MESSAGE);
+    try {
+      return await this.em.transactional(async (tx) => {
+        const latest = await tx.findOne(
+          SessionNote,
+          { booking: booking.id },
+          { orderBy: { version: 'desc' }, lockMode: LockMode.PESSIMISTIC_WRITE },
+        );
+        if (latest === null) {
+          const created = tx.create(SessionNote, {
+            booking: tx.getReference(Booking, booking.id),
+            version: 1,
+            body: input.body,
+            status: 'draft',
+          });
+          tx.persist(created);
+          await tx.flush();
+          return toVersionDto(created);
+        }
+        if (latest.status === 'awaiting_approval') throw new ConflictError(NOTE_AWAITING_MESSAGE);
+        if (latest.status !== 'draft') throw new ConflictError(NOTE_DECIDED_MESSAGE);
+        latest.body = input.body;
+        await tx.flush();
+        return toVersionDto(latest);
+      });
+    } catch (error) {
+      if (isRace(error)) throw new ConflictError(NOTE_CHANGED_MESSAGE);
+      throw error;
+    }
+  }
+
+  /** `draft` → `awaiting_approval`, stamping `sentAt`. Read-only for both from here (Q4). */
+  async sendForApproval(bookingId: string): Promise<NoteVersionDto> {
+    const booking = await this.mentorParty(bookingId);
+    const now = this.clock.now();
+    return this.em.transactional(async (tx) => {
+      const latest = await tx.findOne(
+        SessionNote,
+        { booking: booking.id },
+        { orderBy: { version: 'desc' }, lockMode: LockMode.PESSIMISTIC_WRITE },
+      );
+      if (latest === null || latest.status !== 'draft') {
+        throw new ConflictError(NOTE_NOTHING_TO_SEND_MESSAGE);
+      }
+      latest.status = 'awaiting_approval';
+      latest.sentAt = now;
+      await tx.flush();
+      return toVersionDto(latest);
+    });
+  }
+}

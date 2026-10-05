@@ -13,6 +13,7 @@ import type { BookingService } from '../services/bookings/booking.service';
 import type { PaymentService } from '../services/payments/payment.service';
 import type { NotificationService } from '../services/notifications/notification.service';
 import type { PayoutService } from '../services/payments/payout.service';
+import type { SessionNoteService } from '../services/notes/session-note.service';
 import type { TextSessionService } from '../services/sessions/text-session.service';
 import type { InvitationService } from '../services/invitations/invitation.service';
 import type { MentorProfileService } from '../services/mentors/mentor-profile.service';
@@ -109,6 +110,12 @@ export interface Cradle {
    * for whoever autocompletes the wrong one.
    */
   textSessionService: TextSessionService;
+  /**
+   * The private session note (E04-S03). SCOPED for the same forced reason as
+   * `textSessionService`, which it depends on: it holds `em`, and its party check runs through
+   * the caller's own `session`.
+   */
+  sessionNoteService: SessionNoteService;
   platformSettingsService: PlatformSettingsService;
   /**
    * Email verification (Slice 4). **SCOPED because it holds `em`** — it writes
