@@ -61,6 +61,22 @@ it('marks an over-long message and blocks the send', () => {
   expect(screen.getByRole('button', { name: 'Send' }).hasAttribute('disabled')).toBe(true);
 });
 
+it('describes the field by its count alone while there is no error', () => {
+  render(<SessionComposer value="Hello" onChange={vi.fn()} onSend={vi.fn()} maxLength={4000} />);
+
+  const describedBy = screen.getByLabelText('Your message').getAttribute('aria-describedby');
+  expect(describedBy?.split(' ')).toHaveLength(1);
+  expect(document.getElementById(describedBy!)?.textContent).toBe('3,995 characters left');
+});
+
+it('bounds the trimmed message, as the route does, so trailing whitespace is not over', () => {
+  render(<SessionComposer value={'abcd\n  '} onChange={vi.fn()} onSend={vi.fn()} maxLength={4} />);
+
+  const count = screen.getByText('0 characters left');
+  expect(count.getAttribute('data-over')).toBe('false');
+  expect(screen.getByRole('button', { name: 'Send' }).hasAttribute('disabled')).toBe(false);
+});
+
 it('locks the controls while a message is in flight', () => {
   render(<SessionComposer value="Sending this" onChange={vi.fn()} onSend={vi.fn()} maxLength={4000} pending />);
 
@@ -77,8 +93,12 @@ it('announces a refusal without hiding what was typed', () => {
     error="This session has ended."
   />);
 
-  expect(screen.getByRole('alert').textContent).toBe('This session has ended.');
-  expect(screen.getByLabelText('Your message').getAttribute('aria-invalid')).toBe('true');
+  const alert = screen.getByRole('alert');
+  expect(alert.textContent).toBe('This session has ended.');
+  const field = screen.getByLabelText('Your message');
+  expect(field.getAttribute('aria-invalid')).toBe('true');
+  // The field says why it is invalid after the one-time alert has been announced.
+  expect(field.getAttribute('aria-describedby')?.split(' ')).toContain(alert.id);
   expect(screen.getByRole('button', { name: 'Send' }).hasAttribute('disabled')).toBe(false);
 });
 
