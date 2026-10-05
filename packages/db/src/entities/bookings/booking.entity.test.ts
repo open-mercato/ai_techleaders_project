@@ -35,6 +35,7 @@ describe('Booking entity', () => {
       'cancelledAt',
       'createdAt',
       'currency',
+      'endsAt',
       'expiresAt',
       'feePercentApplied',
       'id',
@@ -159,6 +160,22 @@ describe('Booking entity', () => {
         expression: '"length_minutes" in (25, 50)',
       },
       { name: 'bookings_price_cents_positive', expression: '"price_cents" > 0' },
+      {
+        name: 'bookings_ends_at_matches_length',
+        expression: '"ends_at" = "starts_at" + make_interval(mins => "length_minutes")',
+      },
     ]);
+  });
+
+  it('stores the session end and pins it to the start and the length', () => {
+    // Not nullable and not derived at read time: the occupancy rule compares intervals, and
+    // an interval assembled in application code cannot be constrained by the database.
+    expect(properties.endsAt!.nullable).toBeFalsy();
+    // The redundancy is the point, so it is kept honest by a CHECK rather than by whoever
+    // writes next — move a start or a length without the end and PostgreSQL refuses the row.
+    expect(meta.checks).toContainEqual({
+      name: 'bookings_ends_at_matches_length',
+      expression: '"ends_at" = "starts_at" + make_interval(mins => "length_minutes")',
+    });
   });
 });
