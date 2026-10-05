@@ -10,7 +10,7 @@ import {
 } from './agent-browser';
 import { expectAbsent } from './assertions';
 import { clickNamed } from './browser-actions';
-import { CSRF_HEADERS, bookAndPay, clearBookingData } from './fixtures/booking';
+import { CSRF_HEADERS, bookAndPay, clearBookingData, readBooking } from './fixtures/booking';
 import {
   resetPublishedMentorProfile,
   seedFutureMentorSlot,
@@ -191,5 +191,74 @@ describe('TC-BOOKING-001 discovery and reservation', () => {
     });
 
     expect(adjoining.status).toBe(200);
+  });
+
+  /**
+   * #74: the read side of the occupancy rule. A time somebody has paid for is shown, disabled,
+   * with its reason; a time that a longer session would run past offers only the length that
+   * fits, and that length books without a 409; and the mentor cannot remove a sold time.
+   */
+  it('stops offering a booked time, and refuses removing it', async () => {
+    const baseUrl = inject('integrationBaseUrl');
+    const mentor = await seedOfferReadyMentor(databaseUrl);
+    const firstStart = new Date(mentor.startsAt);
+    // 30 minutes later: a 25-minute session at firstStart fits before it, a 50-minute one does not.
+    const later = await seedFutureMentorSlot(
+      databaseUrl,
+      mentor.profileId,
+      new Date(firstStart.getTime() + 30 * 60_000),
+    );
+    const sold = await bookAndPay(baseUrl, databaseUrl, later.slotId, { lengthMinutes: 25 });
+
+    const publicPage = await fetch(`${baseUrl}/api/mentors/${mentor.slug}`);
+    const { data } = (await publicPage.json()) as {
+      data: { slots: { id: string; viableLengths: number[] }[] };
+    };
+    expect(data.slots.map((slot) => [slot.id, slot.viableLengths])).toEqual([
+      [mentor.slotId, [25]],
+      [later.slotId, []],
+    ]);
+
+    try {
+      await signInAs(session, baseUrl, 'mock-mentee');
+      await runAgentBrowser(session, 'open', `${baseUrl}/m/${mentor.slug}`);
+      const offered = await runAgentBrowser(session, 'snapshot');
+      expect(offered).toContain('Already booked.');
+
+      // The earlier time is still choosable, but only for the length that fits.
+      await clickNamed(session, 'button', /^\d{2}:\d{2}$/);
+      const lengths = await runAgentBrowser(session, 'snapshot');
+      expect(lengths).toContain('Runs into a session that is already booked.');
+      await clickNamed(session, 'button', /25 minutes/);
+      await clickNamed(session, 'button', /Continue to payment/);
+      await runAgentBrowser(session, 'wait', '--text', 'Your payment was sent');
+      await runAgentBrowser(
+        session,
+        'screenshot',
+        resolve(integrationArtifactsDirectory, 'booking-booked-slot-not-offered.png'),
+        '--full',
+      );
+    } catch (error) {
+      await captureBrowserFailure(session, 'booking-booked-slot');
+      throw error;
+    }
+
+    const mentorCookie = await signInCookieHeader(baseUrl, 'mock-mentor');
+    const owned = await fetch(`${baseUrl}/api/availability/slots`, {
+      headers: { cookie: mentorCookie },
+    });
+    const timetable = (await owned.json()) as {
+      data: { id: string; booking: { id: string; status: string } | null }[];
+    };
+    expect(timetable.data.find((slot) => slot.id === later.slotId)?.booking)
+      .toMatchObject({ id: sold.id, status: 'confirmed' });
+
+    const removal = await fetch(`${baseUrl}/api/availability/slots/${later.slotId}`, {
+      method: 'DELETE',
+      headers: { ...CSRF_HEADERS, cookie: mentorCookie },
+    });
+    expect(removal.status).toBe(409);
+    expect(await removal.text()).toContain('This time is booked for a 25-minute session on');
+    expect((await readBooking(databaseUrl, sold.id)).status).toBe('confirmed');
   });
 });

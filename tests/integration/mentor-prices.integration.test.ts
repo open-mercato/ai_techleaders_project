@@ -43,7 +43,7 @@ interface PublicPayload {
   bio: string;
   stackTags: string[];
   slug: string;
-  slots: { id: string; startsAt: string; meetsLeadTime: boolean }[];
+  slots: { id: string; startsAt: string; meetsLeadTime: boolean; viableLengths: number[] }[];
   prices: Prices | null;
 }
 
@@ -184,7 +184,7 @@ describe('TC-MENTOR-PRICES-002 signed-out offer-ready page', () => {
         currency: mentor.currency,
       });
       expect(publicProfile.slots).toEqual([
-        { id: mentor.slotId, startsAt: mentor.startsAt, meetsLeadTime: true },
+        { id: mentor.slotId, startsAt: mentor.startsAt, meetsLeadTime: true, viableLengths: [25, 50] },
       ]);
 
       await runAgentBrowser(session, 'open', `${baseUrl}/m/${mentor.slug}`);
@@ -246,7 +246,7 @@ describe('TC-MENTOR-PRICES-003 unpriced availability', () => {
       ]);
       expect(publicProfile.prices).toBeNull();
       expect(publicProfile.slots).toEqual([
-        { id: slot.slotId, startsAt: slot.startsAt, meetsLeadTime: true },
+        { id: slot.slotId, startsAt: slot.startsAt, meetsLeadTime: true, viableLengths: [25, 50] },
       ]);
       expect(publicProfile).not.toHaveProperty('priceBounds');
       expect(publicProfile).not.toHaveProperty('initialPublishDueAt');

@@ -453,7 +453,12 @@ describe('MentorProfileService public read', () => {
   it('returns only an explicitly published slug', async () => {
     const h = makeHarness(undefined, profile({ slug: 'ada', publishedAt: NOW }));
     h.slotService.listPublic.mockResolvedValue([
-      { id: 'slot-1', startsAt: '2026-09-10T14:00:00.000Z', meetsLeadTime: true },
+      {
+        id: 'slot-1',
+        startsAt: '2026-09-10T14:00:00.000Z',
+        meetsLeadTime: true,
+        viableLengths: [25, 50],
+      },
     ]);
     await expect(h.service.getPublicBySlug('ada')).resolves.toEqual({
       displayName: 'Ada Lovelace',
@@ -461,7 +466,12 @@ describe('MentorProfileService public read', () => {
       bio: 'I built compilers.',
       stackTags: ['TypeScript'],
       slug: 'ada',
-      slots: [{ id: 'slot-1', startsAt: '2026-09-10T14:00:00.000Z', meetsLeadTime: true }],
+      slots: [{
+        id: 'slot-1',
+        startsAt: '2026-09-10T14:00:00.000Z',
+        meetsLeadTime: true,
+        viableLengths: [25, 50],
+      }],
       prices: null,
     });
     expect(h.em.findOne).toHaveBeenCalledWith(

@@ -30,6 +30,7 @@ import {
 } from '../operator/platform-settings.service';
 import { mentorOfferReady } from '../mentors/readiness';
 import { sessionWindow } from '../sessions/text-session.service';
+import { occupiesTime } from './booking-occupancy';
 
 const ACTIVE_SLOT_CONSTRAINT = 'bookings_active_slot_unique';
 
@@ -437,10 +438,7 @@ export class BookingService {
 
     const lapsed: IBooking[] = [];
     for (const held of overlapping) {
-      const heldUntil = held.expiresAt ?? null;
-      if (held.status === 'confirmed' || heldUntil === null || heldUntil > now) {
-        throw new ConflictError(SLOT_TAKEN_MESSAGE);
-      }
+      if (occupiesTime(held, now)) throw new ConflictError(SLOT_TAKEN_MESSAGE);
       lapsed.push(held);
     }
     if (lapsed.length === 0) return;

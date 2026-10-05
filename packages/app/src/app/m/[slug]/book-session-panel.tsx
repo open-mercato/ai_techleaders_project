@@ -12,7 +12,13 @@ import {
   priceLabel,
 } from '@devmentor/ui';
 import { apiCall, ErrorMessage } from '@devmentor/ui/backend';
-import { bookableSlot, groupSlotsByDay, type BookableSlot } from './booking-slots';
+import {
+  bookableSlot,
+  groupSlotsByDay,
+  lengthUnavailableReason,
+  type BookableSlot,
+  type SessionMinutes,
+} from './booking-slots';
 
 export interface MentorPrices {
   price25Cents: number;
@@ -96,7 +102,7 @@ export function BookSessionPanel({
   const [selectedSlotId, setSelectedSlotId] = useState<string | null>(
     bookableSlot(slots, initialSlotId)?.id ?? null,
   );
-  const [minutes, setMinutes] = useState<25 | 50 | null>(null);
+  const [minutes, setMinutes] = useState<SessionMinutes | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [failure, setFailure] = useState<string | null>(null);
   const [progress, setProgress] = useState<Progress>(null);
@@ -120,15 +126,24 @@ export function BookSessionPanel({
     </section>;
   }
 
-  const durations = [
-    { minutes: 25 as const, price: priceLabel(prices.price25Cents, prices.currency) },
-    { minutes: 50 as const, price: priceLabel(prices.price50Cents, prices.currency) },
-  ];
-  const chosenPriceCents = minutes === 25 ? prices.price25Cents : prices.price50Cents;
+  // A length the chosen time cannot take is shown disabled with its reason, and a length
+  // chosen before switching to such a time stops counting as chosen — so the action is only
+  // ever offered for a combination the server's overlap rule accepts (#74).
+  const durations = ([
+    { minutes: 25, price: priceLabel(prices.price25Cents, prices.currency) },
+    { minutes: 50, price: priceLabel(prices.price50Cents, prices.currency) },
+  ] as const).map((option) => {
+    const unavailableReason = lengthUnavailableReason(selected, option.minutes);
+    return unavailableReason === undefined ? option : { ...option, unavailableReason };
+  });
+  const chosen = minutes !== null && lengthUnavailableReason(selected, minutes) === undefined
+    ? minutes
+    : null;
+  const chosenPriceCents = chosen === 25 ? prices.price25Cents : prices.price50Cents;
 
   // Both arguments are passed in rather than read from the closure so the action cannot be
   // reached without them: the only call site is inside the branch that narrowed them.
-  async function reserve(slot: BookableSlot, lengthMinutes: 25 | 50) {
+  async function reserve(slot: BookableSlot, lengthMinutes: SessionMinutes) {
     if (!signedInAsMentee) {
       router.push(`/sign-in?returnTo=${encodeURIComponent(bookingReturnTo(mentorSlug, slot.id))}`);
       return;
@@ -180,12 +195,12 @@ export function BookSessionPanel({
 
     <DurationSelector
       options={durations}
-      selected={minutes}
+      selected={chosen}
       onChange={setMinutes}
       disabled={submitting || held !== null}
     />
 
-    {selected !== null && minutes !== null ? <BookingSummary
+    {selected !== null && chosen !== null ? <BookingSummary
       mentorName={mentorName}
       startsAt={selected.startsAt}
       dateLabel={new Intl.DateTimeFormat('en-GB', {
@@ -200,11 +215,11 @@ export function BookSessionPanel({
         minute: '2-digit',
       }).format(new Date(selected.startsAt))}
       timeZone={timeZone}
-      duration={minutes}
+      duration={chosen}
       total={priceLabel(chosenPriceCents, prices.currency)}
       notice={held === null ? undefined : 'This time is held for you while you pay.'}
       actions={held === null
-        ? <Button type="button" disabled={submitting} aria-busy={submitting} onClick={() => void reserve(selected, minutes)}>
+        ? <Button type="button" disabled={submitting} aria-busy={submitting} onClick={() => void reserve(selected, chosen)}>
             {submitting
               ? 'Holding this time…'
               : signedInAsMentee ? 'Continue to payment' : 'Sign in to book'}
