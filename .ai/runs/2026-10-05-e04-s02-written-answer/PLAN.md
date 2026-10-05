@@ -8,7 +8,7 @@
 
 | Phase | Step | Title | Exec | Status | Commit |
 | --- | --- | --- | --- | --- | --- |
-| 1 | 1.1 | `writtenAnswer`/`writtenAnswerAt` on Booking + `MAX_ANSWER_LENGTH` CHECK + migration `written_answer` | inline | todo | |
+| 1 | 1.1 | `writtenAnswer`/`writtenAnswerAt` on Booking + `MAX_ANSWER_LENGTH` CHECK + migration `written_answer` | inline | done | bec684f |
 | 1 | 1.2 | `answer-update.schema.ts` | inline | todo | |
 | 1 | 1.3 | `TextSessionService.postAnswer` + `answer`/`answerOwed`/`viewerRole` on the session view | inline | todo | |
 | 1 | 1.4 | `PUT /api/sessions/[bookingId]/answer` | inline | todo | |

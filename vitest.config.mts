@@ -209,6 +209,7 @@ export default defineConfig({
         'packages/db/migrations/Migration20260914084322_fee_split.ts',
         'packages/db/migrations/Migration20260914085102_payout_held_notification.ts',
         'packages/db/migrations/Migration20261001153000_booking_window.ts',
+        'packages/db/migrations/Migration20261005090000_written_answer.ts',
         'packages/db/src/seeders/database.seeder.ts',
         'packages/db/src/seeders/qa-session.seeder.ts',
         'packages/db/src/seeders/seed-password.ts',
