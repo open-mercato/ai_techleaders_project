@@ -59,7 +59,8 @@ export function SessionNotes({ counts }: { counts: NoteDeclineCountDto[] }) {
                 <td className="py-2 pr-4">{row.mentorName}</td>
                 <td className="py-2 pr-4">{row.menteeName}</td>
                 <td className="py-2">
-                  <span>{row.declineCount} {row.declineCount === 1 ? 'time' : 'times'}</span>
+                  {/* One text node: two adjacent expressions render as two nodes and read as "2times". */}
+                  <span>{`${row.declineCount} ${row.declineCount === 1 ? 'time' : 'times'}`}</span>
                   {row.declineCount >= REPEATED_DECLINE_THRESHOLD
                     ? <>{' '}<Badge variant="destructive">Declined more than once</Badge></>
                     : null}
