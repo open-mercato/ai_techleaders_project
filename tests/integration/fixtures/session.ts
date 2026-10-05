@@ -111,9 +111,12 @@ export async function seedTextSessions(databaseUrl: string): Promise<TextSession
 
     // `expired` rather than `pending`: a lapsed hold no longer holds its slot, so it cannot
     // collide with the active-slot index, and it is never confirmed.
+    // Five minutes after the open one's start: still inside a window, but not the open slot's
+    // instant, which `slots_active_mentor_profile_starts_at_unique` keeps to one live slot.
+    const unpaidStartsAt = new Date(now - 5 * MINUTE);
     const unpaidSlot = em.create(Slot, {
       mentorProfile,
-      startsAt: openStartsAt,
+      startsAt: unpaidStartsAt,
       removedAt: null,
     });
     const unpaid = em.create(Booking, {
@@ -124,8 +127,8 @@ export async function seedTextSessions(databaseUrl: string): Promise<TextSession
       priceCents: 9_000,
       currency: 'PLN',
       status: 'expired',
-      startsAt: openStartsAt,
-      endsAt: new Date(openStartsAt.getTime() + 25 * MINUTE),
+      startsAt: unpaidStartsAt,
+      endsAt: new Date(unpaidStartsAt.getTime() + 25 * MINUTE),
       bookedAt: new Date(now - 60 * MINUTE),
       stripeCheckoutSessionId: KEYS.unpaid,
       expiresAt: new Date(now - 30 * MINUTE),
