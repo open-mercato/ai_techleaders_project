@@ -14,7 +14,7 @@ import { z } from 'zod';
  * then refuses, turning a validation message into a 500.
  *
  * Whether the session is open is **not** here. That is server-time policy and belongs to
- * `SessionService`, which reads the clock.
+ * `TextSessionService`, which reads the clock.
  */
 export const messageCreateSchema = z.object({
   body: z
