@@ -83,14 +83,17 @@ function makeHarness({
   count?: number;
   /** The newest note of the booking as the locked re-read sees it. */
   note?: { status: string } | null;
-  /** The booking as the locked re-read sees it; defaults to `stored`. */
+  /** The booking as the locked re-read (the second read) sees it; defaults to `stored`. */
   row?: IBooking | null;
 } = {}) {
   let created: Record<string, unknown> | null = null;
+  let bookingReads = 0;
   const em = {
     findOne: vi.fn(async (entity: unknown) => {
       if (entity === SessionNote) return note;
-      return entity === Booking && row !== undefined ? row : stored;
+      // The first booking read is `party()`'s; every later one is the locked re-read.
+      bookingReads += entity === Booking ? 1 : 0;
+      return bookingReads > 1 && row !== undefined ? row : stored;
     }),
     transactional: vi.fn(async (work: (tx: unknown) => Promise<unknown>) => work(em)),
     find: vi.fn(async () => messages),

@@ -10,7 +10,12 @@ import {
 } from './agent-browser';
 import { expectAbsent } from './assertions';
 import { OTHER_MENTOR_LOGIN, resetOtherMentor, seedOtherMentor } from './fixtures/answer';
-import { resetPublishedMentorProfile, seedOfferReadyMentor } from './fixtures/mentor';
+import {
+  expectOutOfPublicPayloads,
+  resetSessionScenario,
+  seedSessionScenario,
+  unreadKinds,
+} from './fixtures/note-scenario';
 import { resetTextSessions, seedTextSessions } from './fixtures/session';
 
 const CSRF_HEADERS = {
@@ -71,12 +76,6 @@ async function postAnswer(baseUrl: string, cookie: string, id: string): Promise<
   return call(baseUrl, cookie, `/api/sessions/${id}/answer`, 'PUT', { body: ANSWER });
 }
 
-async function unreadKinds(baseUrl: string, cookie: string): Promise<string[]> {
-  const response = await fetch(`${baseUrl}/api/notifications`, { headers: { cookie } });
-  const payload = (await response.json()) as { data: { kind: string }[] };
-  return payload.data.map((notification) => notification.kind);
-}
-
 /**
  * Poll the accessibility snapshot for a pattern. `agent-browser wait --text` matches the
  * rendered text, so a status chip capitalised by CSS never matches the DOM string.
@@ -96,13 +95,14 @@ describe('TC-NOTE-003 the mentee decides, the mentor redrafts, and only the oper
     const databaseUrl = inject('integrationDatabaseUrl');
 
     try {
-      const published = await seedOfferReadyMentor(databaseUrl);
-      const fixture = await seedTextSessions(databaseUrl);
-      const id = fixture.endedBookingId;
-      const menteeCookie = await signInCookieHeader(baseUrl, 'mock-mentee');
-      const mentorCookie = await signInCookieHeader(baseUrl, 'mock-mentor');
-      const operatorCookie = await signInCookieHeader(baseUrl, 'mock-operator');
-      const otherMentorCookie = await seedOtherMentor(baseUrl, databaseUrl);
+      const {
+        slug,
+        bookingId: id,
+        menteeCookie,
+        mentorCookie,
+        operatorCookie,
+        otherMentorCookie,
+      } = await seedSessionScenario(baseUrl, databaseUrl);
 
       expect((await postAnswer(baseUrl, mentorCookie, id)).status).toBe(200);
       await draftAndSend(baseUrl, mentorCookie, id, FIRST_NOTE);
@@ -231,19 +231,16 @@ describe('TC-NOTE-003 the mentee decides, the mentor redrafts, and only the oper
         const text = await refused.text();
         for (const secret of [THIRD_NOTE, FIRST_COMMENT]) expect(text).not.toContain(secret);
       }
-      for (const path of ['/api/mentors', `/api/mentors/${published.slug}`]) {
-        const response = await fetch(`${baseUrl}${path}`);
-        expect(response.status).toBe(200);
-        const text = await response.text();
-        expect(text).toContain(published.slug);
-        for (const leak of [THIRD_NOTE, SECOND_NOTE, FIRST_NOTE, FIRST_COMMENT, 'session_notes', 'declineComment']) {
-          expect(text).not.toContain(leak);
-        }
-      }
+      await expectOutOfPublicPayloads(baseUrl, slug, [
+        THIRD_NOTE,
+        SECOND_NOTE,
+        FIRST_NOTE,
+        FIRST_COMMENT,
+        'session_notes',
+        'declineComment',
+      ]);
     } finally {
-      await resetTextSessions(databaseUrl);
-      await resetOtherMentor(databaseUrl);
-      await resetPublishedMentorProfile(databaseUrl);
+      await resetSessionScenario(databaseUrl);
     }
   });
 });
