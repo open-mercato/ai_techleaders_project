@@ -11,7 +11,7 @@
 | 2 | 2.1 | `session-note-status.ts`, `session-note.entity.ts` (+ `note-limits`), migration `notes` | inline | done | 79b8439 |
 | 2 | 2.2 | `note-draft.schema.ts` | inline | done | PENDING |
 | 2 | 2.3 | `SessionNoteService` (`getForParty`, `saveDraft`, `sendForApproval`) + container/cradle | inline | done | PENDING |
-| 2 | 2.4 | `GET`/`PUT /api/notes/[bookingId]`, `POST .../send` | inline | todo | |
+| 2 | 2.4 | `GET`/`PUT /api/notes/[bookingId]`, `POST .../send` | inline | done | PENDING |
 | 2 | 2.5 | `notes.note.sent`, `note_awaiting_approval` (+ enum CHECK migration), subscriber | inline | todo | |
 | 2 | 2.6 | `note-panel.tsx` + session screen wiring | inline | todo | |
 | 2 | 2.7 | Integration scenario (agent-browser + Testcontainers) | inline | todo | |
