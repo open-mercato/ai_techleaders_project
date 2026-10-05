@@ -136,6 +136,10 @@ export async function readBooking(databaseUrl: string, bookingId: string) {
  * The booking route refuses a start inside two hours, so a *finished* session cannot be
  * created through the API at all. Reserving a real one and moving its start is the honest
  * way to reach the state the payout run is about.
+ *
+ * **The end moves with the start.** `bookings_ends_at_matches_length` pins `ends_at` to
+ * `starts_at + length_minutes`, so moving one without the other is refused by the database —
+ * which is the point of the constraint, and the reason this helper computes both.
  */
 export async function moveSessionToThePast(
   databaseUrl: string,
@@ -145,7 +149,9 @@ export async function moveSessionToThePast(
   await withOrm(databaseUrl, async (orm) => {
     const em = orm.em.fork();
     const booking = await em.findOneOrFail(Booking, { id: bookingId });
-    booking.startsAt = new Date(Date.now() - hoursAgo * 60 * 60 * 1000);
+    const startsAt = new Date(Date.now() - hoursAgo * 60 * 60 * 1000);
+    booking.startsAt = startsAt;
+    booking.endsAt = new Date(startsAt.getTime() + booking.lengthMinutes * 60_000);
     await em.flush();
   });
 }

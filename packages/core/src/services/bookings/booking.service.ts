@@ -1,6 +1,7 @@
 import {
   Booking,
   LockMode,
+  MentorProfile,
   Slot,
   UniqueConstraintViolationException,
   User,
@@ -278,12 +279,22 @@ export class BookingService {
   /**
    * Reserve a slot for the signed-in mentee (#21).
    *
-   * The whole check-then-write runs inside one transaction with the slot row locked, so the
-   * lead-time rule, the mentor's bookability and the "is this slot free" question are all
-   * answered against a state nobody else can change underneath. The database still has the
-   * last word: `bookings_active_slot_unique` turns a lost race into a `23505`, which is
-   * translated to the same 409 the in-transaction check produces, so a caller cannot tell
-   * which path refused them and does not need to.
+   * The whole check-then-write runs inside one transaction with **the mentor profile locked
+   * first and then the slot**, so the lead-time rule, the mentor's bookability and the "is
+   * this mentor free for this interval" question are all answered against a state nobody
+   * else can change underneath. The database still has the last word on the slot:
+   * `bookings_active_slot_unique` turns a lost race into a `23505`, which is translated to
+   * the same 409 the in-transaction check produces, so a caller cannot tell which path
+   * refused them and does not need to.
+   *
+   * **Why the mentor profile is locked, and locked first.** The slot lock alone serializes
+   * only attempts on the *same* slot, and a mentor's time is not divided into slots that
+   * cannot collide: a 50-minute session at 14:00 occupies a published 14:30. Two mentees
+   * taking those two slots lock *different* rows, so without this lock neither transaction
+   * blocks and both commit. Locking the mentor profile makes every attempt against one
+   * mentor serialize, which is what makes {@link assertMentorFree} authoritative rather
+   * than advisory. The order — profile, then slot — is the order `SlotService.publish`
+   * already takes, so publishing and booking cannot deadlock against each other.
    *
    * A `pending` booking whose hold has lapsed is marked `expired` here rather than waiting
    * for the sweep, because a mentee looking at a free-looking slot must be able to take it
@@ -297,6 +308,17 @@ export class BookingService {
 
     try {
       const booking = await this.em.transactional(async (tx) => {
+        // A routing read, and only that: it answers "whose slot is this" so the mentor's
+        // row can be locked before anything is decided. Every rule below is evaluated
+        // against the re-read, locked slot.
+        const unlocked = await tx.findOne(Slot, { id: input.slotId, removedAt: null });
+        if (unlocked === null) throw new NotFoundError('That time is no longer available.');
+        await tx.findOne(
+          MentorProfile,
+          { id: unlocked.mentorProfile.id },
+          { lockMode: LockMode.PESSIMISTIC_WRITE },
+        );
+
         const slot = await tx.findOne(
           Slot,
           { id: input.slotId, removedAt: null },
@@ -309,7 +331,8 @@ export class BookingService {
 
         this.assertLeadTime(slot, now);
         const priceCents = this.assertBookable(slot.mentorProfile, length);
-        await this.releaseLapsedHold(tx, slot, now);
+        const endsAt = new Date(slot.startsAt.getTime() + input.lengthMinutes * 60_000);
+        await this.assertMentorFree(tx, slot, endsAt, now);
 
         const created = tx.create(Booking, {
           slot,
@@ -320,6 +343,7 @@ export class BookingService {
           currency,
           status: 'pending',
           startsAt: slot.startsAt,
+          endsAt,
           bookedAt: null,
           expiresAt: new Date(now.getTime() + BOOKING_HOLD_MINUTES * 60_000),
         });
@@ -359,27 +383,57 @@ export class BookingService {
   }
 
   /**
-   * Expire the slot's own lapsed hold, inside the caller's transaction.
+   * Refuse the reservation unless the mentor's whole `[startsAt, endsAt)` interval is free,
+   * releasing any lapsed hold that stands in the way. Runs inside the caller's transaction,
+   * under the mentor-profile lock `start` takes before calling it.
    *
-   * Scoped to this slot rather than sweeping globally: this runs on the booking path, where
-   * the only hold that matters is the one standing in the way. `expirePending` (E03-S03)
-   * owns the sweep.
+   * **Scoped to the mentor's interval, not to the slot.** The question a reservation has to
+   * answer is whether this mentor is free for the time this session occupies, and the slot
+   * is only where that time starts. Every active booking whose interval overlaps is
+   * considered, whichever slot it was made against — which is what closes the 50-minute
+   * session that swallows the next published slot. A same-slot clash is the special case
+   * where the intervals are identical, so this subsumes the slot-scoped check it replaced.
+   *
+   * **Half-open intervals.** `startsAt < theirEnd && endsAt > theirStart`, so sessions that
+   * merely touch — 14:00-14:25 and 14:25 — do not collide. Back-to-back is a timetable, not
+   * a double booking.
+   *
+   * **Fail closed.** A `confirmed` booking is never released, and a `pending` row with no
+   * expiry is a data anomaly rather than a lapsed hold — taking its time would sell an hour
+   * someone may already be paying for. Only a hold that has demonstrably lapsed is expired
+   * here, which it is rather than left to the sweep (`expirePending`, E03-S03) because a
+   * mentee looking at a free-looking time must be able to take it now.
+   *
+   * The refusal is always {@link SLOT_TAKEN_MESSAGE}, even when the clash is with a
+   * different slot: which other hours a mentor has sold is not a mentee's business.
    */
-  private async releaseLapsedHold(tx: EntityManager, slot: ISlot, now: Date): Promise<void> {
-    const held = await tx.findOne(Booking, {
-      slot: slot.id,
+  private async assertMentorFree(
+    tx: EntityManager,
+    slot: ISlot,
+    endsAt: Date,
+    now: Date,
+  ): Promise<void> {
+    const overlapping = await tx.find(Booking, {
+      mentorProfile: slot.mentorProfile.id,
       status: { $in: ['pending', 'confirmed'] },
+      startsAt: { $lt: endsAt },
+      endsAt: { $gt: slot.startsAt },
     });
-    if (held === null) return;
-    // Fail closed. A confirmed booking is never released here, and a pending row with no
-    // expiry is a data anomaly rather than a lapsed hold — taking its slot would sell a
-    // time someone may already be paying for.
-    const heldUntil = held.expiresAt ?? null;
-    if (held.status === 'confirmed' || heldUntil === null || heldUntil > now) {
-      throw new ConflictError(SLOT_TAKEN_MESSAGE);
+
+    const lapsed: IBooking[] = [];
+    for (const held of overlapping) {
+      const heldUntil = held.expiresAt ?? null;
+      if (held.status === 'confirmed' || heldUntil === null || heldUntil > now) {
+        throw new ConflictError(SLOT_TAKEN_MESSAGE);
+      }
+      lapsed.push(held);
     }
-    held.status = 'expired';
-    held.expiresAt = null;
+    if (lapsed.length === 0) return;
+
+    for (const held of lapsed) {
+      held.status = 'expired';
+      held.expiresAt = null;
+    }
     await tx.flush();
   }
 

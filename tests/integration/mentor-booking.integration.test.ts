@@ -10,8 +10,12 @@ import {
 } from './agent-browser';
 import { expectAbsent } from './assertions';
 import { clickNamed } from './browser-actions';
-import { CSRF_HEADERS, clearBookingData } from './fixtures/booking';
-import { resetPublishedMentorProfile, seedOfferReadyMentor } from './fixtures/mentor';
+import { CSRF_HEADERS, bookAndPay, clearBookingData } from './fixtures/booking';
+import {
+  resetPublishedMentorProfile,
+  seedFutureMentorSlot,
+  seedOfferReadyMentor,
+} from './fixtures/mentor';
 
 /**
  * E03-S01 (#20) and E03-S02 (#21): finding a mentor, and reserving one of their times.
@@ -128,5 +132,64 @@ describe('TC-BOOKING-001 discovery and reservation', () => {
     const statuses = [first.status, second.status].sort((a, b) => a - b);
 
     expect(statuses).toEqual([200, 409]);
+  });
+
+  /**
+   * The occupancy guarantee E02 handed E03 by name
+   * (`.ai/specs/2026-09-08-mentors-become-bookable.md`): overlapping active sessions for one
+   * mentor must be impossible. The slot index cannot deliver it, because a slot is booked at
+   * 25 **or** 50 minutes and E02 publishes slots with no minimum gap — so these two go
+   * through the real routes against real PostgreSQL, which is the only place the mentor-profile
+   * lock, the interval query and `bookings_ends_at_matches_length` all actually run.
+   */
+  it('refuses a published time that a longer paid session already runs through', async () => {
+    const baseUrl = inject('integrationBaseUrl');
+    const mentor = await seedOfferReadyMentor(databaseUrl);
+    const firstStart = new Date(mentor.startsAt);
+    // 30 minutes later: inside a 50-minute session, and a perfectly legal thing to publish.
+    const overlapped = await seedFutureMentorSlot(
+      databaseUrl,
+      mentor.profileId,
+      new Date(firstStart.getTime() + 30 * 60_000),
+    );
+    const cookie = await signInCookieHeader(baseUrl, 'mock-mentee');
+
+    // Pay for 50 minutes, so the mentor is occupied from firstStart to firstStart + 50.
+    await bookAndPay(baseUrl, databaseUrl, mentor.slotId, { lengthMinutes: 50 });
+
+    const clashing = await fetch(`${baseUrl}/api/bookings`, {
+      method: 'POST',
+      headers: { ...CSRF_HEADERS, cookie },
+      body: JSON.stringify({ slotId: overlapped.slotId, lengthMinutes: 25 }),
+    });
+
+    expect(clashing.status).toBe(409);
+    // Refused for the mentor's sake, but worded for the mentee: which other hours this
+    // mentor has sold is none of their business.
+    expect(await clashing.text()).toContain('This time has just been taken');
+  });
+
+  it('lets the next session start exactly when the previous one ends', async () => {
+    const baseUrl = inject('integrationBaseUrl');
+    const mentor = await seedOfferReadyMentor(databaseUrl);
+    const firstStart = new Date(mentor.startsAt);
+    // Back-to-back, not overlapping: the intervals are half-open, so touching is a
+    // timetable rather than a double booking.
+    const adjacent = await seedFutureMentorSlot(
+      databaseUrl,
+      mentor.profileId,
+      new Date(firstStart.getTime() + 50 * 60_000),
+    );
+    const cookie = await signInCookieHeader(baseUrl, 'mock-mentee');
+
+    await bookAndPay(baseUrl, databaseUrl, mentor.slotId, { lengthMinutes: 50 });
+
+    const adjoining = await fetch(`${baseUrl}/api/bookings`, {
+      method: 'POST',
+      headers: { ...CSRF_HEADERS, cookie },
+      body: JSON.stringify({ slotId: adjacent.slotId, lengthMinutes: 25 }),
+    });
+
+    expect(adjoining.status).toBe(200);
   });
 });

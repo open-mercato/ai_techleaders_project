@@ -176,6 +176,23 @@
           "enumItems": [],
           "mappedType": "string"
         },
+        "ends_at": {
+          "name": "ends_at",
+          "type": "timestamptz(6)",
+          "unsigned": false,
+          "autoincrement": false,
+          "primary": false,
+          "nullable": false,
+          "unique": false,
+          "length": 6,
+          "precision": null,
+          "scale": null,
+          "default": null,
+          "comment": null,
+          "collation": null,
+          "enumItems": [],
+          "mappedType": "datetime"
+        },
         "expires_at": {
           "name": "expires_at",
           "type": "timestamptz(6)",
@@ -596,6 +613,11 @@
         }
       ],
       "checks": [
+        {
+          "name": "bookings_ends_at_matches_length",
+          "expression": "\"ends_at\" = \"starts_at\" + make_interval(mins => \"length_minutes\")",
+          "definition": "check (\"ends_at\" = \"starts_at\" + make_interval(mins => \"length_minutes\"))"
+        },
         {
           "name": "bookings_length_minutes_offered",
           "expression": "length_minutes = ANY (ARRAY[25, 50])",
