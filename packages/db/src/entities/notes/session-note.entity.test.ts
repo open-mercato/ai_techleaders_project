@@ -2,8 +2,8 @@ import type { EntityProperty } from '@mikro-orm/core';
 import { describe, expect, it } from 'vitest';
 import { entities } from '../index';
 import { Booking } from '../bookings/booking.entity';
-import { MAX_NOTE_LENGTH as LIMIT } from './note-limits';
-import { MAX_NOTE_LENGTH, SessionNote } from './session-note.entity';
+import { MAX_DECLINE_COMMENT_LENGTH as COMMENT_LIMIT, MAX_NOTE_LENGTH as LIMIT } from './note-limits';
+import { MAX_DECLINE_COMMENT_LENGTH, MAX_NOTE_LENGTH, SessionNote } from './session-note.entity';
 import { LIVE_NOTE_STATUSES, NOTE_STATUSES } from './session-note-status';
 
 function typeName(property: EntityProperty): string {
@@ -67,6 +67,8 @@ describe('SessionNote entity', () => {
   it('shares one length bound between the column and the browser-safe subpath', () => {
     expect(MAX_NOTE_LENGTH).toBe(20000);
     expect(LIMIT).toBe(MAX_NOTE_LENGTH);
+    expect(MAX_DECLINE_COMMENT_LENGTH).toBe(2000);
+    expect(COMMENT_LIMIT).toBe(MAX_DECLINE_COMMENT_LENGTH);
   });
 
   it('lets the database arbitrate versions, live drafts and approval', () => {

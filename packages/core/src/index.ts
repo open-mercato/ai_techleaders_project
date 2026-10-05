@@ -167,6 +167,10 @@ export {
 } from './validators/notifications/notification-read.schema';
 export { noteDraftSchema, type NoteDraftInput } from './validators/notes/note-draft.schema';
 export {
+  noteDeclineSchema,
+  type NoteDeclineInput,
+} from './validators/notes/note-decline.schema';
+export {
   answerUpdateSchema,
   type AnswerUpdateInput,
 } from './validators/sessions/answer-update.schema';
