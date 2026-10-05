@@ -36,6 +36,7 @@ function version(overrides: Partial<NoteVersionDto> = {}): NoteVersionDto {
     declineComment: null,
     sentAt: null,
     decidedAt: null,
+    updatedAt: '2026-09-14T17:10:00.000Z',
     ...overrides,
   };
 }

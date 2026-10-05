@@ -71,14 +71,6 @@ export interface EventMap {
     refunded: boolean;
   };
   /**
-   * A mentor posted the written answer to a session for the **first** time (D05).
-   *
-   * Emitted **after** the posting commits. Replacing a posted answer emits nothing: the mentee
-   * was told when it first arrived, and a notification per edit would turn a correction into
-   * noise. The payload carries no answer text — the notification says an answer is waiting and
-   * links to the session, and the text stays behind the party check (R02).
-   */
-  /**
    * A mentor sent a session note to the mentee for approval (R12).
    *
    * Emitted **after** the transition commits. The payload is ids and a version number only —
@@ -89,6 +81,14 @@ export interface EventMap {
     noteId: string;
     version: number;
   };
+  /**
+   * A mentor posted the written answer to a session for the **first** time (D05).
+   *
+   * Emitted **after** the posting commits. Replacing a posted answer emits nothing: the mentee
+   * was told when it first arrived, and a notification per edit would turn a correction into
+   * noise. The payload carries no answer text — the notification says an answer is waiting and
+   * links to the session, and the text stays behind the party check (R02).
+   */
   'sessions.answer.posted': {
     bookingId: string;
     mentorProfileId: string;

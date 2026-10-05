@@ -62,6 +62,7 @@ function note(overrides: Partial<ISessionNote> = {}): ISessionNote {
     declineComment: null,
     sentAt: null,
     decidedAt: null,
+    updatedAt: new Date('2026-09-14T17:10:00.000Z'),
     ...overrides,
   } as ISessionNote;
 }
@@ -88,6 +89,7 @@ function makeHarness({
         sentAt: null,
         decidedAt: null,
         declineComment: null,
+        updatedAt: NOW,
         ...data,
       };
       return created;
@@ -152,6 +154,7 @@ describe('SessionNoteService.getForParty', () => {
       declineComment: 'Too vague.',
       sentAt: '2026-09-14T17:30:00.000Z',
       decidedAt: '2026-09-14T17:45:00.000Z',
+      updatedAt: '2026-09-14T17:10:00.000Z',
     });
     expect(em.find).toHaveBeenCalledWith(
       SessionNote,
@@ -253,6 +256,7 @@ describe('SessionNoteService.saveDraft', () => {
       declineComment: null,
       sentAt: null,
       decidedAt: null,
+      updatedAt: NOW.toISOString(),
     });
   });
 

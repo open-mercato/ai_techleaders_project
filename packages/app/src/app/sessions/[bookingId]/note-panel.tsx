@@ -99,7 +99,7 @@ function Loaded({
   const history: NoteVersion[] = view.history.map((version) => ({
     version: version.version,
     author: mentorName,
-    updatedAt: version.sentAt ?? version.decidedAt ?? '',
+    updatedAt: version.decidedAt ?? version.sentAt ?? version.updatedAt,
     dateLabel: sentLabel(version.sentAt, timeZone),
     state: noteState(version),
     detail: detailFor(version),

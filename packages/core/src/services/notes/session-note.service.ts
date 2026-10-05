@@ -37,6 +37,8 @@ export interface NoteVersionDto {
   declineComment: string | null;
   sentAt: string | null;
   decidedAt: string | null;
+  /** When the version was last saved; what the history shows for a draft that was never sent. */
+  updatedAt: string;
 }
 
 /**
@@ -64,6 +66,7 @@ function toVersionDto(note: ISessionNote): NoteVersionDto {
     declineComment: note.declineComment ?? null,
     sentAt: note.sentAt?.toISOString() ?? null,
     decidedAt: note.decidedAt?.toISOString() ?? null,
+    updatedAt: note.updatedAt.toISOString(),
   };
 }
 
