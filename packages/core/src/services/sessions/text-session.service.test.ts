@@ -1,5 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import {
+  Booking,
+  LockMode,
   MAX_MESSAGE_LENGTH,
   SessionMessage,
   SessionNote,
@@ -71,16 +73,26 @@ function makeHarness({
   messages = [storedMessage()],
   now = DURING,
   count = 0,
+  note = null,
+  row = undefined,
 }: {
   session?: Session | null | Promise<Session | null>;
   stored?: IBooking | null;
   messages?: ISessionMessage[];
   now?: Date;
   count?: number;
+  /** The newest note of the booking as the locked re-read sees it. */
+  note?: { status: string } | null;
+  /** The booking as the locked re-read sees it; defaults to `stored`. */
+  row?: IBooking | null;
 } = {}) {
   let created: Record<string, unknown> | null = null;
   const em = {
-    findOne: vi.fn(async () => stored),
+    findOne: vi.fn(async (entity: unknown) => {
+      if (entity === SessionNote) return note;
+      return entity === Booking && row !== undefined ? row : stored;
+    }),
+    transactional: vi.fn(async (work: (tx: unknown) => Promise<unknown>) => work(em)),
     find: vi.fn(async () => messages),
     count: vi.fn(async () => count),
     create: vi.fn((_entity: unknown, data: Record<string, unknown>) => {
@@ -498,18 +510,40 @@ describe('TextSessionService.postAnswer', () => {
 
   it('freezes the answer once a note about it is approved, and says why', async () => {
     const stored = booking({ writtenAnswer: 'Old.', writtenAnswerAt: STARTS_AT });
-    const harness = makeHarness({ session: mentor, stored, now: ENDS_AT, count: 1 });
+    const harness = makeHarness({ session: mentor, stored, now: ENDS_AT, note: { status: 'approved' } });
 
     await expect(harness.service.postAnswer(BOOKING_ID, { body: 'New.' })).rejects.toMatchObject({
       code: 'conflict',
       message: SESSION_ANSWER_FROZEN_MESSAGE,
     });
-    expect(harness.em.count).toHaveBeenCalledWith(SessionNote, {
-      booking: BOOKING_ID,
-      status: 'approved',
-    });
     expect(harness.em.flush).not.toHaveBeenCalled();
     expect(stored.writtenAnswer).toBe('Old.');
+    expect(harness.eventBus.emit).not.toHaveBeenCalled();
+  });
+
+  it('decides the freeze inside one transaction, under row locks on the booking and its newest note', async () => {
+    const harness = makeHarness({ session: mentor, now: ENDS_AT, note: { status: 'awaiting_approval' } });
+
+    await harness.service.postAnswer(BOOKING_ID, { body: 'New.' });
+
+    expect(harness.em.transactional).toHaveBeenCalledTimes(1);
+    expect(harness.em.findOne).toHaveBeenCalledWith(Booking, BOOKING_ID, {
+      lockMode: LockMode.PESSIMISTIC_WRITE,
+    });
+    expect(harness.em.findOne).toHaveBeenCalledWith(
+      SessionNote,
+      { booking: BOOKING_ID },
+      { orderBy: { version: 'desc' }, lockMode: LockMode.PESSIMISTIC_WRITE },
+    );
+  });
+
+  it('answers 404 when the locked re-read no longer finds the booking', async () => {
+    const harness = makeHarness({ session: mentor, now: ENDS_AT, row: null });
+
+    await expect(harness.service.postAnswer(BOOKING_ID, { body: 'New.' })).rejects.toBeInstanceOf(
+      NotFoundError,
+    );
+    expect(harness.em.flush).not.toHaveBeenCalled();
     expect(harness.eventBus.emit).not.toHaveBeenCalled();
   });
 
