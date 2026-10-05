@@ -1,10 +1,9 @@
 'use client';
 
-import {
-  answerUpdateSchema,
-  type SessionAnswerDto,
-  type SessionWindow,
-} from '@devmentor/core';
+import type { SessionAnswerDto, SessionWindow } from '@devmentor/core';
+// The subpath, not `@devmentor/core`: the package root pulls in the container, pino and
+// MikroORM, none of which can be bundled for a client component.
+import { answerUpdateSchema } from '@devmentor/core/validators/sessions/answer-update.schema';
 import { Button, WrittenAnswer } from '@devmentor/ui';
 import { CrudForm } from '@devmentor/ui/backend';
 import { useState } from 'react';

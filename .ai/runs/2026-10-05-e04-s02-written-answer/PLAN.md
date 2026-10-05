@@ -15,7 +15,7 @@
 | 1 | 1.5 | `sessions.answer.posted`, `answer_posted` kind (+ enum CHECK migration), `onAnswerPosted` | inline | done | 39ebaa1 |
 | 1 | 1.6 | `answer-panel.tsx` + `session-screen.tsx` wiring + `SETTLING_POLL_MS` | inline | done | ec1def2 |
 | 1 | 1.7 | `QaSessionSeeder`: ended session with answer, ended session owing one | inline | done | c6fa93b |
-| 1 | 1.8 | Integration scenario (agent-browser + Testcontainers) | inline | todo | |
+| 1 | 1.8 | Integration scenario (agent-browser + Testcontainers) | inline | done | 81558b5 |
 
 ## Goal
 Implement exactly spec Steps 1.1–1.8. Acceptance criteria 1–4 and 14 (100% per-file unit

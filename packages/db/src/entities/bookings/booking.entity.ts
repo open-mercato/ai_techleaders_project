@@ -5,6 +5,7 @@ import { Slot } from '../availability/slot.entity';
 import { User } from '../auth/user.entity';
 import { MentorProfile } from '../mentors/mentor-profile.entity';
 import { Payout } from '../payments/payout.entity';
+import { MAX_ANSWER_LENGTH } from './answer-limits';
 import {
   ACTIVE_BOOKING_STATUSES,
   BOOKING_STATUSES,
@@ -14,15 +15,7 @@ import {
 
 const p = defineEntity.properties;
 
-/**
- * The longest written answer a mentor may post.
- *
- * Lives here, in the leaf package, next to the column it bounds, exactly like
- * `MAX_MESSAGE_LENGTH`: the database `CHECK` is the last line of defence and the validator at
- * the HTTP boundary must agree with it, so a body the schema accepts can never come back from
- * Postgres as a 500.
- */
-export const MAX_ANSWER_LENGTH = 20000;
+export { MAX_ANSWER_LENGTH };
 
 /**
  * One mentee's reservation of one mentor slot.

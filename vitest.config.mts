@@ -192,6 +192,7 @@ export default defineConfig({
         'packages/db/src/entities/auth/roles.ts',
         'packages/db/src/entities/auth/user.entity.ts',
         'packages/db/src/entities/availability/slot.entity.ts',
+        'packages/db/src/entities/bookings/answer-limits.ts',
         'packages/db/src/entities/bookings/booking.entity.ts',
         'packages/db/src/entities/bookings/booking-status.ts',
         'packages/db/src/entities/notifications/notification.entity.ts',

@@ -1,6 +1,7 @@
 import type { EntityProperty } from '@mikro-orm/core';
 import { describe, expect, it } from 'vitest';
 import { entities } from '../index';
+import { MAX_ANSWER_LENGTH as LIMIT } from './answer-limits';
 import { Booking, MAX_ANSWER_LENGTH } from './booking.entity';
 import {
   ACTIVE_BOOKING_STATUSES,
@@ -182,6 +183,8 @@ describe('Booking entity', () => {
 
   it('bounds the answer with one constant, spelled as two comparisons rather than between', () => {
     expect(MAX_ANSWER_LENGTH).toBe(20000);
+    // The entity re-exports the browser-safe constant rather than declaring a second one.
+    expect(MAX_ANSWER_LENGTH).toBe(LIMIT);
     const check = meta.checks.find((c) => c.name === 'bookings_written_answer_length');
     expect(check!.expression).toBe(
       `length("written_answer") >= 1 and length("written_answer") <= ${MAX_ANSWER_LENGTH}`,

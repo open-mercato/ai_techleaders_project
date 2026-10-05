@@ -1,4 +1,4 @@
-import { MAX_ANSWER_LENGTH } from '@devmentor/db';
+import { MAX_ANSWER_LENGTH } from '@devmentor/db/answer-limits';
 import { z } from 'zod';
 
 /**
@@ -7,8 +7,10 @@ import { z } from 'zod';
  * **Trimmed before it is measured**, so " " is an empty answer rather than a one-character
  * one, and what is stored is what the mentee reads.
  *
- * The bound is `MAX_ANSWER_LENGTH` from `@devmentor/db`, the same constant the column's
- * `CHECK` is generated from, so the schema can never accept a body Postgres then refuses.
+ * The bound is `MAX_ANSWER_LENGTH`, the same constant the column's `CHECK` is generated from,
+ * so the schema can never accept a body Postgres then refuses. It is imported from the
+ * `@devmentor/db/answer-limits` subpath rather than the package root because the answer form
+ * bundles this schema for the browser, and the root pulls in MikroORM and `pg`.
  *
  * Whether the mentor may post yet is **not** here. That is party and clock policy and belongs
  * to `TextSessionService`.

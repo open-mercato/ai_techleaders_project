@@ -1,4 +1,4 @@
-import { MAX_ANSWER_LENGTH } from '@devmentor/db';
+import { MAX_ANSWER_LENGTH } from '@devmentor/db/answer-limits';
 import { describe, expect, it } from 'vitest';
 import { answerUpdateSchema } from './answer-update.schema';
 
