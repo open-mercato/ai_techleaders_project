@@ -22,7 +22,7 @@ export interface MentorSlotResource {
 /** What the mentor is told about who holds a time. */
 function BookingState({ booking }: Pick<MentorSlotResource, 'booking'>) {
   if (!booking) {
-    return <span className="dm-product-muted">Open</span>;
+    return <span className="dm-product-muted">Not booked</span>;
   }
   return booking.status === 'confirmed'
     ? <Badge variant="success">Booked for {booking.lengthMinutes} minutes</Badge>

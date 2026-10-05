@@ -21,7 +21,7 @@
   `Runs into a session that is already booked.`, and a length chosen before switching to such
   a time stops counting as chosen.
 - Mentor timetable (`/mentor/slots`): a new Booking column shows `Booked for N minutes`,
-  `Held while the mentee pays` or `Open`. Booked rows offer no Remove action.
+  `Held while the mentee pays` or `Not booked`. Booked rows offer no Remove action.
 
 ## Validation
 
@@ -33,5 +33,5 @@
 ## Follow-ups
 
 - The owner timetable marks only slots carrying their **own** booking. A slot covered by a
-  neighbouring 50-minute session shows `Open` to the mentor. It is not offered to mentees, and
+  neighbouring 50-minute session shows `Not booked` to the mentor. It is not offered to mentees, and
   removing it harms nobody.
