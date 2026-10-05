@@ -154,6 +154,7 @@ export {
   notificationReadSchema,
   type NotificationReadInput,
 } from './validators/notifications/notification-read.schema';
+export { noteDraftSchema, type NoteDraftInput } from './validators/notes/note-draft.schema';
 export {
   answerUpdateSchema,
   type AnswerUpdateInput,
