@@ -125,6 +125,7 @@ export {
   NOTE_MENTOR_ONLY_MESSAGE,
   NOTE_NOTHING_TO_SEND_MESSAGE,
   SessionNoteService,
+  type NoteDeclineCountDto,
   type NoteVersionDto,
   type NoteViewDto,
 } from './services/notes/session-note.service';

@@ -55,6 +55,7 @@ const LINKS_BY_ROLE: Readonly<Record<Role, readonly NavLink[]>> = {
   operator: [
     { href: '/admin', label: 'Dashboard' },
     { href: '/admin/users', label: 'Users' },
+    { href: '/admin/session-notes', label: 'Session notes' },
   ],
   mentor: [
     { href: '/mentor', label: 'Mentor workspace' },

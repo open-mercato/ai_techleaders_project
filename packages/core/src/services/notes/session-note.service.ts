@@ -7,7 +7,8 @@ import {
   type ISessionNote,
   type NoteStatus,
 } from '@devmentor/db';
-import { ConflictError, ForbiddenError } from '../../http/errors';
+import { requireRole, type Session } from '../../http/auth';
+import { ConflictError, ForbiddenError, UnauthorizedError } from '../../http/errors';
 import type { EventBus } from '../../events/event-bus';
 import type { Clock } from '../../time/clock';
 import type { NoteDeclineInput } from '../../validators/notes/note-decline.schema';
@@ -60,6 +61,21 @@ export interface NoteViewDto {
   viewerRole: 'mentee' | 'mentor';
 }
 
+/**
+ * One session whose note has been declined at least once, as the **operator** may read it.
+ *
+ * **Numbers and names only, by construction**: there is no field here that could carry a note
+ * body or a decline comment, and the query behind it never selects them. D20's co-editing signal
+ * is "declined more than once in a row", so the count is the whole disclosure (R02, Q5).
+ */
+export interface NoteDeclineCountDto {
+  bookingId: string;
+  mentorName: string;
+  menteeName: string;
+  startsAt: string;
+  declineCount: number;
+}
+
 function toVersionDto(note: ISessionNote): NoteVersionDto {
   return {
     id: note.id,
@@ -100,18 +116,22 @@ export class SessionNoteService {
   private readonly clock: Clock;
   private readonly eventBus: EventBus;
   private readonly textSessions: TextSessionService;
+  private readonly session: Promise<Session | null>;
 
   constructor({
     em,
     clock,
     eventBus,
     textSessionService,
+    session,
   }: {
     em: EntityManager;
     clock: Clock;
     eventBus: EventBus;
     textSessionService: TextSessionService;
+    session: Promise<Session | null>;
   }) {
+    this.session = session;
     this.em = em;
     this.clock = clock;
     this.eventBus = eventBus;
@@ -295,5 +315,45 @@ export class SessionNoteService {
       declineCount,
     });
     return declined;
+  }
+
+  /**
+   * Per-session decline counts for the operator (D20, Q5): which sessions have had a note
+   * declined, and how many times, most-declined first.
+   *
+   * **This is the only way a non-party learns anything about a note, and it is a number.**
+   * The operator is refused every other note route like a stranger; here the role is checked
+   * by the service itself, and the query selects only the booking reference of each declined
+   * version — never `body` or `decline_comment`, so there is nothing to leak by a later
+   * mapping mistake.
+   */
+  async declineCounts(): Promise<NoteDeclineCountDto[]> {
+    const session = await this.session;
+    if (session === null) throw new UnauthorizedError();
+    requireRole(session, 'operator');
+
+    const declined = await this.em.find(SessionNote, { status: 'declined' }, { fields: ['booking'] });
+    const counts = new Map<string, number>();
+    for (const version of declined) {
+      const bookingId = version.booking.id;
+      counts.set(bookingId, (counts.get(bookingId) ?? 0) + 1);
+    }
+    if (counts.size === 0) return [];
+
+    const bookings = await this.em.find(
+      Booking,
+      { id: { $in: [...counts.keys()] } },
+      { populate: ['mentee', 'mentorProfile', 'mentorProfile.user'] },
+    );
+    return bookings
+      .map((booking) => ({
+        bookingId: booking.id,
+        mentorName: booking.mentorProfile.user.displayName,
+        menteeName: booking.mentee.displayName,
+        startsAt: booking.startsAt.toISOString(),
+        // Every booking asked for came from `counts`, so the lookup cannot miss.
+        declineCount: counts.get(booking.id) as number,
+      }))
+      .sort((a, b) => b.declineCount - a.declineCount || a.startsAt.localeCompare(b.startsAt));
   }
 }

@@ -13,7 +13,7 @@
 | 3 | 3.3 | `POST /api/notes/[bookingId]/approve` and `/decline` | inline | done | |
 | 3 | 3.4 | `notes.note.approved` / `notes.note.declined`, two notification kinds (+ enum CHECK migration), subscribers | inline | done | |
 | 3 | 3.5 | `note-panel.tsx`: Approve, Decline, quoted comment, Redraft, approved-private | inline | done | |
-| 3 | 3.6 | `app/admin/session-notes.tsx` + nav entry (counts only) + QA seeder states | inline | todo | |
+| 3 | 3.6 | `app/admin/session-notes.tsx` + nav entry (counts only) + QA seeder states | inline | done | |
 | 3 | 3.7 | Integration scenario (agent-browser + Testcontainers) | inline | todo | |
 
 ## Goal

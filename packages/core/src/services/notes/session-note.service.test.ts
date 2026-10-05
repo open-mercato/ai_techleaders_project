@@ -107,7 +107,7 @@ function makeHarness({
   };
   const em = {
     findOne: vi.fn(async () => stored),
-    find: vi.fn(async () => versions),
+    find: vi.fn(async (): Promise<unknown[]> => versions),
     transactional: vi.fn(async (work: (inner: typeof tx) => unknown) => work(tx)),
   };
   const eventBus = { emit: vi.fn(async () => undefined) };
@@ -122,6 +122,7 @@ function makeHarness({
     clock: { now: () => NOW },
     eventBus: eventBus as unknown as EventBus,
     textSessionService: textSessions,
+    session: Promise.resolve(session),
   });
   return { service, em, tx, eventBus, get created() { return created; } };
 }
@@ -579,5 +580,101 @@ describe('SessionNoteService.decline', () => {
       new ForbiddenError(NOTE_MENTEE_ONLY_MESSAGE),
     );
     expect(harness.em.transactional).not.toHaveBeenCalled();
+  });
+});
+
+describe('SessionNoteService.declineCounts', () => {
+  const OPERATOR = { userId: STRANGER_ID, roles: ['operator'] } as Session;
+  const declined = (bookingId: string) =>
+    ({ booking: { id: bookingId }, status: 'declined' }) as unknown as ISessionNote;
+  const bookingOf = (id: string, startsAt: string, mentor: string, mentee: string) =>
+    ({
+      id,
+      startsAt: new Date(startsAt),
+      mentee: { displayName: mentee },
+      mentorProfile: { user: { displayName: mentor } },
+    }) as unknown as IBooking;
+
+  it('counts declined versions per session, most-declined first, as numbers and names', async () => {
+    const harness = makeHarness({ session: OPERATOR });
+    harness.em.find
+      .mockResolvedValueOnce([declined('b1'), declined('b2'), declined('b2'), declined('b3')])
+      .mockResolvedValueOnce([
+        bookingOf('b1', '2026-09-14T16:00:00.000Z', 'Alex', 'Jamie'),
+        bookingOf('b3', '2026-09-13T16:00:00.000Z', 'Sam', 'Kim'),
+        bookingOf('b2', '2026-09-12T16:00:00.000Z', 'Alex', 'Lee'),
+      ]);
+
+    const counts = await harness.service.declineCounts();
+
+    expect(counts).toEqual([
+      {
+        bookingId: 'b2',
+        mentorName: 'Alex',
+        menteeName: 'Lee',
+        startsAt: '2026-09-12T16:00:00.000Z',
+        declineCount: 2,
+      },
+      {
+        bookingId: 'b3',
+        mentorName: 'Sam',
+        menteeName: 'Kim',
+        startsAt: '2026-09-13T16:00:00.000Z',
+        declineCount: 1,
+      },
+      {
+        bookingId: 'b1',
+        mentorName: 'Alex',
+        menteeName: 'Jamie',
+        startsAt: '2026-09-14T16:00:00.000Z',
+        declineCount: 1,
+      },
+    ]);
+  });
+
+  it('never selects a note body or a decline comment, and no field of the result could hold one', async () => {
+    const harness = makeHarness({ session: OPERATOR });
+    harness.em.find
+      .mockResolvedValueOnce([declined('b1')])
+      .mockResolvedValueOnce([bookingOf('b1', '2026-09-14T16:00:00.000Z', 'Alex', 'Jamie')]);
+
+    const counts = await harness.service.declineCounts();
+
+    expect(harness.em.find).toHaveBeenNthCalledWith(
+      1,
+      SessionNote,
+      { status: 'declined' },
+      { fields: ['booking'] },
+    );
+    expect(Object.keys(counts[0]!).sort()).toEqual([
+      'bookingId',
+      'declineCount',
+      'menteeName',
+      'mentorName',
+      'startsAt',
+    ]);
+  });
+
+  it('answers an empty list without asking for bookings when nothing was declined', async () => {
+    const harness = makeHarness({ session: OPERATOR, versions: [] });
+
+    await expect(harness.service.declineCounts()).resolves.toEqual([]);
+    expect(harness.em.find).toHaveBeenCalledTimes(1);
+  });
+
+  it.each([
+    { case: 'a mentor', session: MENTOR },
+    { case: 'a mentee', session: MENTEE },
+  ])('refuses $case before reading anything', async ({ session }) => {
+    const harness = makeHarness({ session });
+
+    await expect(harness.service.declineCounts()).rejects.toMatchObject({ code: 'forbidden' });
+    expect(harness.em.find).not.toHaveBeenCalled();
+  });
+
+  it('needs a session', async () => {
+    const harness = makeHarness({ session: null });
+
+    await expect(harness.service.declineCounts()).rejects.toBeInstanceOf(UnauthorizedError);
   });
 });
