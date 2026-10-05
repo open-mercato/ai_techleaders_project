@@ -17,6 +17,14 @@ vi.mock('@devmentor/ui/backend', async (importOriginal) => ({
   apiCall: state.apiCall,
 }));
 
+// The note panel is its own polled resource with its own tests; here it is a probe that records
+// what the screen hands it, so this file's `useApiResource` double stays the session's alone.
+vi.mock('./note-panel', () => ({
+  NotePanel: (props: Record<string, unknown>) => (
+    <div data-testid="note-panel">{JSON.stringify(props)}</div>
+  ),
+}));
+
 /** The options the screen handed the shared hook on its most recent render. */
 function pollOptions(): ResourceOptions {
   const call = state.resource.mock.calls.at(-1);
@@ -514,5 +522,32 @@ describe('SessionScreen written answer', () => {
     expect(screen.getByRole('button', { name: 'Replace the answer' })).toBeTruthy();
     expect(screen.queryByText('Your written answer is still owed.')).toBeNull();
     vi.unstubAllGlobals();
+  });
+});
+
+describe('SessionScreen session note', () => {
+  function noteProps(): Record<string, unknown> {
+    return JSON.parse(screen.getByTestId('note-panel').textContent ?? '{}') as Record<string, unknown>;
+  }
+
+  it('hands the mentee the note panel without an answer, naming the mentor', () => {
+    render(<SessionScreen bookingId={BOOKING_ID} backHref="/home" />);
+
+    expect(noteProps()).toEqual({
+      bookingId: BOOKING_ID,
+      viewerRole: 'mentee',
+      mentorName: 'Alex Laurent',
+      answerPosted: false,
+      timeZone: ZONE,
+      pollMs: SETTLING_POLL_MS,
+    });
+  });
+
+  it('tells the panel the answer exists once the poll carries it', () => {
+    loaded(view({ window: ENDED, answer: ANSWER, answerOwed: false, viewerRole: 'mentor' }));
+
+    render(<SessionScreen bookingId={BOOKING_ID} backHref="/mentor/sessions" />);
+
+    expect(noteProps()).toMatchObject({ viewerRole: 'mentor', mentorName: 'you', answerPosted: true });
   });
 });
