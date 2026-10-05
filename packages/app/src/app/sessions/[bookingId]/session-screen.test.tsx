@@ -386,4 +386,45 @@ describe('sending a message', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Send' }));
     await waitFor(() => expect(screen.queryByRole('alert')).toBeNull());
   });
+
+  it('clears a previous refusal as soon as the party edits the draft', async () => {
+    state.apiCall.mockResolvedValueOnce({ ok: false, error: { code: 'conflict', message: 'Not yet.' } });
+    render(<SessionScreen bookingId={BOOKING_ID} backHref="/home" />);
+
+    fireEvent.change(screen.getByLabelText('Your message'), { target: { value: 'Again' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Send' }));
+    await waitFor(() => expect(screen.getByRole('alert').textContent).toBe('Not yet.'));
+
+    fireEvent.change(screen.getByLabelText('Your message'), { target: { value: 'Again, shorter' } });
+    expect(screen.queryByRole('alert')).toBeNull();
+  });
+
+  it('keeps an unsent draft on screen when the session ends under the party', () => {
+    const { rerender } = render(<SessionScreen bookingId={BOOKING_ID} backHref="/home" />);
+    fireEvent.change(screen.getByLabelText('Your message'), { target: { value: 'One more thing' } });
+
+    // The next poll reports the window has closed.
+    loaded(view({
+      window: { state: 'ended', startsAt: '2026-09-14T16:00:00.000Z', endsAt: '2026-09-14T16:50:00.000Z' },
+    }));
+    rerender(<SessionScreen bookingId={BOOKING_ID} backHref="/home" />);
+
+    expect(screen.getByRole('note').textContent).toContain('This session has ended');
+    expect(screen.queryByRole('button', { name: 'Send' })).toBeNull();
+    expect((screen.getByLabelText('Your unsent message') as HTMLTextAreaElement).value)
+      .toBe('One more thing');
+  });
+
+  it('posts to the encoded address of the session it was given', async () => {
+    state.apiCall.mockResolvedValue({ ok: false, error: { code: 'not_found', message: 'Not found.' } });
+    render(<SessionScreen bookingId="../users" backHref="/home" />);
+
+    fireEvent.change(screen.getByLabelText('Your message'), { target: { value: 'Hi' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Send' }));
+
+    await waitFor(() => expect(state.apiCall).toHaveBeenCalledExactlyOnceWith(
+      '/api/sessions/..%2Fusers/messages',
+      { body: { body: 'Hi' } },
+    ));
+  });
 });

@@ -187,7 +187,7 @@ export function SessionScreen({ bookingId, backHref }: SessionScreenProps) {
   async function send(): Promise<void> {
     setSending(true);
     setFailure(undefined);
-    const result = await apiCall<SessionMessageDto>(`/api/sessions/${bookingId}/messages`, {
+    const result = await apiCall<SessionMessageDto>(`/api/sessions/${encodeURIComponent(bookingId)}/messages`, {
       body: { body: draft },
     });
     setSending(false);
@@ -226,10 +226,11 @@ export function SessionScreen({ bookingId, backHref }: SessionScreenProps) {
             maxLength={view.maxMessageLength}
             pending={sending}
             error={failure}
-            onChange={setDraft}
+            onChange={(value) => { setDraft(value); setFailure(undefined); }}
             onSend={send}
           />
-        : <SessionComposerClosed reason={reason} />}
+        // What a party had typed when the window closed under them stays on screen to copy.
+        : <SessionComposerClosed reason={reason} unsent={draft} />}
     />
   </div>;
 }

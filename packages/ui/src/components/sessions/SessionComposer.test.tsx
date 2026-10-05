@@ -132,3 +132,22 @@ it('states the reason and offers no controls when the session is not open', () =
   expect(screen.queryByRole('textbox')).toBeNull();
   expect(screen.queryByRole('button')).toBeNull();
 });
+
+it('keeps what a party had typed, read-only, when the session closed under them', () => {
+  render(<SessionComposerClosed reason="This session has ended." unsent="One more thing" />);
+
+  expect(screen.getByRole('note').textContent).toBe('This session has ended.');
+  const kept = screen.getByLabelText('Your unsent message') as HTMLTextAreaElement;
+  expect(kept.value).toBe('One more thing');
+  expect(kept.readOnly).toBe(true);
+  expect(screen.getByText('This was not sent. Copy it if you want to keep it.').id)
+    .toBe(kept.getAttribute('aria-describedby'));
+  expect(screen.queryByRole('button')).toBeNull();
+});
+
+it('shows the reason alone when nothing but whitespace was left unsent', () => {
+  render(<SessionComposerClosed reason="This session has ended." unsent={'  \n'} />);
+
+  expect(screen.getByRole('note')).toBeTruthy();
+  expect(screen.queryByRole('textbox')).toBeNull();
+});

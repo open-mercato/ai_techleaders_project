@@ -107,6 +107,14 @@ describe('TC-SESSION-001 the two parties hold the session and nobody else can', 
       expect((await postMessage(baseUrl, strangerCookie, fixture.openBookingId, 'let me in')).status)
         .toBe(403);
 
+      // A booking that was never confirmed has no session, even for its own parties: a 404,
+      // not a 403, so nothing distinguishes it from a booking that does not exist.
+      const unpaidRead = await readSession(baseUrl, menteeCookie, fixture.unpaidBookingId);
+      expect(unpaidRead.status).toBe(404);
+      expect(await unpaidRead.text()).toContain('not_found');
+      expect((await postMessage(baseUrl, menteeCookie, fixture.unpaidBookingId, 'hello?')).status)
+        .toBe(404);
+
       // Signed out is a 401, not a 403: there is no caller to refuse yet.
       expect((await fetch(`${baseUrl}/api/sessions/${fixture.openBookingId}`)).status).toBe(401);
 
@@ -178,6 +186,24 @@ describe('TC-SESSION-002 the session screen says sessions are text and offers no
         session,
         'screenshot',
         resolve(integrationArtifactsDirectory, 'text-session-open-mentee.png'),
+        '--full',
+      );
+
+      // The write path end to end: the real apiCall, the CSRF check in apiHandler, the JSON
+      // body and the merged transcript. The units cover each piece with the others mocked.
+      const written = 'Thanks, and should the service validate it again?';
+      await runAgentBrowser(session, 'find', 'label', 'Your message', 'fill', written);
+      await runAgentBrowser(session, 'find', 'role', 'button', 'click', '--name', 'Send');
+      await runAgentBrowser(session, 'wait', '--text', written);
+      const afterSend = await runAgentBrowser(session, 'snapshot');
+      expect(afterSend).toContain(fixture.firstMessage);
+      expect(afterSend).toContain(written);
+      // The box empties once the server has accepted the message.
+      expect((await runAgentBrowser(session, 'get', 'value', 'textarea')).trim()).toBe('');
+      await runAgentBrowser(
+        session,
+        'screenshot',
+        resolve(integrationArtifactsDirectory, 'text-session-sent-mentee.png'),
         '--full',
       );
 

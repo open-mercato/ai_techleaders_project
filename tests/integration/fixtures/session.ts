@@ -24,6 +24,11 @@ export interface TextSessionFixture {
   openBookingId: string;
   /** The session whose window closed an hour ago. */
   endedBookingId: string;
+  /**
+   * A hold that lapsed unpaid, inside the same window as the open one: the parties are the
+   * same, so only the not-confirmed rule can refuse it.
+   */
+  unpaidBookingId: string;
   /** The mentee's first message in the open session, already stored. */
   firstMessage: string;
   menteeName: string;
@@ -37,6 +42,7 @@ export const FIXTURE_FIRST_MESSAGE = 'Where should I validate an API request bef
 const KEYS = {
   open: 'integration-text-session-open',
   ended: 'integration-text-session-ended',
+  unpaid: 'integration-text-session-unpaid',
 } as const;
 
 export async function seedTextSessions(databaseUrl: string): Promise<TextSessionFixture> {
@@ -103,10 +109,33 @@ export async function seedTextSessions(databaseUrl: string): Promise<TextSession
       expiresAt: null,
     });
 
+    // `expired` rather than `pending`: a lapsed hold no longer holds its slot, so it cannot
+    // collide with the active-slot index, and it is never confirmed.
+    const unpaidSlot = em.create(Slot, {
+      mentorProfile,
+      startsAt: openStartsAt,
+      removedAt: null,
+    });
+    const unpaid = em.create(Booking, {
+      slot: unpaidSlot,
+      mentee,
+      mentorProfile,
+      lengthMinutes: 25,
+      priceCents: 9_000,
+      currency: 'PLN',
+      status: 'expired',
+      startsAt: openStartsAt,
+      endsAt: new Date(openStartsAt.getTime() + 25 * MINUTE),
+      bookedAt: new Date(now - 60 * MINUTE),
+      stripeCheckoutSessionId: KEYS.unpaid,
+      expiresAt: new Date(now - 30 * MINUTE),
+    });
+
     await em.flush();
     return {
       openBookingId: open.id,
       endedBookingId: ended.id,
+      unpaidBookingId: unpaid.id,
       firstMessage: FIXTURE_FIRST_MESSAGE,
       menteeName: mentee.displayName,
       mentorName: mentorUser.displayName,
@@ -117,7 +146,7 @@ export async function seedTextSessions(databaseUrl: string): Promise<TextSession
 }
 
 /**
- * Remove the two fixture bookings, their messages and their slots.
+ * Remove the fixture bookings, their messages and their slots.
  *
  * Ordered: `session_messages` cascade from the booking, but a booking `restrict`s its slot, so
  * the slot has to go last or the delete is refused and the next run collides with the
@@ -129,7 +158,7 @@ export async function resetTextSessions(databaseUrl: string): Promise<void> {
   try {
     const em = orm.em.fork();
     const bookings = await em.find(Booking, {
-      stripeCheckoutSessionId: { $in: [KEYS.open, KEYS.ended] },
+      stripeCheckoutSessionId: { $in: Object.values(KEYS) },
     });
     for (const booking of bookings) {
       const slotId = booking.slot.id;
