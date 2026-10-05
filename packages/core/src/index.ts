@@ -154,6 +154,10 @@ export {
   type NotificationReadInput,
 } from './validators/notifications/notification-read.schema';
 export {
+  answerUpdateSchema,
+  type AnswerUpdateInput,
+} from './validators/sessions/answer-update.schema';
+export {
   messageCreateSchema,
   type MessageCreateInput,
 } from './validators/sessions/message-create.schema';

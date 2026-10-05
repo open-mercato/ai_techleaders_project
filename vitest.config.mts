@@ -181,6 +181,7 @@ export default defineConfig({
         'packages/core/src/validators/availability/slot-create.schema.ts',
         'packages/core/src/validators/bookings/booking-create.schema.ts',
         'packages/core/src/validators/notifications/notification-read.schema.ts',
+        'packages/core/src/validators/sessions/answer-update.schema.ts',
         'packages/core/src/validators/sessions/message-create.schema.ts',
         'packages/core/src/services/sessions/text-session.service.ts',
         'packages/db/src/config.ts',
