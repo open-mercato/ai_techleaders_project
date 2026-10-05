@@ -8,13 +8,13 @@
 
 | Phase | Step | Title | Exec | Status | Commit |
 | --- | --- | --- | --- | --- | --- |
-| 3 | 3.1 | `note-decline.schema.ts` (+ import-free `DECLINE_COMMENT_MAX` subpath) | inline | done | |
-| 3 | 3.2 | `SessionNoteService` approve / decline / redraft / answer-freeze guard | inline | done | |
-| 3 | 3.3 | `POST /api/notes/[bookingId]/approve` and `/decline` | inline | done | |
-| 3 | 3.4 | `notes.note.approved` / `notes.note.declined`, two notification kinds (+ enum CHECK migration), subscribers | inline | done | |
-| 3 | 3.5 | `note-panel.tsx`: Approve, Decline, quoted comment, Redraft, approved-private | inline | done | |
-| 3 | 3.6 | `app/admin/session-notes.tsx` + nav entry (counts only) + QA seeder states | inline | done | |
-| 3 | 3.7 | Integration scenario (agent-browser + Testcontainers) | inline | done | |
+| 3 | 3.1 | `note-decline.schema.ts` (+ import-free `DECLINE_COMMENT_MAX` subpath) | inline | done | effa75f |
+| 3 | 3.2 | `SessionNoteService` approve / decline / redraft / answer-freeze guard | inline | done | 1e52bbc |
+| 3 | 3.3 | `POST /api/notes/[bookingId]/approve` and `/decline` | inline | done | c60181b |
+| 3 | 3.4 | `notes.note.approved` / `notes.note.declined`, two notification kinds (+ enum CHECK migration), subscribers | inline | done | 8a3f88a |
+| 3 | 3.5 | `note-panel.tsx`: Approve, Decline, quoted comment, Redraft, approved-private | inline | done | cdb91e3 |
+| 3 | 3.6 | `app/admin/session-notes.tsx` + nav entry (counts only) + QA seeder states | inline | done | 57c62ee |
+| 3 | 3.7 | Integration scenario (agent-browser + Testcontainers) | inline | done | fb9f1dd |
 
 ## Goal
 Spec Steps 3.1–3.7; acceptance criteria 9–14. Every new/changed production file in `coverage.include` at 100% per file.
