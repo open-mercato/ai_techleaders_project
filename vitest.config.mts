@@ -56,6 +56,7 @@ export default defineConfig({
         'packages/app/src/app/api/notifications/route.ts',
         'packages/app/src/app/api/sessions/booking-id.ts',
         'packages/app/src/app/api/sessions/\\[bookingId\\]/route.ts',
+        'packages/app/src/app/api/sessions/\\[bookingId\\]/answer/route.ts',
         'packages/app/src/app/api/sessions/\\[bookingId\\]/messages/route.ts',
         'packages/app/src/app/api/operator/payouts/run/route.ts',
         'packages/app/src/app/api/mentor/payouts/route.ts',
