@@ -1,5 +1,5 @@
-import { expect } from 'vitest';
-import { signInCookieHeader } from '../agent-browser';
+import { expect, vi } from 'vitest';
+import { runAgentBrowser, signInCookieHeader } from '../agent-browser';
 import { resetOtherMentor, seedOtherMentor } from './answer';
 import { resetPublishedMentorProfile, seedOfferReadyMentor } from './mentor';
 import { resetTextSessions, seedTextSessions } from './session';
@@ -63,4 +63,18 @@ export async function expectOutOfPublicPayloads(
     expect(text).toContain(slug);
     for (const leak of leaks) expect(text).not.toContain(leak);
   }
+}
+
+/**
+ * Poll the accessibility snapshot for a pattern. `agent-browser wait --text` matches the
+ * rendered text, so a status chip capitalised by CSS never matches the DOM string; a bare
+ * snapshot right after `open` can still be the page before it hydrated.
+ */
+export async function snapshotMatching(session: string, pattern: RegExp): Promise<string> {
+  let latest = '';
+  await vi.waitFor(async () => {
+    latest = await runAgentBrowser(session, 'snapshot');
+    expect(latest).toMatch(pattern);
+  }, { timeout: 30_000, interval: 500 });
+  return latest;
 }

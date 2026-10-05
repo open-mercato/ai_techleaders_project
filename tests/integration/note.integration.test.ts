@@ -14,6 +14,7 @@ import {
   expectOutOfPublicPayloads,
   resetSessionScenario,
   seedSessionScenario,
+  snapshotMatching,
   unreadKinds,
 } from './fixtures/note-scenario';
 import { resetTextSessions, seedTextSessions } from './fixtures/session';
@@ -193,8 +194,7 @@ describe('TC-NOTE-002 the session screen drafts, sends and shows the note withou
       // The mentor: the editor is there, and the note goes from draft to sent from the screen.
       await signInAs(session, baseUrl, 'mock-mentor');
       await runAgentBrowser(session, 'open', screen);
-      const editor = await runAgentBrowser(session, 'snapshot');
-      expect(editor).toMatch(/textbox "Private session note/);
+      const editor = await snapshotMatching(session, /textbox "Private session note/);
       expect(editor).not.toMatch(/button "Send for approval"/);
       await runAgentBrowser(session, 'find', 'label', 'Private session note', 'fill', NOTE);
       await runAgentBrowser(session, 'find', 'role', 'button', 'click', '--name', 'Save draft');

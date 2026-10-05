@@ -14,6 +14,7 @@ import {
   expectOutOfPublicPayloads,
   resetSessionScenario,
   seedSessionScenario,
+  snapshotMatching,
   unreadKinds,
 } from './fixtures/note-scenario';
 import { resetTextSessions, seedTextSessions } from './fixtures/session';
@@ -74,19 +75,6 @@ async function draftAndSend(baseUrl: string, cookie: string, id: string, body: s
 
 async function postAnswer(baseUrl: string, cookie: string, id: string): Promise<Response> {
   return call(baseUrl, cookie, `/api/sessions/${id}/answer`, 'PUT', { body: ANSWER });
-}
-
-/**
- * Poll the accessibility snapshot for a pattern. `agent-browser wait --text` matches the
- * rendered text, so a status chip capitalised by CSS never matches the DOM string.
- */
-async function snapshotMatching(session: string, pattern: RegExp): Promise<string> {
-  let latest = '';
-  await vi.waitFor(async () => {
-    latest = await runAgentBrowser(session, 'snapshot');
-    expect(latest).toMatch(pattern);
-  }, { timeout: 30_000, interval: 500 });
-  return latest;
 }
 
 describe('TC-NOTE-003 the mentee decides, the mentor redrafts, and only the operator count is public', () => {
