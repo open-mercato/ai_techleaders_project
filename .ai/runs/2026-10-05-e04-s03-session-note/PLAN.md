@@ -8,7 +8,7 @@
 
 | Phase | Step | Title | Exec | Status | Commit |
 | --- | --- | --- | --- | --- | --- |
-| 2 | 2.1 | `session-note-status.ts`, `session-note.entity.ts` (+ `note-limits`), migration `notes` | inline | todo | |
+| 2 | 2.1 | `session-note-status.ts`, `session-note.entity.ts` (+ `note-limits`), migration `notes` | inline | done | 79b8439 |
 | 2 | 2.2 | `note-draft.schema.ts` | inline | todo | |
 | 2 | 2.3 | `SessionNoteService` (`getForParty`, `saveDraft`, `sendForApproval`) + container/cradle | inline | todo | |
 | 2 | 2.4 | `GET`/`PUT /api/notes/[bookingId]`, `POST .../send` | inline | todo | |
