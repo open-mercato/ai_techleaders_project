@@ -61,4 +61,4 @@ non-major version, touching only `package.json` files and `package-lock.json`.
 
 - [x] 2.1 Run typecheck, lint, unit coverage and build — 8eb852f
 - [x] 2.2 Run storybook and prototype checks — 8eb852f
-- [ ] 2.3 Run integration suite
+- [x] 2.3 Run integration suite — 8eb852f
