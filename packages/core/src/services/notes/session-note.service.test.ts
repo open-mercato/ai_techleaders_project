@@ -23,7 +23,9 @@ import {
   NOTE_AWAITING_MESSAGE,
   NOTE_CHANGED_MESSAGE,
   NOTE_DECIDED_MESSAGE,
+  NOTE_MENTEE_ONLY_MESSAGE,
   NOTE_MENTOR_ONLY_MESSAGE,
+  NOTE_NOT_AWAITING_MESSAGE,
   NOTE_NOTHING_TO_SEND_MESSAGE,
   SessionNoteService,
 } from './session-note.service';
@@ -73,12 +75,14 @@ function makeHarness({
   versions = [] as ISessionNote[],
   latest = null as ISessionNote | null,
   flushError = null as unknown,
+  declinedCount = 1,
 }: {
   session?: Session | null;
   stored?: IBooking | null;
   versions?: ISessionNote[];
   latest?: ISessionNote | null;
   flushError?: unknown;
+  declinedCount?: number;
 } = {}) {
   let created: Record<string, unknown> | null = null;
   const tx = {
@@ -96,6 +100,7 @@ function makeHarness({
     }),
     getReference: vi.fn((_entity: unknown, id: string) => ({ ref: id })),
     persist: vi.fn(),
+    count: vi.fn(async () => declinedCount),
     flush: vi.fn(async () => {
       if (flushError !== null) throw flushError;
     }),
@@ -204,6 +209,28 @@ describe('SessionNoteService.getForParty', () => {
     expect((await service.getForParty(BOOKING_ID)).canDraft).toBe(false);
   });
 
+  it('lets the mentor redraft after a decline, and not after an approval', async () => {
+    const declined = makeHarness({
+      versions: [note({ status: 'declined', declineComment: 'No.', sentAt: NOW })],
+    });
+    const approved = makeHarness({ versions: [note({ status: 'approved', sentAt: NOW })] });
+
+    expect((await declined.service.getForParty(BOOKING_ID)).canDraft).toBe(true);
+    expect((await approved.service.getForParty(BOOKING_ID)).canDraft).toBe(false);
+  });
+
+  it('counts declined versions for both parties, and shows the mentee the comment on their own decline', async () => {
+    const versions = [
+      note({ id: 'n3', version: 3, status: 'awaiting_approval', sentAt: NOW }),
+      note({ id: 'n2', version: 2, status: 'declined', declineComment: 'Still vague.', sentAt: NOW }),
+      note({ id: 'n1', version: 1, status: 'declined', declineComment: 'Too vague.', sentAt: NOW }),
+    ];
+    const mentee = await makeHarness({ session: MENTEE, versions }).service.getForParty(BOOKING_ID);
+
+    expect(mentee.declineCount).toBe(2);
+    expect(mentee.history[1]?.declineComment).toBe('Still vague.');
+  });
+
   it('lets the mentor start the first draft once the answer exists', async () => {
     const { service } = makeHarness({ versions: [] });
 
@@ -308,11 +335,46 @@ describe('SessionNoteService.saveDraft', () => {
     expect(harness.tx.flush).not.toHaveBeenCalled();
   });
 
-  it.each(['approved', 'declined'] as const)('does not rewrite a %s version', async (status) => {
-    const harness = makeHarness({ latest: note({ status, sentAt: NOW }) });
+  it('redrafts a declined note as a new version, leaving the refused one untouched', async () => {
+    const refused = note({
+      version: 2,
+      status: 'declined',
+      declineComment: 'Too vague.',
+      sentAt: NOW,
+      body: 'Old text.',
+    });
+    const harness = makeHarness({ latest: refused });
+
+    const dto = await harness.service.saveDraft(BOOKING_ID, { body: 'New text.' });
+
+    expect(harness.tx.create).toHaveBeenCalledWith(SessionNote, {
+      booking: { ref: BOOKING_ID },
+      version: 3,
+      body: 'New text.',
+      status: 'draft',
+    });
+    expect(dto).toMatchObject({ version: 3, status: 'draft', body: 'New text.' });
+    expect(refused.body).toBe('Old text.');
+    expect(refused.status).toBe('declined');
+  });
+
+  it('does not rewrite an approved version', async () => {
+    const harness = makeHarness({ latest: note({ status: 'approved', sentAt: NOW }) });
 
     await expect(harness.service.saveDraft(BOOKING_ID, { body: 'x' })).rejects.toThrow(
       new ConflictError(NOTE_DECIDED_MESSAGE),
+    );
+    expect(harness.tx.create).not.toHaveBeenCalled();
+  });
+
+  it('turns losing a redraft race into a 409', async () => {
+    const harness = makeHarness({
+      latest: note({ status: 'declined', declineComment: 'x', sentAt: NOW }),
+      flushError: unique('session_notes_booking_version_unique'),
+    });
+
+    await expect(harness.service.saveDraft(BOOKING_ID, { body: 'x' })).rejects.toThrow(
+      new ConflictError(NOTE_CHANGED_MESSAGE),
     );
   });
 
@@ -393,6 +455,128 @@ describe('SessionNoteService.sendForApproval', () => {
 
     await expect(harness.service.sendForApproval(BOOKING_ID)).rejects.toThrow(
       new ForbiddenError(NOTE_MENTOR_ONLY_MESSAGE),
+    );
+    expect(harness.em.transactional).not.toHaveBeenCalled();
+  });
+});
+
+const AWAITING = () => note({ id: 'n9', version: 2, status: 'awaiting_approval', sentAt: NOW });
+
+describe('SessionNoteService.approve', () => {
+  it('approves the awaiting version, stamping decidedAt from the clock', async () => {
+    const awaiting = AWAITING();
+    const harness = makeHarness({ session: MENTEE, latest: awaiting });
+
+    const dto = await harness.service.approve(BOOKING_ID);
+
+    expect(awaiting.status).toBe('approved');
+    expect(awaiting.decidedAt).toBe(NOW);
+    expect(harness.tx.findOne).toHaveBeenCalledWith(
+      SessionNote,
+      { booking: BOOKING_ID },
+      { orderBy: { version: 'desc' }, lockMode: LockMode.PESSIMISTIC_WRITE },
+    );
+    expect(dto).toMatchObject({ id: 'n9', status: 'approved', decidedAt: NOW.toISOString() });
+  });
+
+  it('announces the approval after the commit, with ids and a version and never the text', async () => {
+    const harness = makeHarness({ session: MENTEE, latest: AWAITING() });
+
+    await harness.service.approve(BOOKING_ID);
+
+    expect(harness.eventBus.emit).toHaveBeenCalledExactlyOnceWith('notes.note.approved', {
+      bookingId: BOOKING_ID,
+      noteId: 'n9',
+      version: 2,
+    });
+    expect(JSON.stringify(harness.eventBus.emit.mock.calls)).not.toContain('Revisit');
+  });
+
+  it.each([
+    { case: 'there is no note', latest: null },
+    { case: 'it is still a draft', latest: note() },
+    { case: 'it was already approved', latest: note({ status: 'approved', sentAt: NOW }) },
+    { case: 'it was declined', latest: note({ status: 'declined', declineComment: 'x', sentAt: NOW }) },
+  ])('refuses with a 409 and announces nothing when $case', async ({ latest }) => {
+    const harness = makeHarness({ session: MENTEE, latest });
+
+    await expect(harness.service.approve(BOOKING_ID)).rejects.toThrow(
+      new ConflictError(NOTE_NOT_AWAITING_MESSAGE),
+    );
+    expect(harness.tx.flush).not.toHaveBeenCalled();
+    expect(harness.eventBus.emit).not.toHaveBeenCalled();
+  });
+
+  it('refuses the mentor, whose note it is, before it touches one', async () => {
+    const harness = makeHarness({ session: MENTOR, latest: AWAITING() });
+
+    await expect(harness.service.approve(BOOKING_ID)).rejects.toThrow(
+      new ForbiddenError(NOTE_MENTEE_ONLY_MESSAGE),
+    );
+    expect(harness.em.transactional).not.toHaveBeenCalled();
+  });
+
+  it('refuses a stranger like the transcript does, and announces nothing on a failed write', async () => {
+    const stranger = makeHarness({ session: { userId: STRANGER_ID, roles: [] } as unknown as Session });
+    await expect(stranger.service.approve(BOOKING_ID)).rejects.toThrow(
+      new ForbiddenError(SESSION_NOT_A_PARTY_MESSAGE),
+    );
+
+    const failed = makeHarness({ session: MENTEE, latest: AWAITING(), flushError: new Error('boom') });
+    await expect(failed.service.approve(BOOKING_ID)).rejects.toThrow('boom');
+    expect(failed.eventBus.emit).not.toHaveBeenCalled();
+  });
+});
+
+describe('SessionNoteService.decline', () => {
+  it('declines the awaiting version with the comment attached to it', async () => {
+    const awaiting = AWAITING();
+    const harness = makeHarness({ session: MENTEE, latest: awaiting });
+
+    const dto = await harness.service.decline(BOOKING_ID, { comment: 'Too vague.' });
+
+    expect(awaiting.status).toBe('declined');
+    expect(awaiting.declineComment).toBe('Too vague.');
+    expect(awaiting.decidedAt).toBe(NOW);
+    expect(dto).toMatchObject({ status: 'declined', declineComment: 'Too vague.' });
+  });
+
+  it('announces the decline with the running count, never the note or the comment', async () => {
+    const harness = makeHarness({ session: MENTEE, latest: AWAITING(), declinedCount: 2 });
+
+    await harness.service.decline(BOOKING_ID, { comment: 'Secret reason.' });
+
+    expect(harness.tx.count).toHaveBeenCalledWith(SessionNote, {
+      booking: BOOKING_ID,
+      status: 'declined',
+    });
+    expect(harness.eventBus.emit).toHaveBeenCalledExactlyOnceWith('notes.note.declined', {
+      bookingId: BOOKING_ID,
+      noteId: 'n9',
+      version: 2,
+      declineCount: 2,
+    });
+    expect(JSON.stringify(harness.eventBus.emit.mock.calls)).not.toContain('Secret');
+  });
+
+  it.each([
+    { case: 'there is no note', latest: null },
+    { case: 'it is a draft', latest: note() },
+    { case: 'it was approved', latest: note({ status: 'approved', sentAt: NOW }) },
+  ])('refuses with a 409 and announces nothing when $case', async ({ latest }) => {
+    const harness = makeHarness({ session: MENTEE, latest });
+
+    await expect(harness.service.decline(BOOKING_ID, { comment: 'x' })).rejects.toThrow(
+      new ConflictError(NOTE_NOT_AWAITING_MESSAGE),
+    );
+    expect(harness.eventBus.emit).not.toHaveBeenCalled();
+  });
+
+  it('refuses the mentor before it touches a note', async () => {
+    const harness = makeHarness({ session: MENTOR, latest: AWAITING() });
+
+    await expect(harness.service.decline(BOOKING_ID, { comment: 'x' })).rejects.toThrow(
+      new ForbiddenError(NOTE_MENTEE_ONLY_MESSAGE),
     );
     expect(harness.em.transactional).not.toHaveBeenCalled();
   });

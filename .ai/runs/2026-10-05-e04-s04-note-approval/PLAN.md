@@ -9,7 +9,7 @@
 | Phase | Step | Title | Exec | Status | Commit |
 | --- | --- | --- | --- | --- | --- |
 | 3 | 3.1 | `note-decline.schema.ts` (+ import-free `DECLINE_COMMENT_MAX` subpath) | inline | done | |
-| 3 | 3.2 | `SessionNoteService` approve / decline / redraft / answer-freeze guard | inline | todo | |
+| 3 | 3.2 | `SessionNoteService` approve / decline / redraft / answer-freeze guard | inline | done | |
 | 3 | 3.3 | `POST /api/notes/[bookingId]/approve` and `/decline` | inline | todo | |
 | 3 | 3.4 | `notes.note.approved` / `notes.note.declined`, two notification kinds (+ enum CHECK migration), subscribers | inline | todo | |
 | 3 | 3.5 | `note-panel.tsx`: Approve, Decline, quoted comment, Redraft, approved-private | inline | todo | |

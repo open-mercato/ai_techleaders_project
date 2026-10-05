@@ -10,14 +10,17 @@ import {
 import { ConflictError, ForbiddenError } from '../../http/errors';
 import type { EventBus } from '../../events/event-bus';
 import type { Clock } from '../../time/clock';
+import type { NoteDeclineInput } from '../../validators/notes/note-decline.schema';
 import type { NoteDraftInput } from '../../validators/notes/note-draft.schema';
 import type { TextSessionService } from '../sessions/text-session.service';
 
 export const NOTE_MENTOR_ONLY_MESSAGE = "Only this session's mentor can write the note.";
+export const NOTE_MENTEE_ONLY_MESSAGE = "Only this session's mentee can decide on the note.";
 export const NOTE_ANSWER_FIRST_MESSAGE = 'The written answer comes first.';
 export const NOTE_AWAITING_MESSAGE =
   "This note is waiting for the mentee's decision, so it can no longer be changed.";
-export const NOTE_DECIDED_MESSAGE = 'This version of the note has already been decided.';
+export const NOTE_DECIDED_MESSAGE = 'This note has been approved, so it can no longer be changed.';
+export const NOTE_NOT_AWAITING_MESSAGE = 'There is no note waiting for your decision.';
 export const NOTE_NOTHING_TO_SEND_MESSAGE = 'There is no draft to send.';
 export const NOTE_CHANGED_MESSAGE =
   'The note changed while you were working on it. Reload to see where it stands.';
@@ -115,6 +118,15 @@ export class SessionNoteService {
     this.textSessions = textSessionService;
   }
 
+  /** The booking's mentee, who is the only party a note's decision belongs to (R12). */
+  private async menteeParty(bookingId: string) {
+    const { session, booking } = await this.textSessions.party(bookingId);
+    if (session.userId !== booking.mentee.id) {
+      throw new ForbiddenError(NOTE_MENTEE_ONLY_MESSAGE);
+    }
+    return booking;
+  }
+
   /** The booking's mentor, or the session's own refusal. */
   private async mentorParty(bookingId: string) {
     const { session, booking } = await this.textSessions.party(bookingId);
@@ -140,7 +152,7 @@ export class SessionNoteService {
       canDraft:
         isMentor
         && booking.writtenAnswerAt != null
-        && (latest === undefined || latest.status === 'draft'),
+        && (latest === undefined || latest.status === 'draft' || latest.status === 'declined'),
       viewerRole: isMentor ? 'mentor' : 'mentee',
     };
   }
@@ -148,7 +160,10 @@ export class SessionNoteService {
   /**
    * Write — or rewrite — the draft. Only the booking's mentor may, only once the written
    * answer exists (D05 orders them: the note is written *about* the answer), and never while a
-   * version awaits the mentee.
+   * version awaits the mentee or once one is approved.
+   *
+   * After a decline this is the **redraft**: a new row at `version + 1`, because the refused
+   * text stays attached to its comment (R12) rather than being edited into something else.
    */
   async saveDraft(bookingId: string, input: NoteDraftInput): Promise<NoteVersionDto> {
     const booking = await this.mentorParty(bookingId);
@@ -160,10 +175,10 @@ export class SessionNoteService {
           { booking: booking.id },
           { orderBy: { version: 'desc' }, lockMode: LockMode.PESSIMISTIC_WRITE },
         );
-        if (latest === null) {
+        if (latest === null || latest.status === 'declined') {
           const created = tx.create(SessionNote, {
             booking: tx.getReference(Booking, booking.id),
-            version: 1,
+            version: (latest?.version ?? 0) + 1,
             body: input.body,
             status: 'draft',
           });
@@ -172,7 +187,7 @@ export class SessionNoteService {
           return toVersionDto(created);
         }
         if (latest.status === 'awaiting_approval') throw new ConflictError(NOTE_AWAITING_MESSAGE);
-        if (latest.status !== 'draft') throw new ConflictError(NOTE_DECIDED_MESSAGE);
+        if (latest.status === 'approved') throw new ConflictError(NOTE_DECIDED_MESSAGE);
         latest.body = input.body;
         await tx.flush();
         return toVersionDto(latest);
@@ -209,5 +224,76 @@ export class SessionNoteService {
       version: sent.version,
     });
     return sent;
+  }
+
+  /**
+   * Re-read the newest version under a row lock and make sure it is the one the mentee may
+   * decide on. Shared by approve and decline so both refuse in exactly the same words.
+   */
+  private async awaitingDecision(tx: EntityManager, bookingId: string): Promise<ISessionNote> {
+    const latest = await tx.findOne(
+      SessionNote,
+      { booking: bookingId },
+      { orderBy: { version: 'desc' }, lockMode: LockMode.PESSIMISTIC_WRITE },
+    );
+    if (latest === null || latest.status !== 'awaiting_approval') {
+      throw new ConflictError(NOTE_NOT_AWAITING_MESSAGE);
+    }
+    return latest;
+  }
+
+  /**
+   * `awaiting_approval` → `approved`, by the booking's mentee only. Terminal: the partial unique
+   * index allows one approved note per session for ever, and there is no way back (edge case 13),
+   * which is why the panel confirms before it calls this.
+   */
+  async approve(bookingId: string): Promise<NoteVersionDto> {
+    const booking = await this.menteeParty(bookingId);
+    const now = this.clock.now();
+    const approved = await this.em.transactional(async (tx) => {
+      const latest = await this.awaitingDecision(tx, booking.id);
+      latest.status = 'approved';
+      latest.decidedAt = now;
+      await tx.flush();
+      return toVersionDto(latest);
+    });
+    // After the commit, ids and a version only: the mentor is told a decision was made, and the
+    // text stays behind the party check.
+    await this.eventBus.emit('notes.note.approved', {
+      bookingId: booking.id,
+      noteId: approved.id,
+      version: approved.version,
+    });
+    return approved;
+  }
+
+  /**
+   * `awaiting_approval` → `declined` with the mentee's mandatory comment (R12). The comment
+   * stays attached to the version it refused, and the mentor's redraft is a new one.
+   *
+   * `declineCount` is read inside the same transaction and travels on the event: D20's revisit
+   * trigger is "more than once in a row", so a subscriber must not have to go and count.
+   */
+  async decline(bookingId: string, input: NoteDeclineInput): Promise<NoteVersionDto> {
+    const booking = await this.menteeParty(bookingId);
+    const now = this.clock.now();
+    const { declined, declineCount } = await this.em.transactional(async (tx) => {
+      const latest = await this.awaitingDecision(tx, booking.id);
+      latest.status = 'declined';
+      latest.declineComment = input.comment;
+      latest.decidedAt = now;
+      await tx.flush();
+      return {
+        declined: toVersionDto(latest),
+        declineCount: await tx.count(SessionNote, { booking: booking.id, status: 'declined' }),
+      };
+    });
+    await this.eventBus.emit('notes.note.declined', {
+      bookingId: booking.id,
+      noteId: declined.id,
+      version: declined.version,
+      declineCount,
+    });
+    return declined;
   }
 }
