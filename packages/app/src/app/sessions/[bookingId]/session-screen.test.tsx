@@ -25,11 +25,13 @@ function pollOptions(): ResourceOptions {
 
 const {
   SESSION_POLL_MS,
+  SETTLING_POLL_MS,
   SessionScreen,
   closedReason,
   emptyTranscriptMessage,
   headerState,
   mergeAccepted,
+  pollIntervalFor,
   scheduleLabel,
   sendFailureMessage,
   transcriptMessages,
@@ -429,5 +431,88 @@ describe('sending a message', () => {
       '/api/sessions/..%2Fusers/messages',
       { body: { body: 'Hi' } },
     ));
+  });
+});
+
+const ENDED = {
+  state: 'ended',
+  startsAt: '2026-09-14T16:00:00.000Z',
+  endsAt: '2026-09-14T16:50:00.000Z',
+} as const;
+const ANSWER = { body: 'Validate at the boundary.', postedAt: '2026-09-14T17:00:00.000Z' };
+
+describe('pollIntervalFor', () => {
+  it('polls every five seconds until the window has ended, including before it starts', () => {
+    expect(pollIntervalFor(view())).toBe(SESSION_POLL_MS);
+    expect(pollIntervalFor(view({
+      window: { ...ENDED, state: 'not_started' },
+    }))).toBe(SESSION_POLL_MS);
+  });
+
+  it('settles to thirty seconds while the answer is owed after the window', () => {
+    expect(SETTLING_POLL_MS).toBe(30_000);
+    expect(pollIntervalFor(view({ window: ENDED, answerOwed: true }))).toBe(SETTLING_POLL_MS);
+  });
+
+  it('stops once an ended session has nothing outstanding', () => {
+    expect(pollIntervalFor(view({ window: ENDED, answer: ANSWER, answerOwed: false }))).toBeNull();
+  });
+});
+
+describe('SessionScreen written answer', () => {
+  it('slows the poll once the window has ended with the answer owed, and keeps polling', () => {
+    loaded(view({ window: ENDED, answerOwed: true }));
+
+    render(<SessionScreen bookingId={BOOKING_ID} backHref="/home" />);
+
+    expect(pollOptions().pollMs).toBe(SETTLING_POLL_MS);
+    expect(pollOptions().pollWhile?.(view({ window: ENDED, answerOwed: true }))).toBe(true);
+  });
+
+  it('stops polling a session whose answer is posted', () => {
+    loaded(view({ window: ENDED, answer: ANSWER, answerOwed: false }));
+
+    render(<SessionScreen bookingId={BOOKING_ID} backHref="/home" />);
+
+    expect(pollOptions().pollWhile?.(view({ window: ENDED, answer: ANSWER }))).toBe(false);
+  });
+
+  it('tells the mentee the answer is awaited, with no editor', () => {
+    loaded(view({ window: ENDED, answerOwed: true }));
+
+    render(<SessionScreen bookingId={BOOKING_ID} backHref="/home" />);
+
+    expect(screen.getByText('Awaiting answer')).toBeTruthy();
+    expect(screen.getByText('From Alex Laurent')).toBeTruthy();
+    expect(screen.queryByRole('textbox', { name: /Written answer/ })).toBeNull();
+  });
+
+  it('shows the mentee the posted answer', () => {
+    loaded(view({ window: ENDED, answer: ANSWER, answerOwed: false }));
+
+    render(<SessionScreen bookingId={BOOKING_ID} backHref="/home" />);
+
+    expect(screen.getByText('Validate at the boundary.')).toBeTruthy();
+    expect(screen.getByText('Posted')).toBeTruthy();
+  });
+
+  it('gives the mentor an editor, and shows the answer at once when it is stored', async () => {
+    loaded(view({ window: ENDED, answerOwed: true, viewerRole: 'mentor' }));
+    const fetchMock = vi.fn(async () =>
+      new Response(JSON.stringify({ ok: true, data: ANSWER }), { status: 200 }));
+    vi.stubGlobal('fetch', fetchMock);
+
+    render(<SessionScreen bookingId={BOOKING_ID} backHref="/mentor/sessions" />);
+    expect(screen.getByText('Your written answer is still owed.')).toBeTruthy();
+    fireEvent.change(screen.getByRole('textbox', { name: /Written answer/ }), {
+      target: { value: 'Validate at the boundary.' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Post answer' }));
+
+    // The poll may be thirty seconds away, so what the server accepted is shown immediately.
+    expect(await screen.findByText('Posted')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Replace the answer' })).toBeTruthy();
+    expect(screen.queryByText('Your written answer is still owed.')).toBeNull();
+    vi.unstubAllGlobals();
   });
 });
