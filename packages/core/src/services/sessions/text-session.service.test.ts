@@ -8,6 +8,7 @@ import {
   type ISessionMessage,
   type IUser,
 } from '@devmentor/db';
+import type { EventBus } from '../../events/event-bus';
 import type { Session } from '../../http/auth';
 import {
   ConflictError,
@@ -86,12 +87,14 @@ function makeHarness({
     persist: vi.fn(),
     flush: vi.fn(async () => undefined),
   };
+  const eventBus = { emit: vi.fn(async () => undefined) };
   const service = new TextSessionService({
     em: em as unknown as EntityManager,
     clock: { now: () => now },
+    eventBus: eventBus as unknown as EventBus,
     session: session instanceof Promise ? session : Promise.resolve(session),
   });
-  return { service, em, get created() { return created; } };
+  return { service, em, eventBus, get created() { return created; } };
 }
 
 describe('sessionWindow', () => {
@@ -403,6 +406,42 @@ describe('TextSessionService.postAnswer', () => {
     expect(stored.writtenAnswer).toBe('Use a transaction.');
     expect(stored.writtenAnswerAt).toEqual(ENDS_AT);
     expect(harness.em.flush).toHaveBeenCalledOnce();
+  });
+
+  it('announces the first posting only after it is stored, with no answer text', async () => {
+    const stored = booking({
+      mentorProfile: {
+        id: 'profile-1',
+        user: { id: MENTOR_USER_ID, displayName: 'Alex Laurent' },
+      } as IMentorProfile,
+    });
+    const harness = makeHarness({ session: mentor, stored, now: ENDS_AT });
+    harness.em.flush.mockImplementation(async () => {
+      expect(harness.eventBus.emit).not.toHaveBeenCalled();
+    });
+
+    await harness.service.postAnswer(BOOKING_ID, { body: 'Private words.' });
+
+    expect(harness.eventBus.emit).toHaveBeenCalledExactlyOnceWith('sessions.answer.posted', {
+      bookingId: BOOKING_ID,
+      mentorProfileId: 'profile-1',
+      menteeId: MENTEE_ID,
+      postedAt: ENDS_AT.toISOString(),
+    });
+  });
+
+  it('announces nothing when the answer is replaced, or when the post is refused', async () => {
+    const replaced = makeHarness({
+      session: mentor,
+      stored: booking({ writtenAnswer: 'Old.', writtenAnswerAt: STARTS_AT }),
+      now: ENDS_AT,
+    });
+    await replaced.service.postAnswer(BOOKING_ID, { body: 'New.' });
+    const early = makeHarness({ session: mentor, now: BEFORE });
+    await early.service.postAnswer(BOOKING_ID, { body: 'Early.' }).catch(() => undefined);
+
+    expect(replaced.eventBus.emit).not.toHaveBeenCalled();
+    expect(early.eventBus.emit).not.toHaveBeenCalled();
   });
 
   it('may answer while the session is still open', async () => {

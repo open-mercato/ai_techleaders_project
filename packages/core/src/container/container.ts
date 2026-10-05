@@ -402,6 +402,21 @@ async function build(): Promise<AwilixContainer<Cradle>> {
       );
     },
   );
+  // Telling the mentee their written answer is there (E04-S02). Its own scope, for the same
+  // reason as the subscribers above; the payload carries no answer text, and neither does the
+  // log line.
+  container.cradle.eventBus.on(
+    'sessions.answer.posted',
+    ({ bookingId, mentorProfileId, menteeId, postedAt }) => {
+      container.cradle.logger.info(
+        { bookingId, mentorProfileId, menteeId, postedAt },
+        'sessions.answer.posted',
+      );
+      return withScope(({ notificationService }) =>
+        notificationService.onAnswerPosted(bookingId),
+      );
+    },
+  );
   container.cradle.eventBus.on(
     'availability.slot.published',
     ({ mentorProfileId, slotId, startsAt }) => {

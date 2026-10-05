@@ -176,6 +176,33 @@ export class NotificationService {
     });
   }
 
+  /**
+   * Tell the mentee their written answer is there (#27, D05).
+   *
+   * **The text says an answer is waiting and links to the session — never the answer.** An
+   * answer in an email leaves the product's access control for good, which is the opposite of
+   * R02's promise; the body stays behind the party check on the session screen.
+   */
+  async onAnswerPosted(bookingId: string): Promise<void> {
+    const booking = await this.em.findOne(
+      Booking,
+      { id: bookingId },
+      { populate: ['mentee', 'mentorProfile', 'mentorProfile.user'] },
+    );
+    if (booking === null) {
+      this.logger.warn({ bookingId }, 'answered booking vanished before notification');
+      return;
+    }
+
+    const mentor = booking.mentorProfile.user;
+    await this.tell(booking, 'answer_posted', booking.mentee, {
+      subject: `${mentor.displayName} posted the written answer to your session`,
+      text:
+        `${mentor.displayName} posted the written answer to your text session.\n`
+        + `Read it in your session: ${this.env.APP_URL}/sessions/${booking.id}\n`,
+    });
+  }
+
   /** Write the durable record, then try the email. Order is the point. */
   private async tell(
     booking: IBooking,

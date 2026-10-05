@@ -8,6 +8,7 @@ import {
 } from '@devmentor/db';
 import { assertOwnership, type Session } from '../../http/auth';
 import { ConflictError, ForbiddenError, NotFoundError, UnauthorizedError } from '../../http/errors';
+import type { EventBus } from '../../events/event-bus';
 import type { Clock } from '../../time/clock';
 import type { AnswerUpdateInput } from '../../validators/sessions/answer-update.schema';
 import type { MessageCreateInput } from '../../validators/sessions/message-create.schema';
@@ -141,19 +142,23 @@ function toAnswerDto(booking: IBooking): SessionAnswerDto | null {
 export class TextSessionService {
   private readonly em: EntityManager;
   private readonly clock: Clock;
+  private readonly eventBus: EventBus;
   private readonly session: Promise<Session | null>;
 
   constructor({
     em,
     clock,
+    eventBus,
     session,
   }: {
     em: EntityManager;
     clock: Clock;
+    eventBus: EventBus;
     session: Promise<Session | null>;
   }) {
     this.em = em;
     this.clock = clock;
+    this.eventBus = eventBus;
     this.session = session;
     void session.catch(() => undefined);
   }
@@ -245,10 +250,22 @@ export class TextSessionService {
     if (sessionWindow(booking, now).state === 'not_started') {
       throw new ConflictError(SESSION_NOT_STARTED_MESSAGE);
     }
+    const first = booking.writtenAnswerAt == null;
     booking.writtenAnswer = input.body;
     booking.writtenAnswerAt ??= now;
     await this.em.flush();
-    return { body: input.body, postedAt: booking.writtenAnswerAt.toISOString() };
+    const postedAt = booking.writtenAnswerAt.toISOString();
+    // After the commit, and only for the first posting: a replacement tells the mentee nothing
+    // new, and an event for a row that was rolled back would announce an answer nobody can read.
+    if (first) {
+      await this.eventBus.emit('sessions.answer.posted', {
+        bookingId: booking.id,
+        mentorProfileId: booking.mentorProfile.id,
+        menteeId: booking.mentee.id,
+        postedAt,
+      });
+    }
+    return { body: input.body, postedAt };
   }
 
   /**

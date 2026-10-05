@@ -15,6 +15,11 @@ export const NOTIFICATION_KINDS = [
    * finds out there is money waiting for them to claim.
    */
   'payout_held',
+  /**
+   * The mentor posted the session's written answer (D05). Tells the mentee it is there and
+   * links to the session; the body of the answer is never in a notification (R02).
+   */
+  'answer_posted',
 ] as const;
 
 export type NotificationKind = (typeof NOTIFICATION_KINDS)[number];

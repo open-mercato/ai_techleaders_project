@@ -70,6 +70,20 @@ export interface EventMap {
     startsAt: string;
     refunded: boolean;
   };
+  /**
+   * A mentor posted the written answer to a session for the **first** time (D05).
+   *
+   * Emitted **after** the posting commits. Replacing a posted answer emits nothing: the mentee
+   * was told when it first arrived, and a notification per edit would turn a correction into
+   * noise. The payload carries no answer text — the notification says an answer is waiting and
+   * links to the session, and the text stays behind the party check (R02).
+   */
+  'sessions.answer.posted': {
+    bookingId: string;
+    mentorProfileId: string;
+    menteeId: string;
+    postedAt: string;
+  };
 }
 
 export type EventId = keyof EventMap;

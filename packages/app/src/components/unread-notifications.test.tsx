@@ -90,6 +90,23 @@ describe('UnreadNotifications', () => {
     expect(screen.getByText(/payout account is set up/)).toBeTruthy();
   });
 
+  it('sends a posted answer to its own session, for the mentee who is waiting on it', () => {
+    resolves([{ ...unread, kind: 'answer_posted', bookingId: 'b-9' }]);
+    render(<UnreadNotifications as="mentee" />);
+
+    expect(screen.getByRole('link', { name: 'Your written answer is ready' }).getAttribute('href'))
+      .toBe('/sessions/b-9');
+    expect(screen.getByText(/Read it in the session/)).toBeTruthy();
+  });
+
+  it('falls back to the sessions list for a posted answer with no booking to open', () => {
+    resolves([{ ...unread, kind: 'answer_posted', bookingId: null }]);
+    render(<UnreadNotifications as="mentee" />);
+
+    expect(screen.getByRole('link', { name: 'Your written answer is ready' }).getAttribute('href'))
+      .toBe('/home');
+  });
+
   it('marks one read and stops showing it, without waiting for the server', async () => {
     render(<UnreadNotifications as="mentee" />);
 
