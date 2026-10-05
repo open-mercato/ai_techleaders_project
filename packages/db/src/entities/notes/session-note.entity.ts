@@ -2,12 +2,12 @@ import { defineEntity, type InferEntity } from '@mikro-orm/core';
 import { baseProperties } from '../base.entity';
 import { defineSingletonEntity } from '../define';
 import { Booking } from '../bookings/booking.entity';
-import { MAX_NOTE_LENGTH } from './note-limits';
+import { MAX_DECLINE_COMMENT_LENGTH, MAX_NOTE_LENGTH } from './note-limits';
 import { LIVE_NOTE_STATUSES, NOTE_STATUSES } from './session-note-status';
 
 const p = defineEntity.properties;
 
-export { MAX_NOTE_LENGTH };
+export { MAX_DECLINE_COMMENT_LENGTH, MAX_NOTE_LENGTH };
 
 /**
  * One version of the private note a mentor drafts about a session (R12, D20).

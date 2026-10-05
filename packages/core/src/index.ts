@@ -125,6 +125,7 @@ export {
   NOTE_MENTOR_ONLY_MESSAGE,
   NOTE_NOTHING_TO_SEND_MESSAGE,
   SessionNoteService,
+  type NoteDeclineCountDto,
   type NoteVersionDto,
   type NoteViewDto,
 } from './services/notes/session-note.service';
@@ -166,6 +167,10 @@ export {
   type NotificationReadInput,
 } from './validators/notifications/notification-read.schema';
 export { noteDraftSchema, type NoteDraftInput } from './validators/notes/note-draft.schema';
+export {
+  noteDeclineSchema,
+  type NoteDeclineInput,
+} from './validators/notes/note-decline.schema';
 export {
   answerUpdateSchema,
   type AnswerUpdateInput,

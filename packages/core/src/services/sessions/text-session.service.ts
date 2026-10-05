@@ -2,6 +2,7 @@ import {
   Booking,
   MAX_MESSAGE_LENGTH,
   SessionMessage,
+  SessionNote,
   type EntityManager,
   type IBooking,
   type ISessionMessage,
@@ -29,6 +30,8 @@ export const SESSION_NOT_A_PARTY_MESSAGE =
 export const SESSION_MENTOR_ONLY_ANSWER_MESSAGE =
   "Only this session's mentor can post the written answer.";
 export const SESSION_NOT_STARTED_MESSAGE = 'This session has not started yet.';
+export const SESSION_ANSWER_FROZEN_MESSAGE =
+  'The mentee approved a note about this answer, so the answer can no longer be changed.';
 export const SESSION_ENDED_MESSAGE =
   "This session has ended. The mentor's written answer comes next.";
 export const SESSION_FULL_MESSAGE =
@@ -256,6 +259,11 @@ export class TextSessionService {
     const now = this.clock.now();
     if (sessionWindow(booking, now).state === 'not_started') {
       throw new ConflictError(SESSION_NOT_STARTED_MESSAGE);
+    }
+    // Frozen once a note is approved (Q3): the mentee approved that note against *this* answer,
+    // and an approval must not come to describe a different one. One guard; delete it to undo.
+    if ((await this.em.count(SessionNote, { booking: booking.id, status: 'approved' })) > 0) {
+      throw new ConflictError(SESSION_ANSWER_FROZEN_MESSAGE);
     }
     const first = booking.writtenAnswerAt == null;
     booking.writtenAnswer = input.body;

@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 import {
   MAX_MESSAGE_LENGTH,
   SessionMessage,
+  SessionNote,
   type EntityManager,
   type IBooking,
   type IMentorProfile,
@@ -18,6 +19,7 @@ import {
 } from '../../http/errors';
 import {
   MAX_SESSION_MESSAGES,
+  SESSION_ANSWER_FROZEN_MESSAGE,
   SESSION_ENDED_MESSAGE,
   SESSION_FULL_MESSAGE,
   SESSION_MENTOR_ONLY_ANSWER_MESSAGE,
@@ -492,6 +494,23 @@ describe('TextSessionService.postAnswer', () => {
       .toMatchObject({ code: 'conflict', message: SESSION_NOT_STARTED_MESSAGE });
     expect(harness.em.flush).not.toHaveBeenCalled();
     expect(stored.writtenAnswer).toBeUndefined();
+  });
+
+  it('freezes the answer once a note about it is approved, and says why', async () => {
+    const stored = booking({ writtenAnswer: 'Old.', writtenAnswerAt: STARTS_AT });
+    const harness = makeHarness({ session: mentor, stored, now: ENDS_AT, count: 1 });
+
+    await expect(harness.service.postAnswer(BOOKING_ID, { body: 'New.' })).rejects.toMatchObject({
+      code: 'conflict',
+      message: SESSION_ANSWER_FROZEN_MESSAGE,
+    });
+    expect(harness.em.count).toHaveBeenCalledWith(SessionNote, {
+      booking: BOOKING_ID,
+      status: 'approved',
+    });
+    expect(harness.em.flush).not.toHaveBeenCalled();
+    expect(stored.writtenAnswer).toBe('Old.');
+    expect(harness.eventBus.emit).not.toHaveBeenCalled();
   });
 
   it('does not exist for a booking that is not confirmed, and needs a session', async () => {

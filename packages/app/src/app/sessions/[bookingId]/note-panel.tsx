@@ -3,8 +3,9 @@
 import type { NoteVersionDto, NoteViewDto } from '@devmentor/core';
 // The subpath, not `@devmentor/core`: the package root pulls in the container, pino and
 // MikroORM, none of which can be bundled for a client component.
+import { noteDeclineSchema } from '@devmentor/core/validators/notes/note-decline.schema';
 import { noteDraftSchema } from '@devmentor/core/validators/notes/note-draft.schema';
-import { NoteReview, VersionHistory, type NoteVersion } from '@devmentor/ui';
+import { Button, NoteReview, VersionHistory, type NoteVersion } from '@devmentor/ui';
 import {
   CrudForm,
   EmptyState,
@@ -80,6 +81,73 @@ export function noteUnsettled(view: NoteViewDto | undefined): boolean {
   return view === undefined || view.current?.status !== 'approved';
 }
 
+/**
+ * The mentee's decision on a sent note (R12): approve it in full, or decline it with a comment.
+ *
+ * **Approve is confirmed, and says what it does before it is pressed**: an approval is terminal
+ * (edge case 13), so a bare button would make a mis-click unrecoverable. **Decline is a form**, so
+ * the mandatory comment arrives as a field error on the control that needs it rather than as a
+ * banner. In both, Cancel comes before the primary action. There is no control for the note text
+ * anywhere in this component: the mentee approves or declines exactly what they were shown.
+ */
+function MenteeDecision({
+  endpoint,
+  onDecided,
+}: {
+  endpoint: string;
+  onDecided: (notice: string) => void;
+}) {
+  const [mode, setMode] = useState<'choosing' | 'confirming' | 'declining'>('choosing');
+  if (mode === 'declining') {
+    return <CrudForm
+      schema={noteDeclineSchema}
+      endpoint={`${endpoint}/decline`}
+      method="POST"
+      fields={[{ name: 'comment', label: 'What should change?', type: 'textarea', required: true }]}
+      submitLabel="Decline note"
+      onCancel={() => setMode('choosing')}
+      onSuccess={() => onDecided('Note declined. Your mentor will redraft it.')}
+    />;
+  }
+  if (mode === 'confirming') {
+    return <>
+      <p className="dm-product-callout">
+        Approving is final. The note stays private to you and your mentor, and neither of you can
+        change it afterwards.
+      </p>
+      <Button type="button" variant="ghost" onClick={() => setMode('choosing')}>Cancel</Button>
+      <WorkflowAction
+        endpoint={`${endpoint}/approve`}
+        label="Yes, approve this note"
+        pendingLabel="Approving"
+        onSuccess={() => onDecided('Note approved.')}
+      />
+    </>;
+  }
+  return <>
+    <Button type="button" variant="outline" onClick={() => setMode('declining')}>
+      Decline with a comment
+    </Button>
+    <Button type="button" onClick={() => setMode('confirming')}>Approve note</Button>
+  </>;
+}
+
+/** What the live region announces when a poll, rather than a click, changes the note. */
+function statusFor(current: NoteVersionDto | null, isMentor: boolean): string {
+  if (current === null) return '';
+  if (current.status === 'awaiting_approval') {
+    return isMentor
+      ? "The note is waiting for the mentee's decision."
+      : 'A note is waiting for your approval.';
+  }
+  if (current.status === 'declined') {
+    return isMentor
+      ? 'The mentee asked for changes. Redraft the note below.'
+      : "You asked for changes. The note is waiting for your mentor's redraft.";
+  }
+  return '';
+}
+
 function Loaded({
   bookingId,
   view,
@@ -111,6 +179,34 @@ function Loaded({
         return <EmptyState title="Session note" description={NOTE_NOTHING_AWAITS_COPY} />;
       }
       if (!view.canDraft) return null;
+    }
+    // A declined version is never edited: the mentor sees the mentee's comment against it and
+    // redrafts as a new version (R12), prefilled with the refused text so nothing is retyped.
+    if (isMentor && view.canDraft && current?.status === 'declined') {
+      return <NoteReview
+        title="Session note"
+        version={current.version}
+        state="declined"
+        author={mentorName}
+        updatedLabel={sentLabel(current.sentAt, timeZone)}
+        declineComment={current.declineComment ?? undefined}
+        body={<p className="whitespace-pre-wrap">{current.body}</p>}
+        actions={<CrudForm
+          key={`redraft-${current.id}`}
+          schema={noteDraftSchema}
+          endpoint={endpoint}
+          method="PUT"
+          fields={[{
+            name: 'body',
+            label: `Redraft as version ${current.version + 1}`,
+            type: 'textarea',
+            required: true,
+          }]}
+          initialValues={{ body: current.body }}
+          submitLabel="Save redraft"
+          onSuccess={() => { setNotice('Redraft saved.'); reload(); }}
+        />}
+      />;
     }
     // The mentor edits a draft in place, and nobody edits anything else: the mentee gets no
     // control for the note text in any state (R12).
@@ -154,14 +250,16 @@ function Loaded({
       updatedLabel={sentLabel(shown.sentAt, timeZone)}
       declineComment={shown.declineComment ?? undefined}
       body={<p className="whitespace-pre-wrap">{shown.body}</p>}
+      actions={!isMentor && shown.status === 'awaiting_approval'
+        ? <MenteeDecision
+            endpoint={endpoint}
+            onDecided={(message) => { setNotice(message); reload(); }}
+          />
+        : undefined}
     />;
   })();
 
-  const status = current === null
-    ? ''
-    : current.status === 'awaiting_approval'
-      ? isMentor ? "The note is waiting for the mentee's decision." : 'A note is waiting for your approval.'
-      : '';
+  const status = statusFor(current, isMentor);
 
   return <div>
     <p className="sr-only" aria-live="polite">{notice === '' ? status : notice}</p>

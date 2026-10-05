@@ -14,3 +14,9 @@
  * together.
  */
 export const MAX_NOTE_LENGTH = 20000;
+
+/**
+ * The longest comment a mentee may attach to a declined note (R12). Same arrangement as
+ * `MAX_NOTE_LENGTH`: import-free, so the decline form can bundle the schema that needs it.
+ */
+export const MAX_DECLINE_COMMENT_LENGTH = 2000;

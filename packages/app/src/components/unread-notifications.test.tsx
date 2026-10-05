@@ -126,6 +126,16 @@ describe('UnreadNotifications', () => {
     ).toBe('/home');
   });
 
+  it.each([
+    { kind: 'note_approved', title: 'Your session note was approved' },
+    { kind: 'note_declined', title: 'Your session note needs a redraft' },
+  ] as const)('sends a $kind notification to its own session, for the mentor', ({ kind, title }) => {
+    resolves([{ ...unread, kind, bookingId: 'b-9' }]);
+    render(<UnreadNotifications as="mentor" />);
+
+    expect(screen.getByRole('link', { name: title }).getAttribute('href')).toBe('/sessions/b-9');
+  });
+
   it('marks one read and stops showing it, without waiting for the server', async () => {
     render(<UnreadNotifications as="mentee" />);
 
