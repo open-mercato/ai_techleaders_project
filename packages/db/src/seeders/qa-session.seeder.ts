@@ -2,6 +2,7 @@ import type { EntityManager } from '@mikro-orm/core';
 import { Seeder } from '@mikro-orm/seeder';
 import { Booking } from '../entities/bookings/booking.entity';
 import { MentorProfile } from '../entities/mentors/mentor-profile.entity';
+import { SessionNote } from '../entities/notes/session-note.entity';
 import { Payout } from '../entities/payments/payout.entity';
 import { SessionMessage } from '../entities/sessions/session-message.entity';
 import { Slot } from '../entities/availability/slot.entity';
@@ -126,6 +127,9 @@ export class QaSessionSeeder extends Seeder {
       if (previous !== null) {
         const slotId = previous.slot.id;
         await em.nativeDelete(SessionMessage, { booking: previous.id });
+        // A note `restrict`s its booking (it is the mentor's asset, never a side effect of a row
+        // delete), so a fixture a tester has drafted a note on cannot go until the note does.
+        await em.nativeDelete(SessionNote, { booking: previous.id });
         // An ended fixture is exactly what a payout run selects, and a payout `restrict`s its
         // booking, so once payouts have run the booking cannot go before its payout does.
         // Notifications cascade from the booking and need no line of their own.

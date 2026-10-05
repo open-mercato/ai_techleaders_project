@@ -21,6 +21,7 @@ import { BookingService } from '../services/bookings/booking.service';
 import { PaymentService } from '../services/payments/payment.service';
 import { NotificationService } from '../services/notifications/notification.service';
 import { PayoutService } from '../services/payments/payout.service';
+import { SessionNoteService } from '../services/notes/session-note.service';
 import { TextSessionService } from '../services/sessions/text-session.service';
 import { InvitationService } from '../services/invitations/invitation.service';
 import { MentorProfileService } from '../services/mentors/mentor-profile.service';
@@ -326,6 +327,7 @@ async function build(): Promise<AwilixContainer<Cradle>> {
     notificationService: asClass(NotificationService).scoped(),
     payoutService: asClass(PayoutService).scoped(),
     textSessionService: asClass(TextSessionService).scoped(),
+    sessionNoteService: asClass(SessionNoteService).scoped(),
     // Configuration-backed and immutable for the process lifetime. E05 may replace
     // the backing store while preserving this service contract.
     platformSettingsService: asClass(PlatformSettingsService).singleton(),
@@ -417,6 +419,12 @@ async function build(): Promise<AwilixContainer<Cradle>> {
       );
     },
   );
+  // Telling the mentee a note awaits their approval (E04-S03). Its own scope, for the same
+  // reason as the subscribers above; the payload carries no note text, and neither does the log.
+  container.cradle.eventBus.on('notes.note.sent', ({ bookingId, noteId, version }) => {
+    container.cradle.logger.info({ bookingId, noteId, version }, 'notes.note.sent');
+    return withScope(({ notificationService }) => notificationService.onNoteSent(bookingId));
+  });
   container.cradle.eventBus.on(
     'availability.slot.published',
     ({ mentorProfileId, slotId, startsAt }) => {

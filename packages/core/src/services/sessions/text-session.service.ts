@@ -172,7 +172,9 @@ export class TextSessionService {
   }
 
   /**
-   * The booking behind a session, for a caller who is one of its two parties.
+   * The booking behind a session, for a caller who is one of its two parties. Public because
+   * it is *the* party authority: `SessionNoteService` resolves its booking through it rather
+   * than re-implementing who may read a private exchange.
    *
    * A booking that is not `confirmed` has no session **and says so as a 404**: an unpaid hold
    * is not a session anybody has, and a cancelled one is not a session to reopen. A caller who
@@ -180,7 +182,7 @@ export class TextSessionService {
    * be indistinguishable from the not-confirmed case above, which is the one message a real
    * party needs to be able to tell apart from "you cannot see this".
    */
-  private async party(bookingId: string): Promise<{ session: Session; booking: IBooking }> {
+  async party(bookingId: string): Promise<{ session: Session; booking: IBooking }> {
     const session = await this.signedIn();
     const booking = await this.em.findOne(
       Booking,

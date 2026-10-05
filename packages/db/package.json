@@ -10,7 +10,8 @@
     ".": "./src/index.ts",
     "./entities": "./src/entities/index.ts",
     "./config": "./src/config.ts",
-    "./answer-limits": "./src/entities/bookings/answer-limits.ts"
+    "./answer-limits": "./src/entities/bookings/answer-limits.ts",
+    "./note-limits": "./src/entities/notes/note-limits.ts"
   },
   "scripts": {
     "migration:create": "mikro-orm migration:create",

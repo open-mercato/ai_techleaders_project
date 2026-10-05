@@ -3,6 +3,7 @@ import {
   MentorProfile,
   MikroORM,
   SessionMessage,
+  SessionNote,
   Slot,
   User,
   entities,
@@ -166,6 +167,8 @@ export async function resetTextSessions(databaseUrl: string): Promise<void> {
     for (const booking of bookings) {
       const slotId = booking.slot.id;
       await em.nativeDelete(SessionMessage, { booking: booking.id });
+      // A note `restrict`s its booking, so it has to go before the booking does.
+      await em.nativeDelete(SessionNote, { booking: booking.id });
       await em.nativeDelete(Booking, { id: booking.id });
       await em.nativeDelete(Slot, { id: slotId });
     }

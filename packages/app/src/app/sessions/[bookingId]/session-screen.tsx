@@ -20,6 +20,7 @@ import Link from 'next/link';
 import { useState } from 'react';
 import { useViewerTimeZone } from '../../../components/sessions-list';
 import { AnswerPanel } from './answer-panel';
+import { NotePanel } from './note-panel';
 
 /**
  * How often an unfinished session re-reads itself.
@@ -277,6 +278,14 @@ export function SessionScreen({ bookingId, backHref }: SessionScreenProps) {
       answerOwed={view.answerOwed && answer === null}
       timeZone={timeZone}
       onPosted={setPosted}
+    />
+    <NotePanel
+      bookingId={view.bookingId}
+      viewerRole={view.viewerRole}
+      mentorName={view.viewerRole === 'mentee' ? view.counterpartName : 'you'}
+      answerPosted={answer !== null}
+      timeZone={timeZone}
+      pollMs={SETTLING_POLL_MS}
     />
   </div>;
 }

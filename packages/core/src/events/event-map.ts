@@ -71,6 +71,17 @@ export interface EventMap {
     refunded: boolean;
   };
   /**
+   * A mentor sent a session note to the mentee for approval (R12).
+   *
+   * Emitted **after** the transition commits. The payload is ids and a version number only —
+   * never the note text, which stays behind the party check (R02).
+   */
+  'notes.note.sent': {
+    bookingId: string;
+    noteId: string;
+    version: number;
+  };
+  /**
    * A mentor posted the written answer to a session for the **first** time (D05).
    *
    * Emitted **after** the posting commits. Replacing a posted answer emits nothing: the mentee

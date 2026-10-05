@@ -314,6 +314,44 @@ describe('NotificationService.onPayoutHeld', () => {
   });
 });
 
+describe('NotificationService.onNoteSent', () => {
+  it('tells the mentee a note awaits them and links to the session, never the note', async () => {
+    const h = makeHarness();
+
+    await h.service.onNoteSent(BOOKING_ID);
+
+    expect(h.created).toHaveLength(1);
+    expect(h.created[0]).toMatchObject({ kind: 'note_awaiting_approval' });
+    expect((h.created[0]!.user as { id: string }).id).toBe(MENTEE_ID);
+    expect(h.mailer.send).toHaveBeenCalledExactlyOnceWith({
+      to: 'ada@devmentor.test',
+      subject: 'Mock Mentor sent you a session note to approve',
+      text: expect.stringContaining(`${APP_URL}/sessions/${BOOKING_ID}`),
+    });
+  });
+
+  it('leaves the in-product row when the email cannot be delivered', async () => {
+    const h = makeHarness({ sendFails: true });
+
+    await expect(h.service.onNoteSent(BOOKING_ID)).resolves.toBeUndefined();
+
+    expect(h.em.flush).toHaveBeenCalledOnce();
+    expect(h.logger.warn).toHaveBeenCalled();
+  });
+
+  it('says nothing when the booking has gone', async () => {
+    const h = makeHarness({ stored: null });
+
+    await expect(h.service.onNoteSent(BOOKING_ID)).resolves.toBeUndefined();
+
+    expect(h.created).toHaveLength(0);
+    expect(h.logger.warn).toHaveBeenCalledWith(
+      { bookingId: BOOKING_ID },
+      'booking vanished before the note notification',
+    );
+  });
+});
+
 describe('NotificationService.onAnswerPosted', () => {
   it('tells the mentee the answer is there and links to the session, never the answer', async () => {
     const h = makeHarness();

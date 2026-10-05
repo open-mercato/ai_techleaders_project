@@ -203,6 +203,32 @@ export class NotificationService {
     });
   }
 
+  /**
+   * Tell the mentee a session note awaits their approval (#28, R12).
+   *
+   * **The text says a note is waiting and links to the session — never the note.** The note is
+   * private to its two parties (R02) and an email leaves the product's access control for good.
+   */
+  async onNoteSent(bookingId: string): Promise<void> {
+    const booking = await this.em.findOne(
+      Booking,
+      { id: bookingId },
+      { populate: ['mentee', 'mentorProfile', 'mentorProfile.user'] },
+    );
+    if (booking === null) {
+      this.logger.warn({ bookingId }, 'booking vanished before the note notification');
+      return;
+    }
+
+    const mentor = booking.mentorProfile.user;
+    await this.tell(booking, 'note_awaiting_approval', booking.mentee, {
+      subject: `${mentor.displayName} sent you a session note to approve`,
+      text:
+        `${mentor.displayName} drafted a private note about your text session and is waiting for your decision.\n`
+        + `Review it in your session: ${this.env.APP_URL}/sessions/${booking.id}\n`,
+    });
+  }
+
   /** Write the durable record, then try the email. Order is the point. */
   private async tell(
     booking: IBooking,

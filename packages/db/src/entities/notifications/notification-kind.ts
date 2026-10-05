@@ -20,6 +20,11 @@ export const NOTIFICATION_KINDS = [
    * links to the session; the body of the answer is never in a notification (R02).
    */
   'answer_posted',
+  /**
+   * The mentor sent the session note for approval (R12). Tells the mentee a decision is
+   * waiting and links to the session; the note's text is never in a notification (R02).
+   */
+  'note_awaiting_approval',
 ] as const;
 
 export type NotificationKind = (typeof NOTIFICATION_KINDS)[number];
