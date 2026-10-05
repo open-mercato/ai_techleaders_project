@@ -47,6 +47,11 @@ transcript stays readable and the written answer (#27) is still to come.
 > or in a channel the mentor names, with only the written answer kept in the product?
 > — open, owner founder A, "blocking before the session story is implemented".
 
+**Resolved 2026-10-05 by D27** (`.ai/specs/research/decisions/D27-session-screen-in-product.md`):
+the exchange takes place on a session screen inside DevMentor. D27 was recorded on the
+repository owner's instruction and not by founder A, so founder A may still confirm or supersede
+it. The reasoning below is why that direction was chosen.
+
 This spec builds **Q18's plain reading — a session screen inside DevMentor** — and records
 that as an `[ASSUMPTION]`, not a decision. The reasons for building rather than waiting:
 
@@ -70,7 +75,7 @@ NOTIFY log. It is not stated to the user as a decided fact.
 
 ```
 packages/db/src/entities/sessions/session-message.entity.ts   the exchange
-packages/core/src/services/sessions/session.service.ts        window + party + posting
+packages/core/src/services/sessions/text-session.service.ts   window + party + posting
 packages/core/src/validators/sessions/message-create.schema.ts
 packages/app/src/app/api/sessions/[bookingId]/route.ts        GET  — the session
 packages/app/src/app/api/sessions/[bookingId]/messages/route.ts POST — one message
@@ -117,7 +122,7 @@ in or not, mentee, mentor or operator — is refused. **The operator is refused 
 dispute resolution (#32) is not this screen, and a private exchange that the platform can
 read by holding a role is not the private exchange the brief describes.
 
-The check is one place, `SessionService.getForParty`, and the route and page both go through
+The check is one place, `TextSessionService.getForParty`, and the route and page both go through
 it. The page repeats the role-free `requirePageSession` guard for the reason every guarded
 page in this app repeats it (a layout does not re-render on a client-side navigation), and
 then the service decides the party question.
@@ -196,7 +201,7 @@ screens and integration tests expect.
 | File | What decides |
 | --- | --- |
 | `db/entities/sessions/session-message.entity.ts` | the table, its index and its 4000-char bound |
-| `core/services/sessions/session.service.ts` | window, party check, confirmed-only, posting rules, caps |
+| `core/services/sessions/text-session.service.ts` | window, party check, confirmed-only, posting rules, caps |
 | `core/validators/sessions/message-create.schema.ts` | the body's shape at the HTTP boundary |
 | `app/api/sessions/[bookingId]/route.ts` | nothing — it hands the id to the service |
 | `app/api/sessions/[bookingId]/messages/route.ts` | nothing — schema in, service out |
@@ -204,8 +209,11 @@ screens and integration tests expect.
 | `app/sessions/[bookingId]/session-screen.tsx` | composition, `isOwn`, polling cadence, local send state |
 | `ui/components/sessions/SessionComposer.tsx` | how a composer looks and says why it is closed |
 
-`session.service.ts` is registered on the container and the typed `Cradle`, like every other
-concept service.
+`text-session.service.ts` is registered on the container and the typed `Cradle` as
+`textSessionService`, like every other concept service. **Not `sessionService`** — that key is
+already the auth service that issues the sign-in cookie, and two meanings of "session" on one
+cradle is a bug waiting for whoever autocompletes the wrong one. "Text session" is the
+product's own word for this (R03), so the longer name is not a suffix invented to dodge a clash.
 
 ## Acceptance criteria
 
@@ -232,8 +240,8 @@ concept service.
 
 ## Risks and open questions carried
 
-- **Q18 is open** (above). The `[ASSUMPTION]` is the largest single risk in this spec: a
-  different answer deletes the page, the service, the table and the two routes.
+- **Q18 is closed by D27** (above), on the repository owner's instruction. A superseding
+  record by founder A would still delete the page, the service, the table and the two routes.
 - **The stack is based on an unmerged branch.** `Booking` exists only on
   `feat/epic-03-booking-and-payment` (PR #53, draft, in progress). If that branch is rebased
   or force-pushed, this stack must be rebased onto it; if E03's `Booking` shape changes, the
