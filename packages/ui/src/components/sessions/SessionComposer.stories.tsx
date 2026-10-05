@@ -57,6 +57,13 @@ export const AfterTheSessionEnded: Story = {
   render: () => <SessionComposerClosed reason="This session has ended. The transcript stays here, and the mentor’s written answer comes next." />,
 };
 
+export const EndedWithUnsentText: Story = {
+  render: () => <SessionComposerClosed
+    reason="This session has ended. The transcript stays here, and the mentor’s written answer comes next."
+    unsent="One last question about the retry policy"
+  />,
+};
+
 export const WrittenAnswerReuse: Story = {
   args: {
     value: '',

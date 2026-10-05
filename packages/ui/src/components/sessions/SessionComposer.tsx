@@ -47,9 +47,21 @@ export interface SessionComposerProps {
  * `onChange` and an `onSend` that can never fire — dead code the coverage gate cannot reach,
  * in every caller. It is a callout rather than a disabled textarea because a disabled box
  * invites the typing and then discards it.
+ *
+ * `unsent` is what a party had typed when the session closed under them: the booked minute
+ * passed mid-sentence, or a send was refused at the boundary. It stays on screen, read-only,
+ * so they can copy it rather than lose it to the next poll.
  */
-export function SessionComposerClosed({ reason }: { reason: ReactNode }) {
-  return <p className="dm-product-callout" role="note">{reason}</p>;
+export function SessionComposerClosed({ reason, unsent }: { reason: ReactNode; unsent?: string }) {
+  const fieldId = useId();
+  const callout = <p className="dm-product-callout" role="note">{reason}</p>;
+  if (unsent === undefined || unsent.trim().length === 0) return callout;
+  return <div className="dm-session-composer">
+    {callout}
+    <Label htmlFor={fieldId}>Your unsent message</Label>
+    <Textarea id={fieldId} rows={3} value={unsent} readOnly aria-describedby={`${fieldId}-hint`} />
+    <p id={`${fieldId}-hint`} className="dm-product-caption">This was not sent. Copy it if you want to keep it.</p>
+  </div>;
 }
 
 /**
