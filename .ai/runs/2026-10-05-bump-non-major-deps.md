@@ -54,8 +54,8 @@ non-major version, touching only `package.json` files and `package-lock.json`.
 
 ### Phase 1: Bump
 
-- [ ] 1.1 Bump manifests and regenerate lockfile
-- [ ] 1.2 Resolve transitive advisories with npm audit fix
+- [x] 1.1 Bump manifests and regenerate lockfile — 6454ecc
+- [x] 1.2 Resolve transitive advisories with npm audit fix — 5e9ae9f
 
 ### Phase 2: Verify
 
