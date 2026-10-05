@@ -161,20 +161,25 @@ describe('TextSessionService.getForParty', () => {
     expect(view.viewerUserId).toBe(MENTOR_USER_ID);
   });
 
-  it('reads the transcript in created order with a stable tiebreaker, capped', async () => {
-    const { service, em } = makeHarness();
+  it('reads the newest messages with a stable tiebreaker, capped, and shows them oldest first', async () => {
+    const older = storedMessage({ id: 'm1', createdAt: new Date('2026-09-14T16:01:00.000Z') });
+    const newer = storedMessage({ id: 'm2', createdAt: new Date('2026-09-14T16:02:00.000Z') });
+    // The database answers newest first, as the query asks.
+    const { service, em } = makeHarness({ messages: [newer, older] });
 
-    await service.getForParty(BOOKING_ID);
+    const view = await service.getForParty(BOOKING_ID);
 
     expect(em.find).toHaveBeenCalledWith(
       SessionMessage,
       { booking: BOOKING_ID },
       {
         populate: ['author'],
-        orderBy: { createdAt: 'asc', id: 'asc' },
+        orderBy: { createdAt: 'desc', id: 'desc' },
         limit: MAX_SESSION_MESSAGES,
       },
     );
+    // An overshoot past the bound drops the oldest line, never the one just accepted.
+    expect(view.messages.map((message) => message.id)).toEqual(['m1', 'm2']);
   });
 
   it('returns an empty transcript rather than nothing when no one has written yet', async () => {
