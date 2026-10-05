@@ -47,6 +47,11 @@ transcript stays readable and the written answer (#27) is still to come.
 > or in a channel the mentor names, with only the written answer kept in the product?
 > — open, owner founder A, "blocking before the session story is implemented".
 
+**Resolved 2026-10-05 by D27** (`.ai/specs/research/decisions/D27-session-screen-in-product.md`):
+the exchange takes place on a session screen inside DevMentor. D27 was recorded on the
+repository owner's instruction and not by founder A, so founder A may still confirm or supersede
+it. The reasoning below is why that direction was chosen.
+
 This spec builds **Q18's plain reading — a session screen inside DevMentor** — and records
 that as an `[ASSUMPTION]`, not a decision. The reasons for building rather than waiting:
 
@@ -235,8 +240,8 @@ product's own word for this (R03), so the longer name is not a suffix invented t
 
 ## Risks and open questions carried
 
-- **Q18 is open** (above). The `[ASSUMPTION]` is the largest single risk in this spec: a
-  different answer deletes the page, the service, the table and the two routes.
+- **Q18 is closed by D27** (above), on the repository owner's instruction. A superseding
+  record by founder A would still delete the page, the service, the table and the two routes.
 - **The stack is based on an unmerged branch.** `Booking` exists only on
   `feat/epic-03-booking-and-payment` (PR #53, draft, in progress). If that branch is rebased
   or force-pushed, this stack must be rebased onto it; if E03's `Booking` shape changes, the
