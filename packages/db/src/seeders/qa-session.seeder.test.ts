@@ -98,6 +98,24 @@ describe('QaSessionSeeder', () => {
     expect(minutesFromNow(ended!.startsAt) + ended!.lengthMinutes).toBeLessThan(0);
   });
 
+  it('ends each booking where its length says, as bookings_ends_at_matches_length requires', async () => {
+    const harness = makeEm();
+
+    await new QaSessionSeeder().run(harness.em);
+
+    const bookings = createdOf(harness.created, Booking) as {
+      startsAt: Date;
+      endsAt: Date;
+      lengthMinutes: number;
+    }[];
+    expect(bookings).toHaveLength(3);
+    for (const booking of bookings) {
+      expect(booking.endsAt.getTime() - booking.startsAt.getTime()).toBe(
+        booking.lengthMinutes * 60_000,
+      );
+    }
+  });
+
   it('gives each booking its own slot at the same instant', async () => {
     const harness = makeEm();
 

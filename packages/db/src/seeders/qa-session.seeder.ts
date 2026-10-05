@@ -120,6 +120,7 @@ export class QaSessionSeeder extends Seeder {
         currency: 'PLN',
         status: 'confirmed',
         startsAt,
+        endsAt: new Date(startsAt.getTime() + fixture.lengthMinutes * MINUTE),
         // A confirmed booking carries the payment facts it was confirmed by, so the fixture
         // looks like one the webhook produced rather than a row with a status typed onto it.
         bookedAt: new Date(now),
