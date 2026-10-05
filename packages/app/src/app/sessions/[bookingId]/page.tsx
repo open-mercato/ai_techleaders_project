@@ -26,7 +26,7 @@ export default async function SessionPage({
   params: Promise<{ bookingId: string }>;
 }) {
   const { bookingId } = await params;
-  const session = await requirePageSession(`/sessions/${bookingId}`);
+  const session = await requirePageSession(`/sessions/${encodeURIComponent(bookingId)}`);
 
   return <SessionScreen bookingId={bookingId} backHref={sessionsHomeFor(session.roles)} />;
 }

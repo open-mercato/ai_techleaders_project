@@ -88,6 +88,7 @@ export default defineConfig({
         'packages/app/src/app/\\(mentor\\)/mentor/prices/page.tsx',
         'packages/app/src/app/\\(mentor\\)/mentor/profile/mentor-profile-client.tsx',
         'packages/app/src/app/\\(mentor\\)/mentor/profile/page.tsx',
+        'packages/app/src/app/\\(mentor\\)/mentor/sessions/page.tsx',
         'packages/app/src/app/invitation/\\[token\\]/page.tsx',
         'packages/app/src/app/invitation/\\[token\\]/invitation-actions.tsx',
         'packages/app/src/app/m/\\[slug\\]/page.tsx',

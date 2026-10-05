@@ -173,8 +173,14 @@ describe('SessionScreen', () => {
     expect(pollOptions().pollWhile?.(view({
       window: { state: 'not_started', startsAt: '2026-09-14T16:00:00.000Z', endsAt: '2026-09-14T16:50:00.000Z' },
     }))).toBe(true);
-    // And before the first answer has arrived at all.
-    expect(pollOptions().pollWhile?.(undefined)).toBe(true);
+    // Not without data: the first read is made anyway, and a refused one is not asked again.
+    expect(pollOptions().pollWhile?.(undefined)).toBe(false);
+  });
+
+  it('encodes the id from the address, so it cannot walk to another API path', () => {
+    render(<SessionScreen bookingId="../users" backHref="/home" />);
+
+    expect(state.resource.mock.calls[0]?.[0]).toBe('/api/sessions/..%2Fusers');
   });
 
   it('shows the transcript, the counterpart and the text-only line', () => {

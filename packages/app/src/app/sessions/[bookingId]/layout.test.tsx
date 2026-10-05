@@ -30,6 +30,12 @@ describe('session layout', () => {
     expect(session.requirePageSession).toHaveBeenCalledExactlyOnceWith(`/sessions/${BOOKING_ID}`);
   });
 
+  it('encodes the id in the return address', async () => {
+    await SessionLayout({ ...args(), params: Promise.resolve({ bookingId: '../users' }) });
+
+    expect(session.requirePageSession).toHaveBeenCalledExactlyOnceWith('/sessions/..%2Fusers');
+  });
+
   it('wraps the session in the signed-in chrome, built from the guard-s own answer', async () => {
     const tree = await SessionLayout(args());
     const shell = elements(tree).find((element) => element.type === WorkspaceShell);
