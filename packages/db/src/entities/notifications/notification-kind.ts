@@ -25,6 +25,17 @@ export const NOTIFICATION_KINDS = [
    * waiting and links to the session; the note's text is never in a notification (R02).
    */
   'note_awaiting_approval',
+  /**
+   * The mentee approved the session note (D02, R12). Tells the mentor and links to the session;
+   * the note's text is never in a notification (R02).
+   */
+  'note_approved',
+  /**
+   * The mentee declined the session note with a comment (R12). Tells the mentor a redraft is
+   * wanted and links to the session, where the comment is; the comment is never in the
+   * notification itself.
+   */
+  'note_declined',
 ] as const;
 
 export type NotificationKind = (typeof NOTIFICATION_KINDS)[number];

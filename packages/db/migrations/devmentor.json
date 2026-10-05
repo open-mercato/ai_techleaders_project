@@ -1447,7 +1447,9 @@
             "booking_cancelled",
             "payout_held",
             "answer_posted",
-            "note_awaiting_approval"
+            "note_awaiting_approval",
+            "note_approved",
+            "note_declined"
           ],
           "mappedType": "enum"
         },
@@ -1529,8 +1531,8 @@
       "checks": [
         {
           "name": "notifications_kind_check",
-          "expression": "\"kind\" in ('booking_confirmed', 'booking_cancelled', 'payout_held', 'answer_posted', 'note_awaiting_approval')",
-          "definition": "check (\"kind\" in ('booking_confirmed', 'booking_cancelled', 'payout_held', 'answer_posted', 'note_awaiting_approval'))",
+          "expression": "\"kind\" in ('booking_confirmed', 'booking_cancelled', 'payout_held', 'answer_posted', 'note_awaiting_approval', 'note_approved', 'note_declined')",
+          "definition": "check (\"kind\" in ('booking_confirmed', 'booking_cancelled', 'payout_held', 'answer_posted', 'note_awaiting_approval', 'note_approved', 'note_declined'))",
           "columnName": "kind"
         }
       ],
