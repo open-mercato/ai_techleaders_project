@@ -15,5 +15,5 @@ approve confirmation, approved view, operator decline count.
 
 ## Notes
 - `session_notes` gets no length `CHECK` for the decline comment; the 2000 bound is the import-free `MAX_DECLINE_COMMENT_LENGTH` in `@devmentor/db/note-limits`, enforced by zod.
-- The answer-freeze guard is a read (`count approved`) then write, not locked: an approval landing in the same instant as an answer replacement could slip one replacement through. The spec calls the freeze a product guard, not a database invariant.
+- The answer-freeze race is closed (3.8): `postAnswer` re-reads the booking and the newest note inside one transaction under `PESSIMISTIC_WRITE`, the row `approve` locks to flip the note, so the database orders them. `tests/integration/answer-freeze-concurrency.integration.test.ts` holds an uncommitted approval and proves the answer write queues behind it, then is refused 409 (it times out without the lock).
 - The spec stays in `.ai/specs/`; it moves to `implemented/` once #79 and #81 have merged.

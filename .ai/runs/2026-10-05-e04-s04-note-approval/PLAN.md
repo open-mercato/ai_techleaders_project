@@ -15,6 +15,8 @@
 | 3 | 3.5 | `note-panel.tsx`: Approve, Decline, quoted comment, Redraft, approved-private | inline | done | cdb91e3 |
 | 3 | 3.6 | `app/admin/session-notes.tsx` + nav entry (counts only) + QA seeder states | inline | done | 57c62ee |
 | 3 | 3.7 | Integration scenario (agent-browser + Testcontainers) | inline | done | fb9f1dd |
+| 3 | 3.8-review-fix | Answer freeze under row locks (booking + newest note) in one transaction, plus DB-level serialization test | inline | done |  |
+| 3 | 3.9-review-fix | Cut duplicated test boilerplate (shared route suite, migration subject, note-scenario fixture) for the Sonar gate | inline | done | cb973f9 491d2e9 017679b  |
 
 ## Goal
 Spec Steps 3.1–3.7; acceptance criteria 9–14. Every new/changed production file in `coverage.include` at 100% per file.
