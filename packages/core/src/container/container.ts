@@ -21,6 +21,7 @@ import { BookingService } from '../services/bookings/booking.service';
 import { PaymentService } from '../services/payments/payment.service';
 import { NotificationService } from '../services/notifications/notification.service';
 import { PayoutService } from '../services/payments/payout.service';
+import { SessionNoteService } from '../services/notes/session-note.service';
 import { TextSessionService } from '../services/sessions/text-session.service';
 import { InvitationService } from '../services/invitations/invitation.service';
 import { MentorProfileService } from '../services/mentors/mentor-profile.service';
@@ -326,6 +327,7 @@ async function build(): Promise<AwilixContainer<Cradle>> {
     notificationService: asClass(NotificationService).scoped(),
     payoutService: asClass(PayoutService).scoped(),
     textSessionService: asClass(TextSessionService).scoped(),
+    sessionNoteService: asClass(SessionNoteService).scoped(),
     // Configuration-backed and immutable for the process lifetime. E05 may replace
     // the backing store while preserving this service contract.
     platformSettingsService: asClass(PlatformSettingsService).singleton(),
@@ -400,6 +402,43 @@ async function build(): Promise<AwilixContainer<Cradle>> {
       return withScope(({ notificationService }) =>
         notificationService.onBookingCancelled(bookingId, refunded),
       );
+    },
+  );
+  // Telling the mentee their written answer is there (E04-S02). Its own scope, for the same
+  // reason as the subscribers above; the payload carries no answer text, and neither does the
+  // log line.
+  container.cradle.eventBus.on(
+    'sessions.answer.posted',
+    ({ bookingId, mentorProfileId, menteeId, postedAt }) => {
+      container.cradle.logger.info(
+        { bookingId, mentorProfileId, menteeId, postedAt },
+        'sessions.answer.posted',
+      );
+      return withScope(({ notificationService }) =>
+        notificationService.onAnswerPosted(bookingId),
+      );
+    },
+  );
+  // Telling the mentee a note awaits their approval (E04-S03). Its own scope, for the same
+  // reason as the subscribers above; the payload carries no note text, and neither does the log.
+  container.cradle.eventBus.on('notes.note.sent', ({ bookingId, noteId, version }) => {
+    container.cradle.logger.info({ bookingId, noteId, version }, 'notes.note.sent');
+    return withScope(({ notificationService }) => notificationService.onNoteSent(bookingId));
+  });
+  // Telling the mentor how the mentee decided (E04-S04). Their own scopes, for the same reason as
+  // the subscribers above; neither payload nor log line carries note text or the decline comment.
+  container.cradle.eventBus.on('notes.note.approved', ({ bookingId, noteId, version }) => {
+    container.cradle.logger.info({ bookingId, noteId, version }, 'notes.note.approved');
+    return withScope(({ notificationService }) => notificationService.onNoteApproved(bookingId));
+  });
+  container.cradle.eventBus.on(
+    'notes.note.declined',
+    ({ bookingId, noteId, version, declineCount }) => {
+      container.cradle.logger.info(
+        { bookingId, noteId, version, declineCount },
+        'notes.note.declined',
+      );
+      return withScope(({ notificationService }) => notificationService.onNoteDeclined(bookingId));
     },
   );
   container.cradle.eventBus.on(

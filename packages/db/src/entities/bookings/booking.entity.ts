@@ -5,6 +5,7 @@ import { Slot } from '../availability/slot.entity';
 import { User } from '../auth/user.entity';
 import { MentorProfile } from '../mentors/mentor-profile.entity';
 import { Payout } from '../payments/payout.entity';
+import { MAX_ANSWER_LENGTH } from './answer-limits';
 import {
   ACTIVE_BOOKING_STATUSES,
   BOOKING_STATUSES,
@@ -13,6 +14,8 @@ import {
 } from './booking-status';
 
 const p = defineEntity.properties;
+
+export { MAX_ANSWER_LENGTH };
 
 /**
  * One mentee's reservation of one mentor slot.
@@ -104,6 +107,17 @@ export const Booking = defineSingletonEntity('Booking', () =>
       stripeRefundId: p.string().length(120).nullable(),
       refundedAmountCents: p.integer().nullable(),
       /**
+       * The mentor's one written answer to this session (D05), and when it was **first**
+       * posted. A field of the booking and not a record beside it: exactly one answer exists per
+       * session and the booking already is the session's identity.
+       *
+       * Replacing the answer overwrites `writtenAnswer` and leaves `writtenAnswerAt` at the
+       * first posting, so the mentee is told when the answer arrived. There is no revision
+       * history in 1.0. Both are null until an answer is posted.
+       */
+      writtenAnswer: p.text().nullable(),
+      writtenAnswerAt: p.datetime().nullable(),
+      /**
        * The inverse of `Payout.booking`. No column: it exists so the payout run can ask for
        * "confirmed sessions with no payout yet" in one query instead of reading every
        * payout to subtract them.
@@ -135,6 +149,15 @@ export const Booking = defineSingletonEntity('Booking', () =>
       {
         name: 'bookings_ends_at_matches_length',
         expression: '"ends_at" = "starts_at" + make_interval(mins => "length_minutes")',
+      },
+      {
+        // A null answer passes (a `CHECK` that evaluates to NULL is satisfied), so this bounds
+        // a posted answer and leaves the unanswered booking alone.
+        //
+        // **Two comparisons, not `between`** — PostgreSQL rewrites `between` and MikroORM then
+        // reports permanent schema drift; see `session_messages_body_length`.
+        name: 'bookings_written_answer_length',
+        expression: `length("written_answer") >= 1 and length("written_answer") <= ${MAX_ANSWER_LENGTH}`,
       },
     ],
   }),

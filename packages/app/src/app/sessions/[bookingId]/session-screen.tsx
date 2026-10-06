@@ -1,6 +1,11 @@
 'use client';
 
-import type { SessionMessageDto, SessionViewDto, SessionWindow } from '@devmentor/core';
+import type {
+  SessionAnswerDto,
+  SessionMessageDto,
+  SessionViewDto,
+  SessionWindow,
+} from '@devmentor/core';
 import {
   Button,
   SESSION_IS_TEXT_MESSAGE,
@@ -14,6 +19,8 @@ import { ErrorMessage, LoadingMessage, apiCall, useApiResource } from '@devmento
 import Link from 'next/link';
 import { useState } from 'react';
 import { useViewerTimeZone } from '../../../components/sessions-list';
+import { AnswerPanel } from './answer-panel';
+import { NotePanel } from './note-panel';
 
 /**
  * How often an unfinished session re-reads itself.
@@ -23,6 +30,27 @@ import { useViewerTimeZone } from '../../../components/sessions-list';
  * how soon an answer arrives, so the product does not contradict itself by saying it.
  */
 export const SESSION_POLL_MS = 5_000;
+
+/**
+ * How often an ended session re-reads itself while something is still outstanding.
+ *
+ * The window is over, so what the screen is waiting for is a person writing prose, not a
+ * message being typed; thirty seconds is honest about that. Nobody has to sit on the page
+ * either way, because the notification and its email are what actually tell a party.
+ */
+export const SETTLING_POLL_MS = 30_000;
+
+/**
+ * The cadence a session should poll at, or `null` when nothing is left to wait for.
+ *
+ * Five seconds while the window has not ended, so the composer opens and the exchange arrives
+ * on its own. Once it has ended the only outstanding thing is the written answer, and a
+ * session whose answer is posted is settled: it costs no further requests.
+ */
+export function pollIntervalFor(view: SessionViewDto): number | null {
+  if (view.window.state !== 'ended') return SESSION_POLL_MS;
+  return view.answerOwed ? SETTLING_POLL_MS : null;
+}
 
 /** The design system's chip vocabulary for the three window states the server reports. */
 export function headerState(state: SessionWindow['state']): 'upcoming' | 'open' | 'ended' {
@@ -159,9 +187,10 @@ export interface SessionScreenProps {
  * from the route; a browser's clock is a setting, and it is the same answer that decides
  * whether a message may be posted at all. This screen renders what it was told.
  *
- * **An ended session stops polling.** It cannot change, so a tab left open on one does not
- * keep asking; everything else polls, including a session that has not started, so the
- * composer opens on its own when the booked minute arrives.
+ * **A settled session stops polling.** Until the window ends it polls every `SESSION_POLL_MS`,
+ * including before it starts, so the composer opens on its own when the booked minute arrives.
+ * After it ends it polls every `SETTLING_POLL_MS` while the written answer is owed, and stops
+ * once the answer is posted: a tab left open on a finished session does not keep asking.
  *
  * **A refused send is the server's answer, shown where it was typed.** The window is decided
  * again at the write, so a tab left open across the end boundary is told "this session has
@@ -170,15 +199,21 @@ export interface SessionScreenProps {
  */
 export function SessionScreen({ bookingId, backHref }: SessionScreenProps) {
   const timeZone = useViewerTimeZone();
+  // The cadence depends on the answer the poll returns, so it is derived state held here and
+  // adjusted during render (the supported pattern) rather than set from an effect.
+  const [pollMs, setPollMs] = useState(SESSION_POLL_MS);
   const resource = useApiResource<SessionViewDto>(`/api/sessions/${encodeURIComponent(bookingId)}`, {
-    pollMs: SESSION_POLL_MS,
+    pollMs,
     // The answer that stops the polling arrives in the polled response, so it is a predicate
     // the hook evaluates rather than something this component switches off in an effect.
-    // Only a loaded, unfinished session is worth re-reading. With no data in hand the first
+    // Only a loaded, unsettled session is worth re-reading. With no data in hand the first
     // read is already on its way, and a refused one (a third user, a cancelled or unpaid
     // booking) would be refused again every few seconds for as long as the tab stays open.
-    pollWhile: (view) => view !== undefined && view.window.state !== 'ended',
+    pollWhile: (view) => view !== undefined && pollIntervalFor(view) !== null,
   });
+  const [posted, setPosted] = useState<SessionAnswerDto | null>(null);
+  const wanted = resource.data === undefined ? null : pollIntervalFor(resource.data);
+  if (wanted !== null && wanted !== pollMs) setPollMs(wanted);
   const [draft, setDraft] = useState('');
   const [sending, setSending] = useState(false);
   const [failure, setFailure] = useState<string | undefined>(undefined);
@@ -209,6 +244,8 @@ export function SessionScreen({ bookingId, backHref }: SessionScreenProps) {
 
   const view = resource.data;
   const reason = closedReason(view.window.state);
+  // What this browser has just had accepted wins over the poll, which may be 30 seconds behind.
+  const answer = posted ?? view.answer;
   return <div className="dm-product-stack">
     <SessionHeader
       title={`Text session with ${view.counterpartName}`}
@@ -231,6 +268,24 @@ export function SessionScreen({ bookingId, backHref }: SessionScreenProps) {
           />
         // What a party had typed when the window closed under them stays on screen to copy.
         : <SessionComposerClosed reason={reason} unsent={draft} />}
+    />
+    <AnswerPanel
+      bookingId={view.bookingId}
+      viewerRole={view.viewerRole}
+      mentorName={view.viewerRole === 'mentee' ? view.counterpartName : 'you'}
+      windowState={view.window.state}
+      answer={answer}
+      answerOwed={view.answerOwed && answer === null}
+      timeZone={timeZone}
+      onPosted={setPosted}
+    />
+    <NotePanel
+      bookingId={view.bookingId}
+      viewerRole={view.viewerRole}
+      mentorName={view.viewerRole === 'mentee' ? view.counterpartName : 'you'}
+      answerPosted={answer !== null}
+      timeZone={timeZone}
+      pollMs={SETTLING_POLL_MS}
     />
   </div>;
 }
