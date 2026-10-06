@@ -22,6 +22,7 @@ export * from './components/home/home-links';
 export * from './components/home/HomeFooter';
 export * from './components/home/HomeHeader';
 export * from './components/home/HomeHero';
+export * from './components/home/HomeMentorBand';
 export * from './components/home/HomeSessionWalkthrough';
 export * from './components/invitations/InvitationBatch';
 export * from './components/mentors/MentorListingCard';

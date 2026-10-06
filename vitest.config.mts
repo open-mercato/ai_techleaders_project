@@ -236,6 +236,7 @@ export default defineConfig({
         'packages/ui/src/components/home/HomeFooter.tsx',
         'packages/ui/src/components/home/HomeHeader.tsx',
         'packages/ui/src/components/home/HomeHero.tsx',
+        'packages/ui/src/components/home/HomeMentorBand.tsx',
         'packages/ui/src/components/home/HomeSessionWalkthrough.tsx',
         'packages/ui/src/components/invitations/InvitationBatch.tsx',
         'packages/ui/src/components/mentors/MentorListingCard.tsx',

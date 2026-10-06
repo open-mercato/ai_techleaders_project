@@ -19,7 +19,7 @@
 | 2 | 2.1 | Home design-system stylesheet, header and footer | inline | done | pending |
 | 2 | 2.2 | Home hero with feature chips | inline | done | pending |
 | 2 | 2.3 | During-your-session walkthrough rows | inline | done | pending |
-| 2 | 2.4 | Mentor band built from a published mentor | inline | todo | — |
+| 2 | 2.4 | Mentor band built from a published mentor | inline | done | pending |
 | 2 | 2.5 | How it works and closing call to action | inline | todo | — |
 | 2 | 2.6 | Storybook examples for the home sections | inline | todo | — |
 | 3 | 3.1 | Serve the composed home page at `/` | inline | todo | — |
