@@ -7,6 +7,7 @@ import {
   runAgentBrowser,
 } from './agent-browser';
 import { expectAbsent } from './assertions';
+import { clickNamed } from './browser-actions';
 import { resetPublishedMentorProfile, seedOfferReadyMentor } from './fixtures/mentor';
 
 /**
@@ -124,12 +125,13 @@ describe('TC-HOME-001 public home page', () => {
         expect(snapshot).toContain('I build TypeScript systems');
         expect(snapshot).toContain('link "Meet Mock Mentor"');
 
+        // `get attr` takes the selector first and the attribute second.
         const href = await runAgentBrowser(
           session,
           'get',
           'attr',
-          'href',
           '.dm-home-mentor-card a',
+          'href',
         );
         expect(href).toContain(`/m/${mentor.slug}`);
 
@@ -149,6 +151,11 @@ describe('TC-HOME-001 public home page', () => {
           resolve(integrationArtifactsDirectory, 'home-mentor-band.png'),
           '--full',
         );
+
+        // The attribute is not the point — arriving is. Follow the band to the real page.
+        await clickNamed(session, 'link', /^Meet Mock Mentor$/);
+        await runAgentBrowser(session, 'wait', '--text', 'Mock Mentor');
+        expect(await runAgentBrowser(session, 'get', 'url')).toContain(`/m/${mentor.slug}`);
       } catch (error) {
         await captureBrowserFailure(session, 'home-mentor-band');
         throw error;
