@@ -10,10 +10,12 @@
 ## Tasks
 
 > Authoritative status table. `Status` is one of `todo` or `done`. On landing a Step, flip `Status` to `done` and fill the `Commit` column with the short SHA. The first row whose `Status` is not `done` is the resume point for `om-auto-continue-pr-loop`. Step ids and `Exec` cells are immutable once the plan is committed — per-Step commits touch only `Status` and `Commit`.
+>
+> A commit cannot contain its own SHA, so a Step's commit flips `Status` to `done` and leaves `Commit` as `pending`; the next checkpoint commit backfills the real short SHAs. `Status` stays authoritative for resume at every moment.
 
 | Phase | Step | Title | Exec | Status | Commit |
 |-------|------|-------|------|--------|--------|
-| 1 | 1.1 | Write the home-page implementation spec | inline | todo | — |
+| 1 | 1.1 | Write the home-page implementation spec | inline | done | pending |
 | 2 | 2.1 | Home design-system stylesheet, header and footer | inline | todo | — |
 | 2 | 2.2 | Home hero with feature chips | inline | todo | — |
 | 2 | 2.3 | During-your-session walkthrough rows | inline | todo | — |
