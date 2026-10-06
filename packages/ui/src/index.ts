@@ -21,6 +21,7 @@ export * from './components/disputes/DisputeDetail';
 export * from './components/home/home-links';
 export * from './components/home/HomeFooter';
 export * from './components/home/HomeHeader';
+export * from './components/home/HomeHero';
 export * from './components/invitations/InvitationBatch';
 export * from './components/mentors/MentorListingCard';
 export * from './components/mentors/MentorProfileCard';

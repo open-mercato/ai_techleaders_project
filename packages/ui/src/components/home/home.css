@@ -35,6 +35,19 @@
 .dm-home-wordmark { display: inline-flex; gap: 12px; align-items: center; font: 500 24px/32px var(--dm-font-mono); letter-spacing: -.06em; color: var(--dm-text-strong-950); }
 .dm-home-wordmark > span { color: var(--dm-action-primary-label); font-family: var(--dm-font-family); }
 
+/* Hero */
+.dm-home-hero { background: var(--dm-bg-weak-25); text-align: center; padding-top: 64px; }
+.dm-home-hero h1 { max-width: 960px; margin: 16px auto 24px; font-size: clamp(40px, 4.3vw, 60px); line-height: 1.12; font-weight: 700; letter-spacing: -.05em; }
+.dm-home-hero h1 span { color: var(--dm-action-primary-label); }
+.dm-home-lead { max-width: 65ch; margin-inline: auto; font-size: 18px; line-height: 30px; color: var(--dm-text-sub-600); }
+.dm-home-hero-actions { display: flex; justify-content: center; flex-wrap: wrap; gap: 16px; margin-top: 32px; }
+.dm-home-hero-facts { justify-content: center; margin-top: 32px; gap: 12px; }
+/* Homepage feature chips, per Guidelines.mdx: 12/16px padding, 14px semibold blue, 18px icon. */
+.dm-home-hero-facts > .dm-badge { height: auto; min-height: 48px; max-width: 100%; padding: 12px 16px; gap: 8px; color: var(--dm-action-primary-label); background: var(--dm-bg-white-0); font-size: 14px; line-height: 22px; font-weight: 600; white-space: normal; }
+.dm-home-hero-facts > .dm-badge > svg { width: 18px; height: 18px; flex: 0 0 18px; }
+.dm-home-hero-art { position: relative; top: 48px; width: min(640px, 100%); margin: -8px auto 0; }
+.dm-home-hero-art img { display: block; width: 100%; height: auto; }
+
 /* Footer */
 .dm-home-footer { padding: 64px 32px 32px; color: var(--dm-static-static-white); background: var(--dm-static-static-black); }
 .dm-home-footer-inner { display: grid; width: 100%; max-width: 1136px; margin: auto; grid-template-columns: 1fr 1fr; gap: 48px; }
@@ -53,6 +66,11 @@
 
 @media (max-width: 760px) {
   .dm-home-header { padding: 20px 24px; flex-wrap: wrap; }
+  .dm-home-hero { padding-top: 48px; }
+  .dm-home-hero h1 { font-size: clamp(36px, 6vw, 46px); line-height: 1.14; }
+  .dm-home-lead { font-size: 16px; line-height: 28px; }
+  .dm-home-wide-break { display: none; }
+  .dm-home-hero-art { top: 32px; margin-top: 0; }
   .dm-home-header .dm-button { padding-inline: 12px; }
   .dm-home-wordmark { font-size: 23px; }
   .dm-home-container { padding-inline: 24px; }
