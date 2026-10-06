@@ -15,11 +15,11 @@
 
 | Phase | Step | Title | Exec | Status | Commit |
 |-------|------|-------|------|--------|--------|
-| 1 | 1.1 | Write the home-page implementation spec | inline | done | pending |
-| 2 | 2.1 | Home design-system stylesheet, header and footer | inline | done | pending |
-| 2 | 2.2 | Home hero with feature chips | inline | done | pending |
-| 2 | 2.3 | During-your-session walkthrough rows | inline | done | pending |
-| 2 | 2.4 | Mentor band built from a published mentor | inline | done | pending |
+| 1 | 1.1 | Write the home-page implementation spec | inline | done | `2ef84b3` |
+| 2 | 2.1 | Home design-system stylesheet, header and footer | inline | done | `0417939` |
+| 2 | 2.2 | Home hero with feature chips | inline | done | `3163333` |
+| 2 | 2.3 | During-your-session walkthrough rows | inline | done | `0e1604b` + `1f4952c` |
+| 2 | 2.4 | Mentor band built from a published mentor | inline | done | `a6ad674` |
 | 2 | 2.5 | How it works and closing call to action | inline | todo | — |
 | 2 | 2.6 | Storybook examples for the home sections | inline | todo | — |
 | 3 | 3.1 | Serve the composed home page at `/` | inline | todo | — |
