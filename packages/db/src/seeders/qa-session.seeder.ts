@@ -2,6 +2,7 @@ import type { EntityManager } from '@mikro-orm/core';
 import { Seeder } from '@mikro-orm/seeder';
 import { Booking } from '../entities/bookings/booking.entity';
 import { MentorProfile } from '../entities/mentors/mentor-profile.entity';
+import { SessionNote } from '../entities/notes/session-note.entity';
 import { Payout } from '../entities/payments/payout.entity';
 import { SessionMessage } from '../entities/sessions/session-message.entity';
 import { Slot } from '../entities/availability/slot.entity';
@@ -32,6 +33,10 @@ const FIXTURE_KEYS = {
   ended: 'qa-fixture-session-ended',
   /** Ended **with** a written answer: the posted state both parties read (#27). */
   endedAnswered: 'qa-fixture-session-answered',
+  /** Answered, with a note the mentor sent and the mentee has not decided on (#28, #29). */
+  noteAwaiting: 'qa-fixture-session-note-awaiting',
+  /** Answered, with a note the mentee declined: the mentor's redraft is owed (#29). */
+  noteDeclined: 'qa-fixture-session-note-declined',
 } as const;
 
 const MINUTE = 60_000;
@@ -46,7 +51,14 @@ interface Fixture {
   messages: readonly { author: 'mentee' | 'mentor'; body: string }[];
   /** The mentor's written answer, posted twenty minutes after the session ended. */
   answer?: string;
+  /** Version 1 of the session note, sent forty minutes after the session ended. */
+  note?: { status: 'awaiting_approval' | 'declined'; body: string; declineComment?: string };
 }
+
+const ANSWER =
+  'Validate once, at the boundary, and return a typed result.\n\n'
+  + 'The parser owns the check, so callers receive either the value or a failure and never '
+  + 're-check optional fields. Keep the failure case a separate type from the success case.';
 
 /**
  * One fixture per window state, with the open one deliberately started 10 minutes ago rather
@@ -84,10 +96,32 @@ const FIXTURES: readonly Fixture[] = [
       { author: 'mentee', body: 'Should the parser or the caller own the validation?' },
       { author: 'mentor', body: 'The parser. I will put the reasoning in the written answer.' },
     ],
-    answer:
-      'Validate once, at the boundary, and return a typed result.\n\n'
-      + 'The parser owns the check, so callers receive either the value or a failure and never '
-      + 're-check optional fields. Keep the failure case a separate type from the success case.',
+    answer: ANSWER,
+  },
+  {
+    key: FIXTURE_KEYS.noteAwaiting,
+    startsInMinutes: -360,
+    lengthMinutes: 25,
+    priceCents: 12_000,
+    messages: [],
+    answer: ANSWER,
+    note: {
+      status: 'awaiting_approval',
+      body: 'Session on API result types. Agreed: one parser owns validation.\nFollow-up: replace the optional data and error fields with a discriminated union.',
+    },
+  },
+  {
+    key: FIXTURE_KEYS.noteDeclined,
+    startsInMinutes: -480,
+    lengthMinutes: 25,
+    priceCents: 12_000,
+    messages: [],
+    answer: ANSWER,
+    note: {
+      status: 'declined',
+      body: 'Session on API result types. We talked about validation.',
+      declineComment: 'This is too vague. Name the follow-up we agreed on.',
+    },
   },
 ];
 
@@ -126,6 +160,9 @@ export class QaSessionSeeder extends Seeder {
       if (previous !== null) {
         const slotId = previous.slot.id;
         await em.nativeDelete(SessionMessage, { booking: previous.id });
+        // A note `restrict`s its booking (it is the mentor's asset, never a side effect of a row
+        // delete), so a fixture a tester has drafted a note on cannot go until the note does.
+        await em.nativeDelete(SessionNote, { booking: previous.id });
         // An ended fixture is exactly what a payout run selects, and a payout `restrict`s its
         // booking, so once payouts have run the booking cannot go before its payout does.
         // Notifications cascade from the booking and need no line of their own.
@@ -162,6 +199,20 @@ export class QaSessionSeeder extends Seeder {
               ),
             }),
       });
+
+      if (fixture.note !== undefined) {
+        const sentAt = new Date(startsAt.getTime() + (fixture.lengthMinutes + 40) * MINUTE);
+        const declined = fixture.note.status === 'declined';
+        em.create(SessionNote, {
+          booking,
+          version: 1,
+          body: fixture.note.body,
+          status: fixture.note.status,
+          declineComment: declined ? fixture.note.declineComment : null,
+          sentAt,
+          decidedAt: declined ? new Date(sentAt.getTime() + 10 * MINUTE) : null,
+        });
+      }
 
       fixture.messages.forEach((message, index) => {
         em.create(SessionMessage, {

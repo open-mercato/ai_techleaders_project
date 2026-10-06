@@ -348,6 +348,33 @@ describe('getContainer', () => {
     expect(logger.info).toHaveBeenCalledWith(payload, 'sessions.answer.posted');
   });
 
+  it('logs the default notes.note.sent subscriber, without any note text', async () => {
+    const container = await getContainer();
+    const payload = { bookingId: 'booking-1', noteId: 'note-1', version: 1 };
+
+    await container.cradle.eventBus.emit('notes.note.sent', payload);
+
+    expect(logger.info).toHaveBeenCalledWith(payload, 'notes.note.sent');
+  });
+
+  it('logs the default notes.note.approved subscriber, without any note text', async () => {
+    const container = await getContainer();
+    const payload = { bookingId: 'booking-1', noteId: 'note-1', version: 2 };
+
+    await container.cradle.eventBus.emit('notes.note.approved', payload);
+
+    expect(logger.info).toHaveBeenCalledWith(payload, 'notes.note.approved');
+  });
+
+  it('logs the default notes.note.declined subscriber with its count, never the comment', async () => {
+    const container = await getContainer();
+    const payload = { bookingId: 'booking-1', noteId: 'note-1', version: 2, declineCount: 2 };
+
+    await container.cradle.eventBus.emit('notes.note.declined', payload);
+
+    expect(logger.info).toHaveBeenCalledWith(payload, 'notes.note.declined');
+  });
+
   it('logs the default bookings.booking.confirmed subscriber', async () => {
     const container = await getContainer();
     const payload = {

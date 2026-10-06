@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { Booking } from '../entities/bookings/booking.entity';
 import { MentorProfile } from '../entities/mentors/mentor-profile.entity';
 import { Payout } from '../entities/payments/payout.entity';
+import { SessionNote } from '../entities/notes/session-note.entity';
 import { SessionMessage } from '../entities/sessions/session-message.entity';
 import { Slot } from '../entities/availability/slot.entity';
 import { User } from '../entities/auth/user.entity';
@@ -73,6 +74,8 @@ describe('QaSessionSeeder', () => {
       'qa-fixture-session-open',
       'qa-fixture-session-ended',
       'qa-fixture-session-answered',
+      'qa-fixture-session-note-awaiting',
+      'qa-fixture-session-note-declined',
     ]);
     expect(bookings.every((booking) => booking.status === 'confirmed')).toBe(true);
     // A confirmed booking carries what confirmed it, so the fixture is not a status typed on.
@@ -124,6 +127,33 @@ describe('QaSessionSeeder', () => {
     expect(answered.writtenAnswerAt!.getTime()).toBeLessThan(NOW.getTime());
   });
 
+  it('plants a note awaiting approval and a declined one, each on an answered session', async () => {
+    const harness = makeEm();
+
+    await new QaSessionSeeder().run(harness.em);
+
+    const notes = createdOf(harness.created, SessionNote) as {
+      version: number;
+      status: string;
+      declineComment: string | null;
+      sentAt: Date;
+      decidedAt: Date | null;
+    }[];
+    expect(notes.map((note) => [note.version, note.status])).toEqual([
+      [1, 'awaiting_approval'],
+      [1, 'declined'],
+    ]);
+    const [awaiting, declined] = notes;
+    // The database `CHECK`s: a comment exactly when declined, and a sent note always has sentAt.
+    expect(awaiting!.declineComment).toBeNull();
+    expect(awaiting!.decidedAt).toBeNull();
+    expect(declined!.declineComment).toContain('too vague');
+    expect(declined!.decidedAt!.getTime()).toBeGreaterThan(declined!.sentAt.getTime());
+    expect(notes.every((note) => note.sentAt.getTime() < NOW.getTime())).toBe(true);
+    const bookings = createdOf(harness.created, Booking) as { writtenAnswerAt?: Date }[];
+    expect(bookings.slice(4).every((booking) => booking.writtenAnswerAt !== undefined)).toBe(true);
+  });
+
   it('ends each booking where its length says, as bookings_ends_at_matches_length requires', async () => {
     const harness = makeEm();
 
@@ -134,7 +164,7 @@ describe('QaSessionSeeder', () => {
       endsAt: Date;
       lengthMinutes: number;
     }[];
-    expect(bookings).toHaveLength(4);
+    expect(bookings).toHaveLength(6);
     for (const booking of bookings) {
       expect(booking.endsAt.getTime() - booking.startsAt.getTime()).toBe(
         booking.lengthMinutes * 60_000,
@@ -149,7 +179,7 @@ describe('QaSessionSeeder', () => {
 
     const slots = createdOf(harness.created, Slot);
     const bookings = createdOf(harness.created, Booking);
-    expect(slots).toHaveLength(4);
+    expect(slots).toHaveLength(6);
     expect(slots.map((slot) => slot.startsAt)).toEqual(bookings.map((booking) => booking.startsAt));
     expect(slots.every((slot) => slot.removedAt === null)).toBe(true);
   });
@@ -180,16 +210,14 @@ describe('QaSessionSeeder', () => {
 
     await new QaSessionSeeder().run(harness.em);
 
-    // Messages, then any payout, then the booking, then the slot: a payout restricts its
+    // Messages, then any note, then any payout, then the booking, then the slot: a payout restricts its
     // booking and a booking restricts its slot, so neither can go before what points at it,
     // and leaving the slot behind would eventually hit the active-slot index.
     expect(harness.deleted.map((call) => call.entity)).toEqual([
-      SessionMessage, Payout, Booking, Slot,
-      SessionMessage, Payout, Booking, Slot,
-      SessionMessage, Payout, Booking, Slot,
-      SessionMessage, Payout, Booking, Slot,
+      ...Array.from({ length: 6 }, () => [SessionMessage, SessionNote, Payout, Booking, Slot]).flat(),
     ]);
-    expect(harness.deleted.slice(0, 4).map((call) => call.where)).toEqual([
+    expect(harness.deleted.slice(0, 5).map((call) => call.where)).toEqual([
+      { booking: 'old-booking' },
       { booking: 'old-booking' },
       { booking: 'old-booking' },
       { id: 'old-booking' },

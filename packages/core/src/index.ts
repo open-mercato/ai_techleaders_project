@@ -118,6 +118,18 @@ export {
   type PayoutRunSummary,
 } from './services/payments/payout.service';
 export {
+  NOTE_ANSWER_FIRST_MESSAGE,
+  NOTE_AWAITING_MESSAGE,
+  NOTE_CHANGED_MESSAGE,
+  NOTE_DECIDED_MESSAGE,
+  NOTE_MENTOR_ONLY_MESSAGE,
+  NOTE_NOTHING_TO_SEND_MESSAGE,
+  SessionNoteService,
+  type NoteDeclineCountDto,
+  type NoteVersionDto,
+  type NoteViewDto,
+} from './services/notes/session-note.service';
+export {
   MAX_SESSION_MESSAGES,
   SESSION_ENDED_MESSAGE,
   SESSION_FULL_MESSAGE,
@@ -154,6 +166,11 @@ export {
   notificationReadSchema,
   type NotificationReadInput,
 } from './validators/notifications/notification-read.schema';
+export { noteDraftSchema, type NoteDraftInput } from './validators/notes/note-draft.schema';
+export {
+  noteDeclineSchema,
+  type NoteDeclineInput,
+} from './validators/notes/note-decline.schema';
 export {
   answerUpdateSchema,
   type AnswerUpdateInput,

@@ -203,6 +203,80 @@ export class NotificationService {
     });
   }
 
+  /**
+   * Tell the mentee a session note awaits their approval (#28, R12).
+   *
+   * **The text says a note is waiting and links to the session — never the note.** The note is
+   * private to its two parties (R02) and an email leaves the product's access control for good.
+   */
+  async onNoteSent(bookingId: string): Promise<void> {
+    const booking = await this.em.findOne(
+      Booking,
+      { id: bookingId },
+      { populate: ['mentee', 'mentorProfile', 'mentorProfile.user'] },
+    );
+    if (booking === null) {
+      this.logger.warn({ bookingId }, 'booking vanished before the note notification');
+      return;
+    }
+
+    const mentor = booking.mentorProfile.user;
+    await this.tell(booking, 'note_awaiting_approval', booking.mentee, {
+      subject: `${mentor.displayName} sent you a session note to approve`,
+      text:
+        `${mentor.displayName} drafted a private note about your text session and is waiting for your decision.\n`
+        + `Review it in your session: ${this.env.APP_URL}/sessions/${booking.id}\n`,
+    });
+  }
+
+  /** Load the booking a decision was made on, with both parties; null (and a warning) if gone. */
+  private async decidedBooking(bookingId: string): Promise<IBooking | null> {
+    const booking = await this.em.findOne(
+      Booking,
+      { id: bookingId },
+      { populate: ['mentee', 'mentorProfile', 'mentorProfile.user'] },
+    );
+    if (booking === null) {
+      this.logger.warn({ bookingId }, 'booking vanished before the note decision notification');
+    }
+    return booking;
+  }
+
+  /**
+   * Tell the mentor the mentee approved the note (#29, D02).
+   *
+   * **The text says a decision was made and links to the session — never the note.**
+   */
+  async onNoteApproved(bookingId: string): Promise<void> {
+    const booking = await this.decidedBooking(bookingId);
+    if (booking === null) return;
+
+    await this.tell(booking, 'note_approved', booking.mentorProfile.user, {
+      subject: `${booking.mentee.displayName} approved your session note`,
+      text:
+        `${booking.mentee.displayName} approved the private note about your text session.\n`
+        + `It stays private to the two of you: ${this.env.APP_URL}/sessions/${booking.id}\n`,
+    });
+  }
+
+  /**
+   * Tell the mentor the mentee declined the note and wants a redraft (#29, R12).
+   *
+   * **The mentee's comment is not in the email.** It is the mentee's words about the mentor's
+   * work and lives behind the party check on the session screen, where the redraft is made.
+   */
+  async onNoteDeclined(bookingId: string): Promise<void> {
+    const booking = await this.decidedBooking(bookingId);
+    if (booking === null) return;
+
+    await this.tell(booking, 'note_declined', booking.mentorProfile.user, {
+      subject: `${booking.mentee.displayName} asked for changes to your session note`,
+      text:
+        `${booking.mentee.displayName} declined the note about your text session and left a comment.\n`
+        + `Read the comment and redraft it in the session: ${this.env.APP_URL}/sessions/${booking.id}\n`,
+    });
+  }
+
   /** Write the durable record, then try the email. Order is the point. */
   private async tell(
     booking: IBooking,
