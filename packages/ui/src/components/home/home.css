@@ -48,6 +48,52 @@
 .dm-home-hero-art { position: relative; top: 48px; width: min(640px, 100%); margin: -8px auto 0; }
 .dm-home-hero-art img { display: block; width: 100%; height: auto; }
 
+/* "During your session" — the two feature rows */
+.dm-home-help { padding-block: 128px 96px; }
+.dm-home-feature-row { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 80px; align-items: center; }
+.dm-home-feature-row + .dm-home-feature-row { margin-top: 112px; }
+.dm-home-feature-copy h3 { margin: 16px 0 24px; font-size: 32px; line-height: 40px; font-weight: 600; letter-spacing: -.035em; }
+.dm-home-feature-copy > p:not(.dm-home-eyebrow) { max-width: 48ch; color: var(--dm-text-sub-600); font-size: 16px; line-height: 28px; }
+.dm-home-feature-copy .dm-home-quiet-note { font-size: 12px; line-height: 20px; }
+.dm-home-check-list { display: grid; gap: 16px; list-style: none; padding: 0; margin: 32px 0; }
+.dm-home-check-list li { display: flex; gap: 12px; align-items: flex-start; font-size: 14px; line-height: 24px; }
+.dm-home-check-list svg { flex: 0 0 18px; width: 18px; height: 18px; margin-top: 3px; color: var(--dm-action-primary-label); }
+
+.dm-home-chat-scene { min-width: 0; }
+.dm-home-scene-caption { display: flex; align-items: center; gap: 8px; margin-bottom: 16px; color: var(--dm-action-primary-label); font-size: 13px; line-height: 20px; }
+.dm-home-scene-caption svg { width: 18px; height: 18px; }
+.dm-home-conversation.dm-card { padding: 0; gap: 0; overflow: hidden; border-radius: 16px; background: var(--dm-bg-white-0); }
+.dm-home-conversation header { display: flex; gap: 12px; align-items: center; padding: 24px; border-bottom: 1px solid var(--dm-stroke-soft-200); }
+.dm-home-conversation header > div { display: grid; gap: 4px; flex: 1 1 128px; }
+.dm-home-conversation header strong { font-size: 14px; font-weight: 500; }
+.dm-home-conversation header > div > span { font-size: 12px; color: var(--dm-text-sub-600); }
+.dm-home-avatar { width: 40px; height: 40px; display: grid; place-items: center; flex-shrink: 0; border-radius: 50%; background: var(--dm-bg-weak-50); font: 500 13px/20px var(--dm-font-mono); }
+.dm-home-message { padding: 24px; }
+.dm-home-message > span { font-size: 12px; color: var(--dm-text-sub-600); }
+.dm-home-message p { margin-top: 8px; font-size: 14px; line-height: 24px; }
+.dm-home-message-answer { background: var(--dm-bg-weak-25); border-top: 1px solid var(--dm-stroke-soft-200); }
+.dm-home-message pre { margin: 24px 0 0; max-width: 100%; overflow: auto; border: 1px solid var(--dm-stroke-soft-200); border-radius: 8px; padding: 16px; background: var(--dm-bg-white-0); font: 400 12px/24px var(--dm-font-mono); }
+.dm-home-scene-note { display: flex; justify-content: flex-end; gap: 16px; align-items: center; margin-top: 16px; color: var(--dm-text-sub-600); font: 400 12px/20px var(--dm-font-mono); }
+.dm-home-scene-note svg { width: 24px; height: 24px; color: var(--dm-action-primary-label); transform: rotate(-35deg); }
+
+.dm-home-answer-scene { position: relative; padding: 24px 24px 48px 0; }
+.dm-home-answer-sheet { border: 1px solid var(--dm-stroke-soft-200); border-radius: 8px 24px 8px 8px; padding: 32px; background: var(--dm-bg-weak-25); transform: rotate(-2deg); }
+.dm-home-answer-label { display: flex; gap: 12px; align-items: center; color: var(--dm-text-sub-600); font-size: 12px; line-height: 20px; }
+.dm-home-answer-label svg { width: 20px; height: 20px; color: var(--dm-action-primary-label); }
+.dm-home-answer-sheet h3 { margin: 24px 0 16px; font-size: 24px; line-height: 32px; font-weight: 600; letter-spacing: -.03em; }
+.dm-home-answer-sheet > p { color: var(--dm-text-sub-600); font-size: 14px; line-height: 24px; }
+.dm-home-code-line { display: flex; align-items: center; gap: 12px; margin-top: 24px; padding: 16px; border: 1px solid var(--dm-stroke-soft-200); border-radius: 8px; background: var(--dm-bg-white-0); }
+.dm-home-code-line svg { width: 18px; height: 18px; flex-shrink: 0; color: var(--dm-action-primary-label); }
+.dm-home-code-line code { font: 400 12px/20px var(--dm-font-mono); overflow-wrap: anywhere; }
+.dm-home-answer-next { margin-top: 24px; padding-top: 24px; border-top: 1px solid var(--dm-stroke-soft-200); }
+.dm-home-answer-next > span { color: var(--dm-text-sub-600); font: 500 10px/16px var(--dm-font-mono); letter-spacing: .04em; text-transform: uppercase; }
+.dm-home-answer-next p { margin-top: 8px; font-size: 14px; line-height: 24px; }
+.dm-home-private-stamp { display: flex; gap: 16px; align-items: center; position: relative; margin: -8px -24px 0 32px; padding: 24px; border: 1px solid var(--dm-stroke-soft-200); border-radius: 12px; background: var(--dm-bg-white-0); transform: rotate(2deg); }
+.dm-home-private-stamp svg { width: 24px; height: 24px; flex-shrink: 0; color: var(--dm-action-primary-label); }
+.dm-home-private-stamp > div { display: grid; gap: 8px; }
+.dm-home-private-stamp strong { font-size: 14px; font-weight: 500; }
+.dm-home-private-stamp span { color: var(--dm-text-sub-600); font-size: 12px; line-height: 20px; }
+
 /* Footer */
 .dm-home-footer { padding: 64px 32px 32px; color: var(--dm-static-static-white); background: var(--dm-static-static-black); }
 .dm-home-footer-inner { display: grid; width: 100%; max-width: 1136px; margin: auto; grid-template-columns: 1fr 1fr; gap: 48px; }
@@ -62,6 +108,8 @@
 @media (max-width: 1000px) {
   /* Four actions no longer fit beside the wordmark; the sections stay a short scroll away. */
   .dm-home-header .dm-home-section-link { display: none; }
+  .dm-home-feature-row { gap: 40px; }
+  .dm-home-feature-copy h3 { font-size: 28px; line-height: 36px; }
 }
 
 @media (max-width: 760px) {
@@ -71,6 +119,14 @@
   .dm-home-lead { font-size: 16px; line-height: 28px; }
   .dm-home-wide-break { display: none; }
   .dm-home-hero-art { top: 32px; margin-top: 0; }
+  .dm-home-help { padding-block: 96px 64px; }
+  .dm-home-feature-row { grid-template-columns: minmax(0, 1fr); gap: 48px; }
+  .dm-home-feature-row + .dm-home-feature-row { margin-top: 80px; }
+  /* The copy leads on a narrow screen; the illustration follows what it explains. */
+  .dm-home-feature-reverse .dm-home-feature-copy { grid-row: 1; }
+  .dm-home-answer-scene { padding-left: 8px; }
+  .dm-home-answer-sheet { padding: 24px; }
+  .dm-home-private-stamp { padding: 20px; gap: 12px; }
   .dm-home-header .dm-button { padding-inline: 12px; }
   .dm-home-wordmark { font-size: 23px; }
   .dm-home-container { padding-inline: 24px; }
@@ -79,4 +135,13 @@
   .dm-home-footer-inner { grid-template-columns: minmax(0, 1fr); gap: 32px; }
   .dm-home-footer-inner nav { justify-content: flex-start; gap: 24px; }
   .dm-home :where(#home-how-it-works, #home-mentor) { scroll-margin-top: 144px; }
+}
+
+@media (max-width: 380px) {
+  .dm-home-conversation header { flex-wrap: wrap; }
+  .dm-home-conversation header .dm-badge { margin-left: 52px; }
+  .dm-home-conversation header, .dm-home-message { padding: 20px; }
+  .dm-home-message pre { padding: 12px; font-size: 11px; }
+  .dm-home-answer-sheet { padding: 20px; }
+  .dm-home-private-stamp { margin-left: 8px; padding: 16px; }
 }
