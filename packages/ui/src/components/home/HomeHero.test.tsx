@@ -5,7 +5,9 @@ import { HOME_SESSION_FACTS, HomeHero } from './HomeHero';
 
 afterEach(cleanup);
 
-const illustration = <img src="/developer-mentoring.png" alt="" />;
+// A stand-in for the host's `next/image` element: the hero only renders what it is handed,
+// and `@devmentor/ui` cannot import `next` to render the real thing here.
+const illustration = <span data-testid="illustration" />;
 
 it('leads with what a mentor does for you and one way to start', () => {
   render(<HomeHero mentorsHref="/mentors" illustration={illustration} />);
@@ -46,13 +48,10 @@ it('gives every chip a decorative icon the label does not depend on', () => {
   );
 });
 
-it('renders the illustration the host supplies', () => {
-  const { container } = render(
-    <HomeHero mentorsHref="/mentors" illustration={<img src="/art.png" alt="" data-testid="art" />} />,
-  );
+it('renders the illustration the host supplies, in its own slot', () => {
+  const { container } = render(<HomeHero mentorsHref="/mentors" illustration={illustration} />);
 
-  const art = container.querySelector('.dm-home-hero-art img');
-  expect(art).toHaveProperty('dataset.testid', 'art');
-  // Decorative: the hero's meaning is in the heading, not the picture.
-  expect(art).toHaveProperty('alt', '');
+  const slot = container.querySelector('.dm-home-hero-art');
+  expect(slot!.children).toHaveLength(1);
+  expect(slot!.firstElementChild).toHaveProperty('dataset.testid', 'illustration');
 });
