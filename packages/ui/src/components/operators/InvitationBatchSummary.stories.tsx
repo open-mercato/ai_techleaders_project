@@ -1,0 +1,11 @@
+import type { Meta, StoryObj } from '@storybook/react-vite';
+import { InvitationBatchSummary } from './InvitationBatchSummary';
+import { Button } from '../ui/button';
+const meta = { title: 'Product/Invitation batch summary', component: InvitationBatchSummary, tags: ['autodocs'], args: { number: 1, sent: 12, accepted: 8, published: 5 }, parameters: { docs: { description: { component: 'Operator batch report for #30. Counts come from the service; invitations stop when the first batch misses its publishing threshold. Delivery and acceptance are separate states. The connected prototype includes local invitation creation and recovery.' } } } } satisfies Meta<typeof InvitationBatchSummary>;
+export default meta;
+type Story = StoryObj<typeof meta>;
+export const InProgress: Story = {};
+export const Empty: Story = { args: { sent: 0, accepted: 0, published: 0 } };
+export const Pending: Story = { args: { pending: true } };
+export const Full: Story = { args: { sent: 20, actions: <Button>Open next batch</Button> } };
+export const InvitationsStopped: Story = { args: { sent: 20, accepted: 20, published: 3, stopped: true } };

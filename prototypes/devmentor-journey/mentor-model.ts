@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { OTHER_MENTORS } from './mentors';
 import type { DemoUser } from './auth-model';
 import { DEMO_NOW, INITIAL_SLOTS, type Slot } from './flow';
 
@@ -31,10 +32,15 @@ export const mentorProfileSchema = z.object({
   stacks: z.array(z.enum(MENTOR_STACKS, 'Choose one of the available technologies.'))
     .min(1, 'Choose at least one technology.').transform(values => [...new Set(values)]),
 });
-export const mentorPricesSchema = z.object({
-  25: z.number('Set your 25-minute price.').int('Use a whole PLN amount.').min(90, 'The minimum for 25 minutes is PLN 90.').max(600, 'The maximum for 25 minutes is PLN 600.'),
-  50: z.number('Set your 50-minute price.').int('Use a whole PLN amount.').min(180, 'The minimum for 50 minutes is PLN 180.').max(1200, 'The maximum for 50 minutes is PLN 1,200.'),
-});
+export type PriceBounds = { minimum25: number; maximum25: number; minimum50: number; maximum50: number };
+export const DEFAULT_PRICE_BOUNDS: PriceBounds = { minimum25: 90, maximum25: 600, minimum50: 180, maximum50: 1200 };
+export function createMentorPricesSchema(bounds: PriceBounds) {
+  return z.object({
+    25: z.number('Set your 25-minute price.').int('Use a whole PLN amount.').min(bounds.minimum25, `The minimum for 25 minutes is PLN ${bounds.minimum25}.`).max(bounds.maximum25, `The maximum for 25 minutes is PLN ${bounds.maximum25}.`),
+    50: z.number('Set your 50-minute price.').int('Use a whole PLN amount.').min(bounds.minimum50, `The minimum for 50 minutes is PLN ${bounds.minimum50}.`).max(bounds.maximum50, `The maximum for 50 minutes is PLN ${bounds.maximum50.toLocaleString('en-GB')}.`),
+  });
+}
+export const mentorPricesSchema = createMentorPricesSchema(DEFAULT_PRICE_BOUNDS);
 const slotSchema = z.string().datetime({ offset: true, message: 'Choose a valid date and time.' })
   .refine(value => Date.parse(value) >= DEMO_NOW + 2 * 60 * 60_000, 'Choose a time at least two hours ahead.');
 const connectSchema = z.enum(['incomplete', 'pending', 'enabled', 'restricted']);
@@ -64,13 +70,21 @@ export function createMentorDemo() {
   const profiles = new Map<string, MentorProfile>();
   let injectedFailure = false;
   let slotSequence = 0;
-  let invitationUsed = false;
+  const usedInvitations = new Set<string>();
+  let priceBounds = { ...DEFAULT_PRICE_BOUNDS };
 
   function reset() {
     profiles.clear();
+    priceBounds = { ...DEFAULT_PRICE_BOUNDS };
+    for (const mentor of OTHER_MENTORS) profiles.set(mentor.id, {
+      ownerId: mentor.id, displayName: mentor.name, description: mentor.bio.join("\n\n"), publicWorkUrl: `https://example.test/mentors/${mentor.id}`,
+      stacks: [...mentor.stacks], published: true, prices: {25: mentor.price25, 50: mentor.price50},
+      slots: mentor.availableSlots.map((start,index) => ({id: `${mentor.id}-${index}`, start})),
+      connect: "incomplete", acceptedAt: null, publishDueAt: null,
+    });
     injectedFailure = false;
     slotSequence = 0;
-    invitationUsed = false;
+    usedInvitations.clear();
     profiles.set('alex', {
       ownerId: 'alex', displayName: 'Alex Laurent',
       description: 'I help you simplify complex types, untangle React state and decide how your API should respond.',
@@ -103,13 +117,16 @@ export function createMentorDemo() {
   }
 
   return {
+    getPriceBounds(): PriceBounds { return { ...priceBounds }; },
+    setPriceBounds(bounds: PriceBounds) { priceBounds = { ...bounds }; },
+    getPublished(): MentorProfile[] { return [...profiles.values()].filter(profile => profile.published).map(clone); },
     getProfile(user: DemoUser): MentorProfile { return clone(profileFor(user)); },
     getPublic(ownerId: string): MentorProfile | null {
       const profile = profiles.get(ownerId);
       return profile?.published ? clone(profile) : null;
     },
-    getInvitation(mode: InvitationMode) {
-      if (mode === 'valid' && invitationUsed) mode = 'used';
+    getInvitation(mode: InvitationMode, invitationId = 'sample') {
+      if (mode === 'valid' && usedInvitations.has(invitationId)) mode = 'used';
       const content = {
         valid: { title: 'You are invited to mentor', message: 'Publish your page, set both session prices and add your first bookable time within 14 days of accepting.' },
         expired: { title: 'This invitation has expired', message: 'Ask the person who invited you for a new invitation.' },
@@ -118,14 +135,14 @@ export function createMentorDemo() {
       }[mode];
       return { mode, status: mode, canAccept: mode === 'valid', ...content, expiresAt: mode === 'valid' ? '2026-09-17T08:00:00.000Z' : null };
     },
-    acceptInvitation(user: DemoUser | null, mode: InvitationMode): MentorResult {
+    acceptInvitation(user: DemoUser | null, mode: InvitationMode, invitationId = 'sample'): MentorResult {
       if (!user) return failure('unauthorized', 'Sign in to accept your invitation.');
       if (mode !== 'valid') return failure(`invitation_${mode}`, 'This invitation cannot be accepted. Ask for a new invitation.');
       const unavailable = serviceFailure();
       if (unavailable) return unavailable;
-      if (invitationUsed) return failure('invitation_used', 'This invitation has already been accepted. Sign in to the account that accepted it.');
+      if (usedInvitations.has(invitationId)) return failure('invitation_used', 'This invitation has already been accepted. Sign in to the account that accepted it.');
       const profile = profileFor(user);
-      invitationUsed = true;
+      usedInvitations.add(invitationId);
       profile.acceptedAt = new Date(DEMO_NOW).toISOString();
       profile.publishDueAt = new Date(DEMO_NOW + 14 * 86_400_000).toISOString();
       return success(profile);
@@ -151,7 +168,7 @@ export function createMentorDemo() {
     savePrices(user: DemoUser | null, input: unknown): MentorResult {
       const denied = authorize(user);
       if (denied) return denied;
-      const parsed = mentorPricesSchema.safeParse(input);
+      const parsed = createMentorPricesSchema(priceBounds).safeParse(input);
       if (!parsed.success) return validationFailure(parsed.error);
       const profile = profileFor(user!);
       profile.prices = parsed.data;
@@ -177,6 +194,12 @@ export function createMentorDemo() {
       if (slot.blockedReason === 'Booked') return failure('slot_booked', 'This time has a booking. Open the session to review cancellation options.');
       profile.slots = profile.slots.filter(slot => slot.id !== id);
       return success(profile);
+    },
+    releaseSlot(ownerId: string, id: string): boolean {
+      const slot = profiles.get(ownerId)?.slots.find(item => item.id === id);
+      if (!slot || slot.blockedReason !== 'Booked') return false;
+      delete slot.blockedReason;
+      return true;
     },
     // Called after the prototype checkout confirms a booking, never by the mentor form.
     bookSlot(ownerId: string, id: string): MentorResult {

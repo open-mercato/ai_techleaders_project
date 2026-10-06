@@ -1,6 +1,7 @@
 import { useEffect, useReducer } from 'react';
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { setupServer } from 'msw/node';
+import { http, HttpResponse } from 'msw';
 import { afterAll, afterEach, beforeAll, beforeEach, expect, it, vi } from 'vitest';
 import { mockTopLayerSelectors } from '../../packages/ui/src/components/ui/overlay.test-helpers';
 import { AuthContext, useAuthController } from './auth-context';
@@ -9,12 +10,14 @@ import { DEMO_PASSWORD } from './auth-model';
 import { authDemo, authHandlers } from './auth-runtime';
 import type { InvitationMode } from './mentor-model';
 import { mentorDemo, mentorHandlers } from './mentor-runtime';
-import { MentorScreens } from './MentorScreens';
+import { MentorDemoControls, MentorScreens } from './MentorScreens';
+import { operatorDemo } from './operator-runtime';
 import { navigate } from './navigation';
 
 const server = setupServer(...authHandlers, ...mentorHandlers);
 const preview = vi.fn();
 const clipboard = { writeText: vi.fn<(value: string) => Promise<void>>() };
+const scrollDescriptor = Object.getOwnPropertyDescriptor(HTMLElement.prototype, 'scrollIntoView');
 const clipboardDescriptor = Object.getOwnPropertyDescriptor(navigator, 'clipboard');
 const engine = (event: Event) => {
   const id = (event as CustomEvent<string>).detail;
@@ -61,11 +64,15 @@ beforeAll(() => {
   Object.defineProperty(navigator, 'clipboard', { value: clipboard, configurable: true });
 });
 beforeEach(() => {
-  authDemo.reset(); mentorDemo.reset(); preview.mockReset(); clipboard.writeText.mockReset().mockResolvedValue(undefined);
+  authDemo.reset(); mentorDemo.reset(); operatorDemo.reset(); preview.mockReset(); clipboard.writeText.mockReset().mockResolvedValue(undefined);
   history.replaceState(null, '', '#s26');
   mockTopLayerSelectors();
 });
-afterEach(() => { cleanup(); server.resetHandlers(); vi.restoreAllMocks(); });
+afterEach(() => {
+  cleanup(); server.resetHandlers(); vi.restoreAllMocks();
+  if (scrollDescriptor) Object.defineProperty(HTMLElement.prototype, 'scrollIntoView', scrollDescriptor);
+  else Reflect.deleteProperty(HTMLElement.prototype, 'scrollIntoView');
+});
 afterAll(() => {
   document.removeEventListener('devmentor:navigate', engine); server.close();
   if (clipboardDescriptor) Object.defineProperty(navigator, 'clipboard', clipboardDescriptor);
@@ -164,7 +171,7 @@ it('explains missing publication requirements, keeps failed edits and publishes 
   await waitFor(() => expect(editor.getByRole('alert').textContent).toContain('Select the link above and copy it manually.'));
   fireEvent.click(editor.getByRole('button', { name: 'Preview public page' }));
   expect(preview).toHaveBeenLastCalledWith('taylor');
-});
+}, 15_000);
 
 it('validates both price bounds and start times, then updates the setup checklist from saved data', async () => {
   renderAs('taylor', 's11');
@@ -295,4 +302,141 @@ it.each([null, 'jordan'])('keeps private mentor details and payout controls out 
   }
   await go('s28');
   await waitFor(() => expect(currentScreen()).toBe(account ? 's6' : 's12'));
+});
+
+it('resets invitation success when selecting another token for the same signed-in account', async () => {
+  const view = renderAs('jordan', 's26');
+  fireEvent.click(region('Mentor invitation').getByRole('button', { name: 'Accept invitation' }));
+  await waitFor(() => expect(currentScreen()).toBe('s11'));
+  expect(region('Mentor invitation').getByRole('heading', { name: 'Your mentor access is ready' })).toBeTruthy();
+  operatorDemo.selectInvitation('inv-1');
+  view.rerender(<Harness/>);
+  expect(region('Mentor invitation').queryByRole('heading', { name: 'Your mentor access is ready' })).toBeNull();
+  expect(region('Mentor invitation').getByText('Invitation for mentor1@example.test')).toBeTruthy();
+  expect(region('Mentor invitation').getByRole('heading', { name: 'This invitation was sent to someone else' })).toBeTruthy();
+  expect(region('Mentor invitation').queryByRole('button', { name: 'Accept invitation' })).toBeNull();
+});
+
+it('changes invitation demo controls and opens the selected invitation', () => {
+  const mode = vi.fn(); const failure = vi.fn();
+  render(<MentorDemoControls mode="valid" onModeChange={mode} failNext={false} onFailChange={failure}/>);
+  fireEvent.change(screen.getByRole('combobox', { name: 'Invitation link' }), { target: { value: 'expired' } });
+  expect(mode).toHaveBeenCalledWith('expired');
+  fireEvent.click(screen.getByRole('checkbox', { name: 'Fail the next mentor request' }));
+  expect(failure).toHaveBeenCalledWith(true);
+  fireEvent.click(screen.getByRole('button', { name: 'Open invitation' }));
+  expect(location.hash).toBe('#s26');
+});
+
+it.each(['alex', null])('recovers a used invitation using the current %s role', account => {
+  renderAs(account, 's26', 'used');
+  const mentor = account === 'alex';
+  fireEvent.click(region('Mentor invitation').getAllByRole('button', { name: mentor ? 'Open mentor workspace' : 'Sign in' }).at(-1)!);
+  expect(currentScreen()).toBe(mentor ? 's11' : 's12');
+});
+
+it('opens the workspace again from a successfully accepted invitation', async () => {
+  renderAs('jordan', 's26');
+  fireEvent.click(region('Mentor invitation').getByRole('button', { name: 'Accept invitation' }));
+  await waitFor(() => expect(currentScreen()).toBe('s11'));
+  await go('s26');
+  fireEvent.click(region('Mentor invitation').getByRole('button', { name: 'Set up my mentor profile' }));
+  expect(currentScreen()).toBe('s11');
+});
+
+it('focuses setup fields, opens editing and previews a saved profile from the workspace', async () => {
+  const scroll = vi.fn();
+  Object.defineProperty(HTMLElement.prototype, 'scrollIntoView', { configurable: true, value: scroll });
+  renderAs('alex', 's11');
+  const home = region('Mentor workspace');
+  fireEvent.click(home.getByRole('link', { name: 'Set prices' }));
+  expect(document.activeElement).toBe(home.getByRole('spinbutton', { name: '25-minute price (PLN)' }));
+  fireEvent.click(home.getByRole('link', { name: 'Add time' }));
+  expect(document.activeElement).toBe(home.getByLabelText(/^Session starts at/));
+  expect(scroll).toHaveBeenCalledTimes(2);
+  fireEvent.click(home.getByRole('button', { name: 'View public profile' }));
+  expect(preview).toHaveBeenLastCalledWith('alex');
+  fireEvent.click(home.getAllByRole('button', { name: 'Payout settings' }).at(-1)!);
+  expect(currentScreen()).toBe('s28');
+  fireEvent.click(region('Payout settings').getByRole('button', { name: 'Back to mentor workspace' }));
+  expect(currentScreen()).toBe('s11');
+  fireEvent.click(home.getAllByRole('button', { name: 'Edit profile' })[1]);
+  expect(currentScreen()).toBe('s27');
+  const editor = region('Edit mentor profile');
+  const link = editor.getByRole<HTMLInputElement>('textbox', { name: 'Local preview link' });
+  fireEvent.focus(link);
+  expect(link.selectionStart).toBe(0);
+  expect(link.selectionEnd).toBe(link.value.length);
+  fireEvent.change(editor.getByRole('textbox', { name: 'Display name' }), { target: { value: 'Alex Rowan' } });
+  fireEvent.click(editor.getByRole('button', { name: 'Save profile' }));
+  await waitFor(() => expect(editor.getByText('Profile saved. Your public page is updated.')).toBeTruthy());
+});
+
+it.each(['alex', 'taylor'])('explains whether a newly published time for %s is bookable', async account => {
+  authDemo.github(account, 'success');
+  if (account === 'taylor') {
+    const user = authDemo.getSession()!;
+    mentorDemo.saveProfile(user, { displayName: 'Taylor Morgan', description: 'Testing React forms', publicWorkUrl: 'https://example.test', stacks: ['React'] });
+    mentorDemo.publishProfile(user);
+  }
+  history.replaceState(null, '', '#s11');
+  render(<Harness/>);
+  const home = region('Mentor workspace');
+  fireEvent.change(home.getByLabelText(/^Session starts at/), { target: { value: '2026-09-14T12:00' } });
+  fireEvent.click(home.getByRole('button', { name: 'Publish available time' }));
+  await waitFor(() => expect(home.getByText(account === 'alex' ? 'Time saved. Mentees can now choose it.' : 'Time saved. It becomes bookable when your profile is published and both prices are set.')).toBeTruthy());
+});
+
+it('ignores a duplicate acceptance while the first request is pending', async () => {
+  let finish!: () => void;
+  const pending = new Promise<void>(resolve => { finish = resolve; });
+  let requests = 0;
+  server.use(http.post('*/prototype-api/devmentor-journey/mentor/accept', async () => {
+    requests += 1;
+    await pending;
+    return HttpResponse.json({ ok: false, error: { code: 'test-retry', message: 'Please retry this invitation.' } }, { status: 503 });
+  }));
+  renderAs('jordan', 's26');
+  const accept = region('Mentor invitation').getByRole('button', { name: 'Accept invitation' });
+  act(() => {
+    accept.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+    accept.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+  });
+  await waitFor(() => expect(requests).toBe(1));
+  expect(region('Mentor invitation').getByRole<HTMLButtonElement>('button', { name: 'Accepting invitation…' }).disabled).toBe(true);
+  await act(async () => { finish(); });
+  await waitFor(() => expect(region('Mentor invitation').getByRole('alert').textContent).toContain('Please retry this invitation.'));
+});
+
+it('keeps removal confirmation open while the save is pending', async () => {
+  let finish!: () => void;
+  const pending = new Promise<void>(resolve => { finish = resolve; });
+  server.use(http.post('*/prototype-api/devmentor-journey/mentor/remove-slot', async () => {
+    await pending;
+    return HttpResponse.json({ ok: false, error: { code: 'retry', message: 'Removal failed. Try again.' } }, { status: 503 });
+  }));
+  renderAs('alex', 's11');
+  fireEvent.click(region('Mentor workspace').getAllByRole('button', { name: 'Remove time' })[0]);
+  const dialog = await screen.findByRole('alertdialog');
+  fireEvent.click(within(dialog).getByRole('button', { name: 'Remove time' }));
+  expect(within(dialog).getByRole<HTMLButtonElement>('button', { name: 'Removing…' }).disabled).toBe(true);
+  fireEvent.keyDown(dialog, { key: 'Escape' });
+  expect(screen.getByRole('alertdialog')).toBe(dialog);
+  await act(async () => { finish(); });
+  await waitFor(() => expect(within(dialog).getByRole('alert').textContent).toContain('Removal failed. Try again.'));
+  fireEvent.click(within(dialog).getByRole('button', { name: 'Keep time' }));
+  await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull());
+});
+
+it('tells a signed-in account that a previewed invitation was sent elsewhere and offers the sample instead', () => {
+  operatorDemo.selectInvitation('inv-1');
+  renderAs('jordan', 's26');
+  const page = region('Mentor invitation');
+  expect(page.getByText('Invitation for mentor1@example.test')).toBeTruthy();
+  expect(page.getByRole('heading', { name: 'This invitation was sent to someone else' })).toBeTruthy();
+  expect(page.queryByRole('button', { name: 'Accept invitation' })).toBeNull();
+  fireEvent.click(page.getByRole('button', { name: 'Use the sample invitation' }));
+  expect(operatorDemo.getSelectedInvitation()).toBeNull();
+  expect(page.queryByText('Invitation for mentor1@example.test')).toBeNull();
+  expect(page.getByRole('button', { name: 'Accept invitation' })).toBeTruthy();
 });

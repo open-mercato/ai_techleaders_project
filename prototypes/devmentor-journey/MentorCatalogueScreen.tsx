@@ -10,7 +10,7 @@ import { navigate } from './navigation';
 import type { PrototypeMentor } from './mentors';
 import './mentor-catalogue.css';
 
-export function MentorCatalogueScreen({ mentors, now, onFullProfile }: { mentors: PrototypeMentor[]; now: string; onFullProfile?: () => void }) {
+export function MentorCatalogueScreen({ mentors, now, onFullProfile }: { mentors: PrototypeMentor[]; now: string; onFullProfile?: (id: string) => void }) {
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [open, setOpen] = useState(false);
   const clickedButton = useRef<HTMLButtonElement | null>(null);
@@ -41,11 +41,12 @@ export function MentorCatalogueScreen({ mentors, now, onFullProfile }: { mentors
   }
 
   return <Screen id="s19" title="Mentor catalogue" description="Search by name, technology or topic, compare session prices and read a mentor's profile." refs={['#16', '#18', '#20']}
-    note="Six fictional mentors for local search, filter and profile interactions. Availability uses 10 September 2026, 08:00 UTC. All times, prices and rating summaries are sample data. Alex Laurent has the complete booking and session flow; the other profiles return to the catalogue. Search state lasts for this visit and resets on reload. No requests are sent to a search service.">
+    note="Six fictional mentors for local search, filter and profile interactions. Availability uses 10 September 2026, 08:00 UTC. All times, prices and rating summaries are sample data. Every profile opens its own booking flow. Mentors without availability remain visible. Search state lasts for this visit and resets on reload. No requests are sent to a search service.">
     <PublicPage className="mentor-catalogue-page">
       <h1 className="sr-only">Mentor catalogue</h1>
       <div onClickCapture={event => {
-        if (event.target instanceof Element) clickedButton.current = event.target.closest<HTMLButtonElement>('button');
+        // React normalizes text-node click targets to their containing element.
+        clickedButton.current = (event.target as Element).closest<HTMLButtonElement>('button');
       }}>
         <MentorSearch mentors={mentors} now={now} onViewProfile={openProfile} />
       </div>
@@ -57,7 +58,7 @@ export function MentorCatalogueScreen({ mentors, now, onFullProfile }: { mentors
         profileTitle.current?.focus();
       }} onCloseAutoFocus={event => {
         event.preventDefault();
-        if (destination.current) { if (onFullProfile) onFullProfile(); else navigate(destination.current); }
+        if (destination.current) { if (onFullProfile) onFullProfile(mentor!.id === 'alex-laurent' ? 'alex' : mentor!.id); else navigate(destination.current); }
         else if (!leavingCatalogue.current) profileTrigger.current?.focus();
       }}>
         <DialogHeader className="catalogue-profile-header">
@@ -101,7 +102,7 @@ export function MentorCatalogueScreen({ mentors, now, onFullProfile }: { mentors
 
         <DialogFooter className="catalogue-profile-footer">
           <Button intent="neutral" appearance="stroke" onClick={() => setOpen(false)}>Back to results</Button>
-          {mentor.id === 'alex-laurent' && <Button onClick={() => { destination.current = 's1'; setOpen(false); }}>View full profile<ArrowRight aria-hidden="true" /></Button>}
+          <Button onClick={() => { destination.current = 's1'; setOpen(false); }}>View full profile<ArrowRight aria-hidden="true" /></Button>
         </DialogFooter>
       </DialogContent>}
     </Dialog>

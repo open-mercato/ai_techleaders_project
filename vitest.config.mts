@@ -276,6 +276,8 @@ export default defineConfig({
         'packages/ui/src/components/mentors/technology-icons.ts',
         'packages/ui/src/components/notes/NoteReview.tsx',
         'packages/ui/src/components/operators/MetricSummary.tsx',
+        'packages/ui/src/components/operators/InvitationBatchSummary.tsx',
+        'packages/ui/src/components/sessions/SessionDocumentEditor.tsx',
         'packages/ui/src/components/payments/PaymentStatus.tsx',
         'packages/ui/src/components/sessions/SessionCard.tsx',
         'packages/ui/src/components/sessions/SessionComposer.tsx',
