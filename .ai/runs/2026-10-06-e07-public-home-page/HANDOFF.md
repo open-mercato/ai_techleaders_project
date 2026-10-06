@@ -1,45 +1,63 @@
 # Handoff — 2026-10-06-e07-public-home-page
 
-**Last updated:** 2026-10-06T13:45Z
+**Last updated:** 2026-10-06T13:55Z
 **Branch:** `feat/e07-public-home-page`
-**PR:** https://github.com/open-mercato/ai_techleaders_project/pull/86 (draft — see below)
+**PR:** https://github.com/open-mercato/ai_techleaders_project/pull/86 — **draft**, `Status: in-progress`
 **Current phase/step:** Phase 4 Step 4.2 — the only `todo` row
-**Last commit:** `60ad29d` — fix(ui): keep the home footer readable in the dark theme (#85)
+**Last code commit:** `deac7bf` — fix(home): apply the code-review findings on the home page (#85)
 
 ## What just happened
-- The feature is complete and gated: 13 of 14 Steps done, the full `validation.commands` list
-  green, 100% per-file unit coverage, Storybook and the prototype checks green, `npm run build`
-  reporting `/` dynamic and succeeding with no database. Details in `final-gate-checks.md`.
-- The design-system pass found and fixed one real defect: the footer was ~1.6:1 in the dark
-  theme (Step `2.1-ds-fix`).
+- The home page is implemented, gated and reviewed. 14 of 15 Steps done; `final-gate-checks.md`
+  has the command-by-command record.
+- The final gate's design-system pass found one real defect — the footer was ~1.6:1 in the dark
+  theme — fixed as Step `2.1-ds-fix` (`60ad29d`).
+- `om-auto-review-pr 86 --autofix` ran and **approved**, with three minor findings raised and
+  fixed in `deac7bf`: the scroll-offset selector repeated the two anchor ids that
+  `home-links.ts` owns, the page awaited its two reads in sequence, and the band rendered an
+  uncapped mentor bio. GitHub refuses a formal approval on one's own PR, so the verdict is a
+  comment.
+- Pipeline label moved `review` → `blocked`: blocked on a machine with a browser, not on code.
 
 ## Next concrete action
-- **Step 4.2 — export the design screenshots to `docs/designs/e07/`.** On a machine with a
-  browser: `npm run test:browser:install:ci` (needs root), then `npm run test:integration`,
-  which writes `home.png`, `home-narrow.png` and `home-mentor-band.png` into
-  `test-results/integration/`. Copy them to `docs/designs/e07/` under the names in that
-  folder's `README.md`, embed them in #85, flip the Tasks row to `done`, set the PR body's
-  `Status:` to `complete` and `gh pr ready 86`.
-- Resume with `om-auto-continue-pr-loop 86`.
+**One thing is left, and it needs a browser.**
+
+1. On a machine with one: `npm run test:browser:install:ci` (needs root), then
+   `npm run test:integration`. That writes `home.png`, `home-narrow.png` and
+   `home-mentor-band.png` to `test-results/integration/`.
+2. Copy them into `docs/designs/e07/` under the names in that folder's `README.md` and embed
+   them in #85. That closes Step 4.2.
+3. Work the P0/P1/P2 list in the PR's manual-QA comment — this is the first time a person looks
+   at the page — and add `qa-approved` when it passes.
+4. Flip the Tasks row to `done`, set the PR body's `Status:` to `complete`, move `blocked` →
+   `merge-queue`, and `gh pr ready 86`.
+
+Resume with `om-auto-continue-pr-loop 86`.
 
 ## Blockers / open questions
-- **Blocker (environment, not code):** no browser here — `agent-browser`'s Chrome and both
-  cached Playwright Chromium builds fail with `libnspr4.so` missing, and the Playwright MCP
-  browser is denied in this session. No Docker either, so `npm run test:integration` cannot
-  start its PostgreSQL ("Could not find a working container runtime strategy"). CI runs that
-  suite on this draft PR instead.
-- **Open, for founder A / the maintainer, not blocking:** the two decisions this run took on
-  #85's blocking questions — compose `@devmentor/ui` rather than rewrite in Tailwind, and
-  feature a real published mentor rather than the prototype's fictional one. Both are argued in
-  `.ai/specs/2026-10-06-home-page.md` (Approach) and summarized on the PR; each is reversible.
+- **Blocker (environment, not code):** no browser here. `agent-browser`'s bundled Chrome and
+  both cached Playwright Chromium builds fail with `libnspr4.so: cannot open shared object
+  file`; installing the system libraries needs root. The Playwright MCP browser is denied in
+  this session's permission mode. No Docker either, so `npm run test:integration` cannot start
+  its PostgreSQL ("Could not find a working container runtime strategy"). **CI runs that suite
+  on this draft PR**, which is where the scenario actually executes.
+- **Open, for the owners, not blocking:** the two calls this run took on #85's blocking
+  questions — compose `@devmentor/ui` rather than rewrite in Tailwind (owner: maintainer, F1),
+  and feature a real published mentor rather than the prototype's fictional one (owner:
+  founder A, N02/D26). Both argued in `.ai/specs/2026-10-06-home-page.md` → Approach, both
+  summarized on the PR, both reversible — the first by moving markup, the second by deleting
+  one section.
+- **Observation, not filed:** `packages/ui/src/components/sessions/WrittenAnswer.tsx` carries a
+  third inline initials derivation with a `'?'` fallback. Left alone deliberately — different
+  fallback semantics, and out of this run's scope. Worth folding into `initialsFor` when that
+  component is next touched.
 
 ## Environment caveats
-- Dev runtime runnable: yes. `npm run start` served `/` on port 3117 with no database and the
-  page rendered correctly (degrading to no mentor band, as designed).
-- Browser / UI checks: **unavailable** — see Blockers. The narrow-viewport layout and the dark
-  theme are asserted in code and reasoned about, not seen.
-- Database/migration state: clean. This run adds no entity, no migration and no route. A local
-  `.env` was created from `.env.example` to start the server; it is git-ignored.
+- Dev runtime runnable: yes. `npm run start` served `/` with no database and the page rendered
+  correctly, degrading to the signed-out, bandless state as designed.
+- Browser / UI checks: **unavailable** — see Blockers. The narrow-viewport layout, the dark
+  theme, the clamped bio and the hero illustration are asserted in code, not seen.
+- Database/migration state: clean. No entity, migration or route added. A local `.env` was
+  created from `.env.example` to start the server; it is git-ignored.
 
 ## Worktree
 - Path: `/home/cezar/cezar/projects/ai_techleaders_project/.ai/cezar/worktrees/f321cb9b-3ba9-4166-bdf5-b68d8808dc3b`

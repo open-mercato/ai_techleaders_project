@@ -80,3 +80,34 @@
 ## 2026-10-06T13:45Z — run ends in-progress
 - 13 of 14 Steps done. Step 4.2 stays `todo`, blocked by the environment above, so the PR stays
   a draft with `Status: in-progress`. Resume with `om-auto-continue-pr-loop 86`.
+
+## 2026-10-06T13:50Z — code review pass
+- `om-auto-review-pr 86 --autofix` ran under the chain lock. Verdict **approve**: no blockers,
+  no majors. GitHub refuses a formal approving review on one's own PR, so the verdict is the
+  comment of record and that refusal is disclosed in it.
+- Three minor findings, all raised against this run's own work and all fixed in `deac7bf`
+  (Step `4.4-review-fix`): the scroll-offset selector repeated the two anchor ids that
+  `home-links.ts` owns; the page awaited the session and the featured mentor in sequence; the
+  mentor band rendered a self-written description with no length cap.
+- Also cleared explicitly, because a reviewer should look twice: the `try`/`catch` around the
+  session read is fail-closed — `/` is public, the fallback is the signed-out state, and every
+  guarded page still calls `requirePageSession` uncaught.
+
+## 2026-10-06T13:52Z — decision: pipeline label `review` → `blocked`, not `merge-queue`
+- The review approved the code and every automated gate is green, but this is a draft with an
+  open plan Step, so `merge-queue` ("approved, ready to merge") would state something untrue.
+- `blocked` is accurate: the remaining work and the first human look both need a browser, which
+  this environment cannot provide. `ci-monitoring` applied alongside it because a CI-result
+  follow-up is owed.
+
+## 2026-10-06T13:53Z — note: `jq` is missing on this machine
+- The tracker descriptor's `remove_label` guard uses `jq -sRr @uri` to encode the label path
+  segment, so the first `set_pipeline_label` call silently left `review` in place beside
+  `blocked`. Re-ran with a node-encoded equivalent and verified the label set by reading it
+  back, which is exactly why the descriptor says to read labels back when they gate a decision.
+
+## 2026-10-06T13:55Z — run ends in-progress
+- 14 of 15 Steps done. Step 4.2 (export the design screenshots) stays `todo`, blocked by the
+  environment, so the PR stays a draft with `Status: in-progress`.
+- Final docs commit lands before the last CI cycle so that the branch tip CI reports on is the
+  final one. Resume with `om-auto-continue-pr-loop 86`.
