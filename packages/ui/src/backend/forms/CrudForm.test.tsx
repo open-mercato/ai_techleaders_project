@@ -140,7 +140,8 @@ describe('CrudForm', () => {
     request.mockResolvedValueOnce({ ok: false, error: { code: 'unavailable', message: 'Try again later.' } });
     fireEvent.click(screen.getByRole('button', { name: 'Save' }));
     const alert = await screen.findByText('Try again later.');
-    expect(document.activeElement).toBe(alert);
+    // findByText resolves once the alert is in the DOM; focus moves in a later passive effect.
+    await waitFor(() => expect(document.activeElement).toBe(alert));
   });
 
   it('associates and focuses field errors supplied by a related transition', () => {

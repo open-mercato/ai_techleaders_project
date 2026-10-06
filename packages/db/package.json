@@ -23,14 +23,14 @@
     "seed:sessions": "mikro-orm seeder:run --class QaSessionSeeder"
   },
   "dependencies": {
-    "@mikro-orm/cli": "^7.1.14",
-    "@mikro-orm/core": "^7.1.14",
-    "@mikro-orm/migrations": "^7.1.14",
-    "@mikro-orm/postgresql": "^7.1.14",
-    "@mikro-orm/seeder": "^7.1.14",
+    "@mikro-orm/cli": "^7.2.3",
+    "@mikro-orm/core": "^7.2.3",
+    "@mikro-orm/migrations": "^7.2.3",
+    "@mikro-orm/postgresql": "^7.2.3",
+    "@mikro-orm/seeder": "^7.2.3",
     "dotenv": "^17.4.2",
-    "tsx": "^4.23.13",
-    "zod": "^4.5.4"
+    "tsx": "^4.23.15",
+    "zod": "^4.6.5"
   },
   "mikro-orm": {
     "configPaths": [
