@@ -4,8 +4,10 @@
  * it already has.
  *
  * Ported from the reviewed prototype screen s17 (`prototypes/devmentor-journey/landing.css`)
- * with the `proto-` scoping dropped and every literal colour replaced by a token, so the
- * page follows the design system in both themes.
+ * with the `proto-` scoping dropped and the literal colours replaced by tokens, so the page
+ * follows the design system in both themes. Two literals remain, in the footer, and the
+ * comment there says why: that surface is static black in both themes, so a theme-reactive
+ * token on it is a contrast bug rather than a theme.
  */
 
 .dm-home {
@@ -115,16 +117,31 @@
 .dm-home-closing h2 { margin: 16px 0 32px; font-size: 40px; line-height: 48px; font-weight: 650; letter-spacing: -.04em; }
 .dm-home-closing-actions { display: flex; justify-content: center; gap: 16px; flex-wrap: wrap; }
 
-/* Footer */
-.dm-home-footer { padding: 64px 32px 32px; color: var(--dm-static-static-white); background: var(--dm-static-static-black); }
+/*
+ * Footer.
+ *
+ * It is static black in **both** themes — `--dm-static-static-black` and
+ * `--dm-static-static-white` are declared once, in `:root`, and `.dark` does not override
+ * them. So its secondary text and its rule cannot come from the theme-reactive background
+ * tokens: `--dm-bg-soft-200` is `#ebebeb` in light and `#333333` in dark, and the dark value
+ * is 1.6:1 against this background. These two are fixed pairs, measured against `#171717`,
+ * and they are the values the reviewed prototype used.
+ */
+.dm-home-footer {
+  --dm-home-footer-muted: #bdbdbd; /* 9.3:1 on #171717 */
+  --dm-home-footer-rule: #404040;
+  padding: 64px 32px 32px;
+  color: var(--dm-static-static-white);
+  background: var(--dm-static-static-black);
+}
 .dm-home-footer-inner { display: grid; width: 100%; max-width: 1136px; margin: auto; grid-template-columns: 1fr 1fr; gap: 48px; }
 .dm-home-footer-wordmark { display: inline-flex; gap: 12px; align-items: center; font: 500 24px/32px var(--dm-font-mono); letter-spacing: -.06em; }
 .dm-home-footer-wordmark > span { color: var(--dm-primary-lighter); font-family: var(--dm-font-family); }
-.dm-home-footer-inner p { color: var(--dm-bg-soft-200); margin: 16px 0 0; font-size: 14px; line-height: 24px; }
+.dm-home-footer-inner p { color: var(--dm-home-footer-muted); margin: 16px 0 0; font-size: 14px; line-height: 24px; }
 .dm-home-footer-inner nav { display: flex; justify-content: flex-end; gap: 32px; align-items: flex-start; flex-wrap: wrap; }
 .dm-home-footer-inner nav a { padding: 12px 0; font-size: 14px; color: var(--dm-static-static-white); }
 .dm-home-footer-inner nav a:hover { text-decoration: underline; text-underline-offset: 4px; }
-.dm-home-footer-detail { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 16px; grid-column: 1 / -1; padding-top: 32px; border-top: 1px solid var(--dm-bg-sub-300); color: var(--dm-bg-soft-200); font-size: 12px; line-height: 20px; }
+.dm-home-footer-detail { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 16px; grid-column: 1 / -1; padding-top: 32px; border-top: 1px solid var(--dm-home-footer-rule); color: var(--dm-home-footer-muted); font-size: 12px; line-height: 20px; }
 
 @media (max-width: 1000px) {
   /* Four actions no longer fit beside the wordmark; the sections stay a short scroll away. */
