@@ -126,8 +126,10 @@ it('marks the times a mentee has booked and does not offer to remove them (#74)'
   render(<MentorSlotsClient />);
 
   expect(screen.getByRole('columnheader', { name: 'Booking' })).toBeTruthy();
-  expect(screen.getByText('Booked for 50 minutes')).toBeTruthy();
-  expect(screen.getByText('Held while the mentee pays')).toBeTruthy();
+  expect(screen.getByText('Booked')).toBeTruthy();
+  expect(screen.getByText('50 minutes')).toBeTruthy();
+  expect(screen.getByText('On hold')).toBeTruthy();
+  expect(screen.getByText('Waiting for payment')).toBeTruthy();
   expect(screen.getByText('Not booked')).toBeTruthy();
   // Only the open time can be removed.
   expect(screen.getAllByRole('button', { name: 'Remove time' })).toHaveLength(1);

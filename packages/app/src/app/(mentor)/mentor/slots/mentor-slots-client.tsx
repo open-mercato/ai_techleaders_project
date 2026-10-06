@@ -19,14 +19,21 @@ export interface MentorSlotResource {
   booking?: { id: string; lengthMinutes: number; status: 'pending' | 'confirmed' } | null;
 }
 
-/** What the mentor is told about who holds a time. */
+/**
+ * What the mentor is told about who holds a time. A badge never wraps, so it carries
+ * only the one-word state; the detail goes underneath, where it can wrap on a phone.
+ */
 function BookingState({ booking }: Pick<MentorSlotResource, 'booking'>) {
   if (!booking) {
     return <span className="dm-product-muted">Not booked</span>;
   }
-  return booking.status === 'confirmed'
-    ? <Badge variant="success">Booked for {booking.lengthMinutes} minutes</Badge>
-    : <Badge variant="warning">Held while the mentee pays</Badge>;
+  const confirmed = booking.status === 'confirmed';
+  return <div className="flex flex-col items-start gap-1">
+    <Badge variant={confirmed ? 'success' : 'warning'}>{confirmed ? 'Booked' : 'On hold'}</Badge>
+    <span className="dm-product-muted">
+      {confirmed ? `${booking.lengthMinutes} minutes` : 'Waiting for payment'}
+    </span>
+  </div>;
 }
 
 export function visibleMentorSlots(
