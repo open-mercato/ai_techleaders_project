@@ -20,7 +20,7 @@
 | 2 | 2.2 | Home hero with feature chips | inline | done | `3163333` |
 | 2 | 2.3 | During-your-session walkthrough rows | inline | done | `0e1604b` + `1f4952c` |
 | 2 | 2.4 | Mentor band built from a published mentor | inline | done | `a6ad674` |
-| 2 | 2.5 | How it works and closing call to action | inline | todo | — |
+| 2 | 2.5 | How it works and closing call to action | inline | done | pending |
 | 2 | 2.6 | Storybook examples for the home sections | inline | todo | — |
 | 3 | 3.1 | Serve the composed home page at `/` | inline | todo | — |
 | 4 | 4.1 | Update the public home integration scenario | inline | todo | — |
