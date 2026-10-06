@@ -425,6 +425,22 @@ async function build(): Promise<AwilixContainer<Cradle>> {
     container.cradle.logger.info({ bookingId, noteId, version }, 'notes.note.sent');
     return withScope(({ notificationService }) => notificationService.onNoteSent(bookingId));
   });
+  // Telling the mentor how the mentee decided (E04-S04). Their own scopes, for the same reason as
+  // the subscribers above; neither payload nor log line carries note text or the decline comment.
+  container.cradle.eventBus.on('notes.note.approved', ({ bookingId, noteId, version }) => {
+    container.cradle.logger.info({ bookingId, noteId, version }, 'notes.note.approved');
+    return withScope(({ notificationService }) => notificationService.onNoteApproved(bookingId));
+  });
+  container.cradle.eventBus.on(
+    'notes.note.declined',
+    ({ bookingId, noteId, version, declineCount }) => {
+      container.cradle.logger.info(
+        { bookingId, noteId, version, declineCount },
+        'notes.note.declined',
+      );
+      return withScope(({ notificationService }) => notificationService.onNoteDeclined(bookingId));
+    },
+  );
   container.cradle.eventBus.on(
     'availability.slot.published',
     ({ mentorProfileId, slotId, startsAt }) => {

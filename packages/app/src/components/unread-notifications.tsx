@@ -13,6 +13,13 @@ import { useViewerTimeZone } from './sessions-list';
  * reader's own sessions list either way. A held payout is the exception, because it is about
  * money rather than a session and its detail is on a different screen.
  */
+const SESSION_KINDS: ReadonlySet<NotificationDto['kind']> = new Set([
+  'answer_posted',
+  'note_awaiting_approval',
+  'note_approved',
+  'note_declined',
+]);
+
 function destinationFor(
   kind: NotificationDto['kind'],
   as: 'mentee' | 'mentor',
@@ -20,11 +27,7 @@ function destinationFor(
 ): string {
   if (kind === 'payout_held') return '/mentor/payouts';
   // An answer or a note is read in its own session, so the link goes there rather than to a list.
-  if (
-    (kind === 'answer_posted' || kind === 'note_awaiting_approval') && bookingId !== null
-  ) {
-    return `/sessions/${bookingId}`;
-  }
+  if (SESSION_KINDS.has(kind) && bookingId !== null) return `/sessions/${bookingId}`;
   return as === 'mentor' ? '/mentor/sessions' : '/home';
 }
 
@@ -48,6 +51,14 @@ const COPY: Record<NotificationDto['kind'], { title: string; description: string
   note_awaiting_approval: {
     title: 'A note is waiting for your approval',
     description: 'Your mentor sent you a private note about your session. Review it in the session.',
+  },
+  note_approved: {
+    title: 'Your session note was approved',
+    description: 'Your mentee approved the note. It stays private to the two of you.',
+  },
+  note_declined: {
+    title: 'Your session note needs a redraft',
+    description: 'Your mentee declined the note and left a comment. Read it in the session.',
   },
 };
 

@@ -1,7 +1,9 @@
 import {
   Booking,
+  LockMode,
   MAX_MESSAGE_LENGTH,
   SessionMessage,
+  SessionNote,
   type EntityManager,
   type IBooking,
   type ISessionMessage,
@@ -29,6 +31,8 @@ export const SESSION_NOT_A_PARTY_MESSAGE =
 export const SESSION_MENTOR_ONLY_ANSWER_MESSAGE =
   "Only this session's mentor can post the written answer.";
 export const SESSION_NOT_STARTED_MESSAGE = 'This session has not started yet.';
+export const SESSION_ANSWER_FROZEN_MESSAGE =
+  'The mentee approved a note about this answer, so the answer can no longer be changed.';
 export const SESSION_ENDED_MESSAGE =
   "This session has ended. The mentor's written answer comes next.";
 export const SESSION_FULL_MESSAGE =
@@ -257,11 +261,25 @@ export class TextSessionService {
     if (sessionWindow(booking, now).state === 'not_started') {
       throw new ConflictError(SESSION_NOT_STARTED_MESSAGE);
     }
-    const first = booking.writtenAnswerAt == null;
-    booking.writtenAnswer = input.body;
-    booking.writtenAnswerAt ??= now;
-    await this.em.flush();
-    const postedAt = booking.writtenAnswerAt.toISOString();
+    // Frozen once a note is approved (Q3): the mentee approved that note against *this* answer,
+    // and an approval must not come to describe a different one. Decided inside a transaction
+    // that locks the newest note row, the very row `SessionNoteService.approve` locks to flip it,
+    // so an approval and a replacement are ordered by the database and cannot both get through.
+    const { first, postedAt } = await this.em.transactional(async (tx) => {
+      const row = await tx.findOne(Booking, booking.id, { lockMode: LockMode.PESSIMISTIC_WRITE });
+      if (row === null) throw new NotFoundError(SESSION_NOT_FOUND_MESSAGE);
+      const latest = await tx.findOne(
+        SessionNote,
+        { booking: row.id },
+        { orderBy: { version: 'desc' }, lockMode: LockMode.PESSIMISTIC_WRITE },
+      );
+      if (latest?.status === 'approved') throw new ConflictError(SESSION_ANSWER_FROZEN_MESSAGE);
+      const wasFirst = row.writtenAnswerAt == null;
+      row.writtenAnswer = input.body;
+      row.writtenAnswerAt ??= now;
+      await tx.flush();
+      return { first: wasFirst, postedAt: row.writtenAnswerAt.toISOString() };
+    });
     // After the commit, and only for the first posting: a replacement tells the mentee nothing
     // new, and an event for a row that was rolled back would announce an answer nobody can read.
     if (first) {

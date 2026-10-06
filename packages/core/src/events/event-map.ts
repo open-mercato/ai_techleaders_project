@@ -82,6 +82,31 @@ export interface EventMap {
     version: number;
   };
   /**
+   * The mentee approved a session note in full (D02, R12). Terminal: nothing publishes it.
+   *
+   * Emitted **after** the transition commits; ids and a version only, never the note text.
+   */
+  'notes.note.approved': {
+    bookingId: string;
+    noteId: string;
+    version: number;
+  };
+  /**
+   * The mentee declined a session note with a comment (R12).
+   *
+   * Emitted **after** the transition commits. `declineCount` is the number of refused versions
+   * of this session's note, including this one — D20's revisit signal is "declined more than
+   * once in a row", so the count travels with the event instead of being re-counted by a
+   * subscriber that could then disagree with the table. Neither the note nor the comment is
+   * in the payload.
+   */
+  'notes.note.declined': {
+    bookingId: string;
+    noteId: string;
+    version: number;
+    declineCount: number;
+  };
+  /**
    * A mentor posted the written answer to a session for the **first** time (D05).
    *
    * Emitted **after** the posting commits. Replacing a posted answer emits nothing: the mentee

@@ -352,6 +352,50 @@ describe('NotificationService.onNoteSent', () => {
   });
 });
 
+describe.each([
+  { method: 'onNoteApproved', kind: 'note_approved', subject: 'Ada Lovelace approved your session note' },
+  { method: 'onNoteDeclined', kind: 'note_declined', subject: 'Ada Lovelace asked for changes to your session note' },
+] as const)('NotificationService.$method', ({ method, kind, subject }) => {
+  it('tells the mentor, links to the session and never carries the note or the comment', async () => {
+    const stored = booking();
+    (stored as unknown as { writtenAnswer: string }).writtenAnswer = 'SECRET ANSWER';
+    const h = makeHarness({ stored });
+
+    await h.service[method](BOOKING_ID);
+
+    expect(h.created).toHaveLength(1);
+    expect(h.created[0]).toMatchObject({ kind });
+    expect((h.created[0]!.user as { id: string }).id).toBe(MENTOR_USER_ID);
+    expect(h.mailer.send).toHaveBeenCalledExactlyOnceWith({
+      to: 'mentor@devmentor.test',
+      subject,
+      text: expect.stringContaining(`${APP_URL}/sessions/${BOOKING_ID}`),
+    });
+    expect(JSON.stringify(h.mailer.send.mock.calls)).not.toContain('SECRET');
+  });
+
+  it('leaves the in-product row when the email cannot be delivered', async () => {
+    const h = makeHarness({ sendFails: true });
+
+    await expect(h.service[method](BOOKING_ID)).resolves.toBeUndefined();
+
+    expect(h.em.flush).toHaveBeenCalledOnce();
+    expect(h.logger.warn).toHaveBeenCalled();
+  });
+
+  it('says nothing when the booking has gone', async () => {
+    const h = makeHarness({ stored: null });
+
+    await expect(h.service[method](BOOKING_ID)).resolves.toBeUndefined();
+
+    expect(h.created).toHaveLength(0);
+    expect(h.logger.warn).toHaveBeenCalledWith(
+      { bookingId: BOOKING_ID },
+      'booking vanished before the note decision notification',
+    );
+  });
+});
+
 describe('NotificationService.onAnswerPosted', () => {
   it('tells the mentee the answer is there and links to the session, never the answer', async () => {
     const h = makeHarness();

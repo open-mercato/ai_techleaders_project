@@ -10,7 +10,13 @@ import {
 } from './agent-browser';
 import { expectAbsent } from './assertions';
 import { OTHER_MENTOR_LOGIN, resetOtherMentor, seedOtherMentor } from './fixtures/answer';
-import { resetPublishedMentorProfile, seedOfferReadyMentor } from './fixtures/mentor';
+import {
+  expectOutOfPublicPayloads,
+  resetSessionScenario,
+  seedSessionScenario,
+  snapshotMatching,
+  unreadKinds,
+} from './fixtures/note-scenario';
 import { resetTextSessions, seedTextSessions } from './fixtures/session';
 
 const CSRF_HEADERS = {
@@ -65,27 +71,21 @@ async function postAnswer(baseUrl: string, cookie: string, id: string): Promise<
   expect(response.status).toBe(200);
 }
 
-async function unreadKinds(baseUrl: string, cookie: string): Promise<string[]> {
-  const response = await fetch(`${baseUrl}/api/notifications`, { headers: { cookie } });
-  const payload = (await response.json()) as { data: { kind: string }[] };
-  return payload.data.map((notification) => notification.kind);
-}
-
 describe('TC-NOTE-001 the mentor drafts and sends a note, and nobody else can read it', () => {
   it('orders the answer first, hides the draft, sends it and refuses every non-party', async () => {
     const baseUrl = inject('integrationBaseUrl');
     const databaseUrl = inject('integrationDatabaseUrl');
 
     try {
-      // The bookable page first: seeding it clears the mentor's bookings, so the sessions are
-      // planted after it.
-      const published = await seedOfferReadyMentor(databaseUrl);
-      const fixture = await seedTextSessions(databaseUrl);
-      const id = fixture.endedBookingId;
-      const menteeCookie = await signInCookieHeader(baseUrl, 'mock-mentee');
-      const mentorCookie = await signInCookieHeader(baseUrl, 'mock-mentor');
-      const operatorCookie = await signInCookieHeader(baseUrl, 'mock-operator');
-      const otherMentorCookie = await seedOtherMentor(baseUrl, databaseUrl);
+      const {
+        slug,
+        bookingId: id,
+        unpaidBookingId,
+        menteeCookie,
+        mentorCookie,
+        operatorCookie,
+        otherMentorCookie,
+      } = await seedSessionScenario(baseUrl, databaseUrl);
 
       // D05 orders the answer first: a draft with no answer is refused and stores nothing.
       const early = await noteRequest(baseUrl, mentorCookie, id, 'PUT', { body: { body: NOTE } });
@@ -139,7 +139,7 @@ describe('TC-NOTE-001 the mentor drafts and sends a note, and nobody else can re
         }
       }
       // An unconfirmed booking has no note to read.
-      expect((await noteRequest(baseUrl, mentorCookie, fixture.unpaidBookingId, 'GET')).status).toBe(404);
+      expect((await noteRequest(baseUrl, mentorCookie, unpaidBookingId, 'GET')).status).toBe(404);
       // There is no list route at all.
       expect((await fetch(`${baseUrl}/api/notes`, { headers: { cookie: mentorCookie } })).status).toBe(404);
 
@@ -170,19 +170,9 @@ describe('TC-NOTE-001 the mentor drafts and sends a note, and nobody else can re
       });
 
       // The note is behind the party check and appears in no public payload.
-      for (const path of ['/api/mentors', `/api/mentors/${published.slug}`]) {
-        const response = await fetch(`${baseUrl}${path}`);
-        expect(response.status).toBe(200);
-        const text = await response.text();
-        expect(text).toContain(published.slug);
-        for (const leak of [NOTE, DRAFT_ONLY, 'session_notes', 'declineComment']) {
-          expect(text).not.toContain(leak);
-        }
-      }
+      await expectOutOfPublicPayloads(baseUrl, slug, [NOTE, DRAFT_ONLY, 'session_notes', 'declineComment']);
     } finally {
-      await resetTextSessions(databaseUrl);
-      await resetOtherMentor(databaseUrl);
-      await resetPublishedMentorProfile(databaseUrl);
+      await resetSessionScenario(databaseUrl);
     }
   });
 });
@@ -204,8 +194,7 @@ describe('TC-NOTE-002 the session screen drafts, sends and shows the note withou
       // The mentor: the editor is there, and the note goes from draft to sent from the screen.
       await signInAs(session, baseUrl, 'mock-mentor');
       await runAgentBrowser(session, 'open', screen);
-      const editor = await runAgentBrowser(session, 'snapshot');
-      expect(editor).toMatch(/textbox "Private session note/);
+      const editor = await snapshotMatching(session, /textbox "Private session note/);
       expect(editor).not.toMatch(/button "Send for approval"/);
       await runAgentBrowser(session, 'find', 'label', 'Private session note', 'fill', NOTE);
       await runAgentBrowser(session, 'find', 'role', 'button', 'click', '--name', 'Save draft');
