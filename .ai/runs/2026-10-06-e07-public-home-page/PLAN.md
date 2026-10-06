@@ -22,7 +22,7 @@
 | 2 | 2.4 | Mentor band built from a published mentor | inline | done | `a6ad674` |
 | 2 | 2.5 | How it works and closing call to action | inline | done | pending |
 | 2 | 2.6 | Storybook examples for the home sections | inline | done | pending |
-| 3 | 3.1 | Serve the composed home page at `/` | inline | todo | — |
+| 3 | 3.1 | Serve the composed home page at `/` | inline | done | pending |
 | 4 | 4.1 | Update the public home integration scenario | inline | todo | — |
 | 4 | 4.2 | Export the E07 design screenshots | inline | todo | — |
 | 4 | 4.3 | Record the E07 id in the spec backlog | inline | todo | — |

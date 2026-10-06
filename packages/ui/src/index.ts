@@ -1,4 +1,5 @@
 export { cn } from './lib/utils';
+export { initialsFor } from './lib/initials';
 export { priceLabel } from './lib/money';
 export { Button, buttonVariants, type ButtonProps } from './components/ui/button';
 export {
