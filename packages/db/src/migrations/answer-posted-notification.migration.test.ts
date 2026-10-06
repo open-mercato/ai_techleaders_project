@@ -1,14 +1,8 @@
-import type { Configuration } from '@mikro-orm/core';
-import type { AbstractSqlDriver } from '@mikro-orm/postgresql';
 import { describe, expect, it } from 'vitest';
 import { Migration20261005091000_answer_posted_notification } from '../../migrations/Migration20261005091000_answer_posted_notification';
+import { migrationSubject } from './migration-subject';
 
-function migration(): Migration20261005091000_answer_posted_notification {
-  return new Migration20261005091000_answer_posted_notification(
-    undefined as unknown as AbstractSqlDriver,
-    undefined as unknown as Configuration,
-  );
-}
+const migration = () => migrationSubject(Migration20261005091000_answer_posted_notification);
 
 describe('answer posted notification migration', () => {
   it('widens the notification kinds by one value', () => {

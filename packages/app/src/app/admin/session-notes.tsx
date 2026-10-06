@@ -1,6 +1,8 @@
+'use client';
+
 import type { NoteDeclineCountDto } from '@devmentor/core';
 import { Badge, Card, CardContent, CardDescription, CardHeader, CardTitle } from '@devmentor/ui';
-import { EmptyState } from '@devmentor/ui/backend';
+import { DataTable, type Column } from '@devmentor/ui/backend';
 
 /**
  * D20's revisit trigger is a note "declined more than once in a row": the count is the signal
@@ -27,10 +29,34 @@ export function startedLabel(startsAt: string): string {
   return `${date} at ${time} UTC`;
 }
 
+const columns: Column<NoteDeclineCountDto>[] = [
+  { key: 'session', header: 'Session', render: (row) => startedLabel(row.startsAt) },
+  { key: 'mentorName', header: 'Mentor' },
+  { key: 'menteeName', header: 'Mentee' },
+  {
+    key: 'declineCount',
+    header: 'Declined',
+    render: (row) => <>
+      {/* One text node: two adjacent expressions render as two nodes and read as "2times". */}
+      <span>{`${row.declineCount} ${row.declineCount === 1 ? 'time' : 'times'}`}</span>
+      {row.declineCount >= REPEATED_DECLINE_THRESHOLD
+        ? <>{' '}<Badge variant="destructive">Declined more than once</Badge></>
+        : null}
+    </>,
+  },
+];
+
 /**
  * Per-session decline counts (#29, D20): **numbers and names only.** The note and the mentee's
  * comment are private to the session's two parties (R02), so nothing here — and nothing the
  * service behind it selects — could carry them. Reading a note takes being one of its parties.
+ *
+ * It renders through `DataTable` like every other list screen in the product, which is also
+ * what gives it the empty state, the table caption and the scrollable region on a narrow
+ * viewport. `DataTable` is a Client Component and its `render` columns are functions, so this
+ * file carries `'use client'` and `page.tsx` above it stays the Server Component that enforces
+ * the operator role and hands down the already-read, serialisable counts — the arrangement
+ * `/admin/users` uses.
  */
 export function SessionNotes({ counts }: { counts: NoteDeclineCountDto[] }) {
   return <Card>
@@ -42,32 +68,14 @@ export function SessionNotes({ counts }: { counts: NoteDeclineCountDto[] }) {
       </CardDescription>
     </CardHeader>
     <CardContent>
-      {counts.length === 0
-        ? <EmptyState title="Session notes" description={SESSION_NOTES_EMPTY_COPY} />
-        : <table className="w-full text-left text-sm">
-            <thead>
-              <tr>
-                <th scope="col" className="py-2 pr-4 font-medium">Session</th>
-                <th scope="col" className="py-2 pr-4 font-medium">Mentor</th>
-                <th scope="col" className="py-2 pr-4 font-medium">Mentee</th>
-                <th scope="col" className="py-2 font-medium">Declined</th>
-              </tr>
-            </thead>
-            <tbody>
-              {counts.map((row) => <tr key={row.bookingId}>
-                <td className="py-2 pr-4">{startedLabel(row.startsAt)}</td>
-                <td className="py-2 pr-4">{row.mentorName}</td>
-                <td className="py-2 pr-4">{row.menteeName}</td>
-                <td className="py-2">
-                  {/* One text node: two adjacent expressions render as two nodes and read as "2times". */}
-                  <span>{`${row.declineCount} ${row.declineCount === 1 ? 'time' : 'times'}`}</span>
-                  {row.declineCount >= REPEATED_DECLINE_THRESHOLD
-                    ? <>{' '}<Badge variant="destructive">Declined more than once</Badge></>
-                    : null}
-                </td>
-              </tr>)}
-            </tbody>
-          </table>}
+      <DataTable
+        columns={columns}
+        rows={counts}
+        getRowId={(row) => row.bookingId}
+        caption="Sessions whose note was declined"
+        emptyMessage="Session notes"
+        emptyDescription={SESSION_NOTES_EMPTY_COPY}
+      />
     </CardContent>
   </Card>;
 }

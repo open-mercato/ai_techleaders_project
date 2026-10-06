@@ -1,15 +1,9 @@
-import type { Configuration } from '@mikro-orm/core';
-import type { AbstractSqlDriver } from '@mikro-orm/postgresql';
 import { describe, expect, it } from 'vitest';
 import { MAX_ANSWER_LENGTH } from '../entities/bookings/booking.entity';
 import { Migration20261005090000_written_answer } from '../../migrations/Migration20261005090000_written_answer';
+import { migrationSubject } from './migration-subject';
 
-function migration(): Migration20261005090000_written_answer {
-  return new Migration20261005090000_written_answer(
-    undefined as unknown as AbstractSqlDriver,
-    undefined as unknown as Configuration,
-  );
-}
+const migration = () => migrationSubject(Migration20261005090000_written_answer);
 
 describe('written answer migration', () => {
   it('adds two nullable columns and bounds the answer, touching no existing row', () => {

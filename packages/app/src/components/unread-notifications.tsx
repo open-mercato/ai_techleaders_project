@@ -27,7 +27,9 @@ function destinationFor(
 ): string {
   if (kind === 'payout_held') return '/mentor/payouts';
   // An answer or a note is read in its own session, so the link goes there rather than to a list.
-  if (SESSION_KINDS.has(kind) && bookingId !== null) return `/sessions/${bookingId}`;
+  if (SESSION_KINDS.has(kind) && bookingId !== null) {
+    return `/sessions/${encodeURIComponent(bookingId)}`;
+  }
   return as === 'mentor' ? '/mentor/sessions' : '/home';
 }
 

@@ -129,13 +129,18 @@ export const QA_SESSION_SEEDER_PREREQUISITE =
   'Run `npm run db:seed` first: this fixture needs the seeded mock mentee and mock mentor.';
 
 /**
- * Confirmed bookings for manual QA of the text session (#26) and its written answer (#27): one
- * before its start, one open now, one ended with the answer still owed and one ended with the
- * answer posted, between the two personas a mock sign-in can reach.
+ * Confirmed bookings for manual QA of the text session (#26), its written answer (#27) and the
+ * session note (#28, #29), between the two personas a mock sign-in can reach: one before its
+ * start, one open now, one ended with the answer still owed, one ended with the answer posted,
+ * one with a note the mentor has sent for approval and one with a note the mentee declined.
+ *
+ * **The two note fixtures are the point of the last two.** Reaching `awaiting_approval` or
+ * `declined` by hand means driving the whole flow — answer, draft, send, then decide as the
+ * other party — so without them those two screens are effectively untestable by a human.
  *
  * **Never part of `npm run db:seed`.** Run it explicitly with `npm run db:seed:sessions`. The
  * default seed's empty sessions list is a state E03's screens and its integration tests
- * assert on, and quietly planting three bookings into every fresh database would change what
+ * assert on, and quietly planting six bookings into every fresh database would change what
  * "a fresh install" means for every one of them.
  */
 export class QaSessionSeeder extends Seeder {

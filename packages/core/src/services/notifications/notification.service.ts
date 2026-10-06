@@ -184,15 +184,8 @@ export class NotificationService {
    * R02's promise; the body stays behind the party check on the session screen.
    */
   async onAnswerPosted(bookingId: string): Promise<void> {
-    const booking = await this.em.findOne(
-      Booking,
-      { id: bookingId },
-      { populate: ['mentee', 'mentorProfile', 'mentorProfile.user'] },
-    );
-    if (booking === null) {
-      this.logger.warn({ bookingId }, 'answered booking vanished before notification');
-      return;
-    }
+    const booking = await this.sessionBooking(bookingId, 'answered booking vanished before notification');
+    if (booking === null) return;
 
     const mentor = booking.mentorProfile.user;
     await this.tell(booking, 'answer_posted', booking.mentee, {
@@ -210,15 +203,8 @@ export class NotificationService {
    * private to its two parties (R02) and an email leaves the product's access control for good.
    */
   async onNoteSent(bookingId: string): Promise<void> {
-    const booking = await this.em.findOne(
-      Booking,
-      { id: bookingId },
-      { populate: ['mentee', 'mentorProfile', 'mentorProfile.user'] },
-    );
-    if (booking === null) {
-      this.logger.warn({ bookingId }, 'booking vanished before the note notification');
-      return;
-    }
+    const booking = await this.sessionBooking(bookingId, 'booking vanished before the note notification');
+    if (booking === null) return;
 
     const mentor = booking.mentorProfile.user;
     await this.tell(booking, 'note_awaiting_approval', booking.mentee, {
@@ -229,15 +215,22 @@ export class NotificationService {
     });
   }
 
-  /** Load the booking a decision was made on, with both parties; null (and a warning) if gone. */
-  private async decidedBooking(bookingId: string): Promise<IBooking | null> {
+  /**
+   * Load the booking an answer or a note event is about, with both parties populated; null
+   * (and a warning in `gone`'s words) when the row has since been deleted.
+   *
+   * Every one of the four session subscribers below needs exactly this read, and each runs in
+   * its own scope after its transaction has committed, so each one also has to survive the
+   * booking disappearing in between.
+   */
+  private async sessionBooking(bookingId: string, gone: string): Promise<IBooking | null> {
     const booking = await this.em.findOne(
       Booking,
       { id: bookingId },
       { populate: ['mentee', 'mentorProfile', 'mentorProfile.user'] },
     );
     if (booking === null) {
-      this.logger.warn({ bookingId }, 'booking vanished before the note decision notification');
+      this.logger.warn({ bookingId }, gone);
     }
     return booking;
   }
@@ -248,7 +241,7 @@ export class NotificationService {
    * **The text says a decision was made and links to the session — never the note.**
    */
   async onNoteApproved(bookingId: string): Promise<void> {
-    const booking = await this.decidedBooking(bookingId);
+    const booking = await this.sessionBooking(bookingId, 'booking vanished before the note decision notification');
     if (booking === null) return;
 
     await this.tell(booking, 'note_approved', booking.mentorProfile.user, {
@@ -266,7 +259,7 @@ export class NotificationService {
    * work and lives behind the party check on the session screen, where the redraft is made.
    */
   async onNoteDeclined(bookingId: string): Promise<void> {
-    const booking = await this.decidedBooking(bookingId);
+    const booking = await this.sessionBooking(bookingId, 'booking vanished before the note decision notification');
     if (booking === null) return;
 
     await this.tell(booking, 'note_declined', booking.mentorProfile.user, {
