@@ -46,7 +46,12 @@ function HomePage({
   featuredMentor: HomeMentorBandMentor | null;
 }) {
   return <div className="dm-home">
-    <HomeHeader homeHref="/" mentorsHref={MENTORS_HREF} account={account} />
+    <HomeHeader
+      homeHref="/"
+      mentorsHref={MENTORS_HREF}
+      account={account}
+      showMentorLink={featuredMentor !== null}
+    />
     <main>
       <HomeHero mentorsHref={MENTORS_HREF} illustration={illustration} />
       <HomeSessionWalkthrough mentorsHref={MENTORS_HREF} />

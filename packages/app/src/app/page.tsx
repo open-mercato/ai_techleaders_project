@@ -135,7 +135,12 @@ export default async function Home() {
   const account = accountActionsFor(session);
 
   return <div className="dm-home">
-    <HomeHeader homeHref="/" mentorsHref={MENTORS_HREF} account={account.short} />
+    <HomeHeader
+      homeHref="/"
+      mentorsHref={MENTORS_HREF}
+      account={account.short}
+      showMentorLink={mentor !== null}
+    />
     <main>
       <HomeHero
         mentorsHref={MENTORS_HREF}

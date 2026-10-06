@@ -27,6 +27,9 @@ describe('TC-HOME-001 public home page', () => {
     const session = inject('homeBrowserSession');
 
     try {
+      // Own the "no published mentor" state rather than trusting every earlier file to
+      // have cleaned up after itself.
+      await resetPublishedMentorProfile(databaseUrl);
       await runAgentBrowser(session, 'open', `${baseUrl}/`);
       await runAgentBrowser(session, 'wait', '--text', 'Work through your code');
       const snapshot = await runAgentBrowser(session, 'snapshot');
@@ -66,6 +69,12 @@ describe('TC-HOME-001 public home page', () => {
       expectAbsent(
         snapshot,
         { role: 'heading', text: 'See who you will work with.' },
+        { tree: 'the public home page', provenBy: control },
+      );
+      // ...and the header does not offer a jump to the section that is not there.
+      expectAbsent(
+        snapshot,
+        { role: 'link', text: 'Meet a mentor' },
         { tree: 'the public home page', provenBy: control },
       );
 
@@ -124,6 +133,8 @@ describe('TC-HOME-001 public home page', () => {
         expect(snapshot).toContain('Mock Mentor');
         expect(snapshot).toContain('I build TypeScript systems');
         expect(snapshot).toContain('link "Meet Mock Mentor"');
+        // With the band rendered, the header's jump to it comes back.
+        expect(snapshot).toContain('link "Meet a mentor"');
 
         // `get attr` takes the selector first and the attribute second.
         const href = await runAgentBrowser(
@@ -154,7 +165,8 @@ describe('TC-HOME-001 public home page', () => {
 
         // The attribute is not the point — arriving is. Follow the band to the real page.
         await clickNamed(session, 'link', /^Meet Mock Mentor$/);
-        await runAgentBrowser(session, 'wait', '--text', 'Mock Mentor');
+        // The home page already shows the name, so wait on the URL, not the text.
+        await runAgentBrowser(session, 'wait', '--url', `**/m/${mentor.slug}`);
         expect(await runAgentBrowser(session, 'get', 'url')).toContain(`/m/${mentor.slug}`);
       } catch (error) {
         await captureBrowserFailure(session, 'home-mentor-band');

@@ -101,6 +101,7 @@ describe('the public home page', () => {
       stacks: ['TypeScript', 'React'],
       profileHref: '/m/ada-lovelace',
     });
+    expect(propsOf(tree, HomeHeader)!.showMentorLink).toBe(true);
   });
 
   it('omits the band rather than inventing a mentor when none is published', async () => {
@@ -109,6 +110,8 @@ describe('the public home page', () => {
     const tree = await Home();
 
     expect(propsOf(tree, HomeMentorBand)).toBeUndefined();
+    // No band means no anchor, so the header must not offer a link to it.
+    expect(propsOf(tree, HomeHeader)!.showMentorLink).toBe(false);
     // The rest of the page still explains the product and still routes to the catalogue.
     expect(propsOf(tree, HomeHero)).toBeDefined();
     expect(state.warn).not.toHaveBeenCalled();

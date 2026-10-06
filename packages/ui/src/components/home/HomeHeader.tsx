@@ -8,6 +8,11 @@ export interface HomeHeaderProps {
   /** The mentor catalogue — the destination of every "Find your mentor" action. */
   mentorsHref: string;
   account: HomeAccountAction;
+  /**
+   * Whether the page renders the mentor band. The band is data-driven and omitted when no
+   * mentor is published, so "Meet a mentor" is only offered when its anchor exists.
+   */
+  showMentorLink: boolean;
 }
 
 /**
@@ -23,16 +28,16 @@ export interface HomeHeaderProps {
  * `/m/<slug>` ship their own chrome today, and promoting this one is a refactor to make
  * when the second public page adopts it, not before.
  */
-export function HomeHeader({ homeHref, mentorsHref, account }: HomeHeaderProps) {
+export function HomeHeader({ homeHref, mentorsHref, account, showMentorLink }: HomeHeaderProps) {
   return <header className="dm-home-header">
     <a className="dm-home-wordmark" href={homeHref}>DevMentor<span aria-hidden="true">✦</span></a>
     <nav aria-label="Main navigation">
       <Button asChild intent="neutral" appearance="ghost" className="dm-home-section-link">
         <a href={`#${HOME_SECTION_IDS.howItWorks}`}>How it works</a>
       </Button>
-      <Button asChild intent="neutral" appearance="ghost" className="dm-home-section-link">
+      {showMentorLink && <Button asChild intent="neutral" appearance="ghost" className="dm-home-section-link">
         <a href={`#${HOME_SECTION_IDS.mentor}`}>Meet a mentor</a>
-      </Button>
+      </Button>}
       <Button asChild intent="neutral" appearance="ghost">
         <a href={account.href}>{account.label}</a>
       </Button>
