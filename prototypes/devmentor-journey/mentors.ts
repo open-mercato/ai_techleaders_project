@@ -98,7 +98,7 @@ export const OTHER_MENTORS: PrototypeMentor[] = [
 ];
 
 export function getPrototypeMentors(prices: { 25: number; 50: number }, reviews: MentorReview[], slots: Slot[] = INITIAL_SLOTS, profile?: MentorProfile): PrototypeMentor[] {
-  const availableSlots = slots.filter(slot => !slot.blockedReason && Date.parse(slot.start) >= DEMO_NOW + 2 * 60 * 60 * 1000).map(slot => slot.start).sort();
+  const availableSlots = slots.filter(slot => !slot.blockedReason && Date.parse(slot.start) >= DEMO_NOW + 2 * 60 * 60 * 1000).map(slot => slot.start).sort((a, b) => a.localeCompare(b));
   return [{
     id: 'alex-laurent', name: 'Alex Laurent', initials: 'AL',
     headline: 'Staff engineer specialising in TypeScript & React',
@@ -142,7 +142,7 @@ export function synchronizeMentors(list: PrototypeMentor[], profiles: MentorProf
     const id = mentor.id === 'alex-laurent' ? 'alex' : mentor.id;
     const profile = profiles.find(item => item.ownerId === id);
     if (!profile || profile.prices[25] === null || profile.prices[50] === null) return [];
-    const slots = profile.slots.filter(slot => !slot.blockedReason && Date.parse(slot.start) >= DEMO_NOW + 7_200_000).map(slot => slot.start).sort();
+    const slots = profile.slots.filter(slot => !slot.blockedReason && Date.parse(slot.start) >= DEMO_NOW + 7_200_000).map(slot => slot.start).sort((a, b) => a.localeCompare(b));
     const feedback = reviews[id] ?? [];
     return [{ ...mentor, name: profile.displayName, introduction: profile.description,
       price25: profile.prices[25], price50: profile.prices[50], availableSlots: slots, nextAvailableAt: slots[0] ?? null,
