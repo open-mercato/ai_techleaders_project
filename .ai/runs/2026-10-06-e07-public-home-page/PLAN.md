@@ -24,7 +24,7 @@
 | 2 | 2.6 | Storybook examples for the home sections | inline | done | pending |
 | 3 | 3.1 | Serve the composed home page at `/` | inline | done | pending |
 | 3 | 3.2 | Fold the duplicate initials helper into the shared one | inline | done | pending |
-| 3 | 3.3 | Use the DevMentor star as the favicon | inline | todo | — |
+| 3 | 3.3 | Use the DevMentor star as the favicon | inline | done | pending |
 | 4 | 4.1 | Update the public home integration scenario | inline | todo | — |
 | 4 | 4.2 | Export the E07 design screenshots | inline | todo | — |
 | 4 | 4.3 | Record the E07 id in the spec backlog | inline | todo | — |
