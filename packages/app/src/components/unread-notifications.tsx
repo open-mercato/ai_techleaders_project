@@ -13,8 +13,23 @@ import { useViewerTimeZone } from './sessions-list';
  * reader's own sessions list either way. A held payout is the exception, because it is about
  * money rather than a session and its detail is on a different screen.
  */
-function destinationFor(kind: NotificationDto['kind'], as: 'mentee' | 'mentor'): string {
+const SESSION_KINDS: ReadonlySet<NotificationDto['kind']> = new Set([
+  'answer_posted',
+  'note_awaiting_approval',
+  'note_approved',
+  'note_declined',
+]);
+
+function destinationFor(
+  kind: NotificationDto['kind'],
+  as: 'mentee' | 'mentor',
+  bookingId: string | null,
+): string {
   if (kind === 'payout_held') return '/mentor/payouts';
+  // An answer or a note is read in its own session, so the link goes there rather than to a list.
+  if (SESSION_KINDS.has(kind) && bookingId !== null) {
+    return `/sessions/${encodeURIComponent(bookingId)}`;
+  }
   return as === 'mentor' ? '/mentor/sessions' : '/home';
 }
 
@@ -30,6 +45,22 @@ const COPY: Record<NotificationDto['kind'], { title: string; description: string
   payout_held: {
     title: 'A payout is waiting',
     description: 'Your share cannot be sent until your payout account is set up.',
+  },
+  answer_posted: {
+    title: 'Your written answer is ready',
+    description: 'Your mentor posted the answer to your session. Read it in the session.',
+  },
+  note_awaiting_approval: {
+    title: 'A note is waiting for your approval',
+    description: 'Your mentor sent you a private note about your session. Review it in the session.',
+  },
+  note_approved: {
+    title: 'Your session note was approved',
+    description: 'Your mentee approved the note. It stays private to the two of you.',
+  },
+  note_declined: {
+    title: 'Your session note needs a redraft',
+    description: 'Your mentee declined the note and left a comment. Read it in the session.',
   },
 };
 
@@ -93,7 +124,7 @@ export function UnreadNotifications({ as }: UnreadNotificationsProps) {
       timeLabel={when.format(new Date(notification.createdAt))}
       read={false}
       onMarkRead={() => void markRead(notification.id)}
-      href={destinationFor(notification.kind, as)}
+      href={destinationFor(notification.kind, as, notification.bookingId)}
     />)}
     {failure === null ? null : <ErrorMessage message={failure} />}
   </section>;
