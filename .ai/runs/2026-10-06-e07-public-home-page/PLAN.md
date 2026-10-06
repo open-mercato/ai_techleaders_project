@@ -20,16 +20,16 @@
 | 2 | 2.2 | Home hero with feature chips | inline | done | `3163333` |
 | 2 | 2.3 | During-your-session walkthrough rows | inline | done | `0e1604b` + `1f4952c` |
 | 2 | 2.4 | Mentor band built from a published mentor | inline | done | `a6ad674` |
-| 2 | 2.5 | How it works and closing call to action | inline | done | pending |
-| 2 | 2.6 | Storybook examples for the home sections | inline | done | pending |
-| 3 | 3.1 | Serve the composed home page at `/` | inline | done | pending |
-| 3 | 3.2 | Fold the duplicate initials helper into the shared one | inline | done | pending |
-| 3 | 3.3 | Use the DevMentor star as the favicon | inline | done | pending |
-| 4 | 4.1 | Update the public home integration scenario | inline | done | pending |
+| 2 | 2.5 | How it works and closing call to action | inline | done | `15d60d4` |
+| 2 | 2.6 | Storybook examples for the home sections | inline | done | `99d6d89` |
+| 3 | 3.1 | Serve the composed home page at `/` | inline | done | `0aa0310` |
+| 3 | 3.2 | Fold the duplicate initials helper into the shared one | inline | done | `74bf6c3` |
+| 3 | 3.3 | Use the DevMentor star as the favicon | inline | done | `e07deff` |
+| 4 | 4.1 | Update the public home integration scenario | inline | done | `8488532` |
 | 4 | 4.2 | Export the E07 design screenshots | inline | todo | — (blocked: no browser in this environment — see Risks) |
-| 4 | 4.3 | Record the E07 id in the spec backlog | inline | done | pending |
-| 4 | 4.4 | Record where the finished screens live and what the PNG export still needs | inline | done | pending |
-| 2 | 2.1-ds-fix | Keep the footer readable in the dark theme | inline | done | pending |
+| 4 | 4.3 | Record the E07 id in the spec backlog | inline | done | `a91b48a` |
+| 4 | 4.4 | Record where the finished screens live and what the PNG export still needs | inline | done | `75db371` |
+| 2 | 2.1-ds-fix | Keep the footer readable in the dark theme | inline | done | `60ad29d` |
 
 Every Step runs `inline`: this harness has subagent dispatch disabled for the run, and the
 eleven Steps share one evolving design (the same stylesheet, the same token vocabulary and

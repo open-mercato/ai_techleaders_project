@@ -43,3 +43,40 @@
 - Why: both prototype strings are honest only behind the prototype's on-screen "fictional"
   label, which production cannot carry. Each departure is asserted by a unit test so it cannot
   drift back.
+
+## 2026-10-06T13:30Z — correction to the checkpoint-1 entry above
+- That entry's coverage figures read "1057 functions / 1057 lines"; the line count was
+  3571/3571. Append-only, so the number is corrected here rather than rewritten there.
+
+## 2026-10-06T13:35Z — blocker: no browser and no container runtime in this environment
+- `agent-browser`'s bundled Chrome and both cached Playwright Chromium builds fail with
+  `libnspr4.so: cannot open shared object file`; installing the system libraries needs root.
+  The Playwright MCP browser is denied in this session's permission mode.
+- `npm run test:integration` cannot start its PostgreSQL: "Could not find a working container
+  runtime strategy".
+- Consequence: Step 4.2 (export the design screenshots) cannot be completed here, and the
+  narrow-viewport and dark-theme layouts are asserted in code rather than seen. CI runs the
+  integration suite on the draft PR, which is where that scenario actually executes.
+- Substitute evidence gathered without a browser: `npm run start` with no database served `/`
+  at 200 with the new title, headline, fact chips, anchors and links, none of the placeholder
+  strings, and correctly no mentor band; the favicon, the SVG icon, the WebP and the
+  `next/image` derivative all answered 200.
+
+## 2026-10-06T13:40Z — decision: scope addition, the favicon
+- Step 3.3 replaces the Next.js scaffold favicon with the DevMentor star (`icon.svg` plus a
+  regenerated `favicon.ico`). Not in #85's "Done when" list, but it is the same scaffold
+  plumbing on the browser tab, and AGENTS.md records the star as the confirmed mark.
+- Kept in its own commit (`e07deff`) so a reviewer can drop it alone.
+
+## 2026-10-06T13:44Z — final gate
+- Full `validation.commands` green; 100% per-file unit coverage (3853 statements, 2126
+  branches, 1065 functions, 3599 lines); Storybook, storybook typecheck and both prototype
+  checks green; `npm run build` reports `/` dynamic and succeeds with no database.
+- Design-system pass found one real defect and fixed it as Step `2.1-ds-fix`: the footer's
+  secondary text was ~1.6:1 in the dark theme because it used theme-reactive background tokens
+  on a surface that is static black in both themes.
+- Integration suite not run (no Docker) — recorded with its reason in `final-gate-checks.md`.
+
+## 2026-10-06T13:45Z — run ends in-progress
+- 13 of 14 Steps done. Step 4.2 stays `todo`, blocked by the environment above, so the PR stays
+  a draft with `Status: in-progress`. Resume with `om-auto-continue-pr-loop 86`.
