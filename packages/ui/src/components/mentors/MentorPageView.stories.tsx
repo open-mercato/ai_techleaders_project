@@ -14,7 +14,7 @@ const meta = {
       bio: 'I help developers work through TypeScript API problems, decide what to test and make their code easier to change.',
       stackTags: ['TypeScript', 'React', 'AI agents'],
       prices: { price25Cents: 12_000, price50Cents: 24_000, currency: 'PLN' },
-      slots: [{ id: 'slot-1', startsAt: '2026-09-12T15:00:00.000Z', meetsLeadTime: true }],
+      slots: [{ id: 'slot-1', startsAt: '2026-09-12T15:00:00.000Z', meetsLeadTime: true, viableLengths: [25, 50] }],
     },
   },
 } satisfies Meta<typeof MentorPageView>;

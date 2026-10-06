@@ -9,7 +9,13 @@ export interface MentorPageProfile {
   publicWorkUrl: string;
   bio: string;
   stackTags: string[];
-  slots?: { id: string; startsAt: string; meetsLeadTime: boolean; viableLengths?: readonly number[] }[];
+  /**
+   * `viableLengths` is required for the same reason it is required on the server's
+   * `SlotPublicDto`: an absent value would have to default to something, and the only
+   * available default — "nothing is booked" — is what made this page call a sold time
+   * `Available` (#74). A caller that renders a time says what it still sells.
+   */
+  slots?: { id: string; startsAt: string; meetsLeadTime: boolean; viableLengths: readonly number[] }[];
   prices?: { price25Cents: number; price50Cents: number; currency: string } | null;
 }
 
@@ -75,7 +81,7 @@ export function MentorPageView({ profile, actions }: MentorPageViewProps) {
             <SlotTime
               startsAt={slot.startsAt}
               meetsLeadTime={slot.meetsLeadTime}
-              booked={slot.viableLengths?.length === 0}
+              booked={slot.viableLengths.length === 0}
             />
           </li>)}
         </ul>

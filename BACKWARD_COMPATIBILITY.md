@@ -105,7 +105,10 @@ error does not carry them — they are never emitted as `null`.
   the source-level `SlotPublicDto`, which is a deliberate exception to the optional-field
   rule. `SlotService.listPublic` is its only producer, and a default would mean "offer every
   length", which is exactly the defect #74 fixed. A caller that builds the DTO by hand must
-  now say what it offers. Source-level `MentorProfilePublicDto.slots` remains optional for Slice 2 callers,
+  now say what it offers. The presentational mirror of that shape, `MentorPageProfile.slots[]`
+  in `@devmentor/ui`, requires the key for the same reason: the only default it could take is
+  "nothing is booked", which is what made the page label a sold time `Available`. Source-level
+  `MentorProfilePublicDto.slots` remains optional for Slice 2 callers,
   while the HTTP projection always supplies the array.
 - Mentor profile projections add integer-cent pricing without changing the existing keys.
   The live owner projection includes `prices`, `priceCurrency`, `priceBounds` and `offerReadiness`; the live
