@@ -48,3 +48,12 @@ it('promises nothing about how soon an answer arrives', () => {
   // R14, and N01: no timing promise and no suggestion of a call.
   expect(copy).not.toMatch(/\b(within|instantly|immediately|video|audio|calls?)\b/i);
 });
+
+it('marks its heading as an anchor target so a jump clears the header', () => {
+  const { container } = render(<HomeHowItWorks />);
+
+  // The scroll offset is keyed on this class rather than on the id, so the id can be
+  // renamed in home-links.ts without silently breaking the offset.
+  expect(container.querySelector(`#${HOME_SECTION_IDS.howItWorks}`)!.classList)
+    .toContain('dm-home-anchor');
+});

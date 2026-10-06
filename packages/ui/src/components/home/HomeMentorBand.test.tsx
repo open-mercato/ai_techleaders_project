@@ -50,3 +50,10 @@ it('anchors the section so the header link can reach it', () => {
     HOME_SECTION_IDS.mentor,
   );
 });
+
+it('marks its heading as an anchor target so a jump clears the header', () => {
+  const { container } = render(<HomeMentorBand mentor={mentor} />);
+
+  expect(container.querySelector(`#${HOME_SECTION_IDS.mentor}`)!.classList)
+    .toContain('dm-home-anchor');
+});

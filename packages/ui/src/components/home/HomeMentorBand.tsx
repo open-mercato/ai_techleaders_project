@@ -38,7 +38,7 @@ export function HomeMentorBand({ mentor }: HomeMentorBandProps) {
     <div className="dm-home-container">
       <div className="dm-home-section-heading">
         <p className="dm-home-eyebrow">Your mentor</p>
-        <h2 id={HOME_SECTION_IDS.mentor}>See who you will work with.</h2>
+        <h2 className="dm-home-anchor" id={HOME_SECTION_IDS.mentor}>See who you will work with.</h2>
         <p>
           Read their own description of the problems they help with,
           <br className="dm-home-wide-break" />

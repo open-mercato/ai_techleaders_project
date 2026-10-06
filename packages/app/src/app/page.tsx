@@ -129,8 +129,10 @@ export async function featuredMentor(): Promise<HomeMentorBandMentor | null> {
 }
 
 export default async function Home() {
-  const account = accountActionsFor(await sessionOrNull());
-  const mentor = await featuredMentor();
+  // Concurrently, not in sequence: the session and the featured mentor are independent, and
+  // this is the page a stranger waits on before they know what the product is.
+  const [session, mentor] = await Promise.all([sessionOrNull(), featuredMentor()]);
+  const account = accountActionsFor(session);
 
   return <div className="dm-home">
     <HomeHeader homeHref="/" mentorsHref={MENTORS_HREF} account={account.short} />

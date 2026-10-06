@@ -30,6 +30,7 @@
 | 4 | 4.3 | Record the E07 id in the spec backlog | inline | done | `a91b48a` |
 | 4 | 4.4 | Record where the finished screens live and what the PNG export still needs | inline | done | `75db371` |
 | 2 | 2.1-ds-fix | Keep the footer readable in the dark theme | inline | done | `60ad29d` |
+| 4 | 4.4-review-fix | Apply the code-review findings: anchor class, concurrent reads, clamped bio | inline | done | pending |
 
 Every Step runs `inline`: this harness has subagent dispatch disabled for the run, and the
 eleven Steps share one evolving design (the same stylesheet, the same token vocabulary and

@@ -27,7 +27,9 @@ export function HomeHowItWorks() {
   return <section className="dm-home-how dm-home-container" aria-labelledby={HOME_SECTION_IDS.howItWorks}>
     <div className="dm-home-section-heading">
       <p className="dm-home-eyebrow">How it works</p>
-      <h2 id={HOME_SECTION_IDS.howItWorks}>Book a session for your question.</h2>
+      <h2 className="dm-home-anchor" id={HOME_SECTION_IDS.howItWorks}>
+        Book a session for your question.
+      </h2>
     </div>
     <ol className="dm-home-steps">
       {HOME_STEPS.map(({ title, detail }, index) => <li key={title}>

@@ -28,8 +28,13 @@
 .dm-home-section-heading { text-align: center; max-width: 820px; margin: 0 auto 64px; }
 .dm-home-section-heading h2 { margin-top: 16px; font-size: 40px; line-height: 48px; letter-spacing: -.04em; font-weight: 650; }
 .dm-home-section-heading > p:last-child:not(.dm-home-eyebrow) { margin-top: 24px; font-size: 16px; line-height: 28px; color: var(--dm-text-sub-600); }
-/* A jumped-to heading must clear the header rather than hide under it. */
-.dm-home :where(#home-how-it-works, #home-mentor) { scroll-margin-top: 112px; }
+/*
+ * A jumped-to heading must clear the header rather than hide under it.
+ *
+ * Keyed on a class, not on the two ids: the ids live in `home-links.ts`, and a selector
+ * repeating them here would stop matching silently the day one is renamed.
+ */
+.dm-home .dm-home-anchor { scroll-margin-top: 112px; }
 
 /* Header */
 .dm-home-header { display: flex; align-items: center; gap: 16px; padding: 20px max(32px, calc((100vw - 1200px) / 2)); border-bottom: 1px solid var(--dm-stroke-soft-200); }
@@ -103,7 +108,10 @@
 .dm-home-mentor-avatar { display: grid; place-items: center; width: 80px; height: 96px; flex-shrink: 0; border-radius: 32px 32px 16px 16px; color: var(--dm-static-static-white); background: var(--dm-action-primary-fill); font: 500 28px/36px var(--dm-font-mono); }
 .dm-home-mentor-identity h3 { margin: 8px 0 16px; font-size: 28px; line-height: 36px; font-weight: 600; letter-spacing: -.04em; }
 .dm-home-mentor-details { display: flex; flex-direction: column; align-items: flex-start; gap: 24px; }
-.dm-home-mentor-details > p { color: var(--dm-text-sub-600); font-size: 16px; line-height: 28px; white-space: pre-wrap; }
+/* A mentor writes their own description with no length cap, and this is a teaser: clamp it
+   here and let the full text live on their page, rather than letting one long bio stretch
+   the band past the column beside it. */
+.dm-home-mentor-details > p { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 6; overflow: hidden; color: var(--dm-text-sub-600); font-size: 16px; line-height: 28px; white-space: pre-wrap; }
 
 /* How it works */
 .dm-home-how { padding-block: 96px; }
@@ -186,7 +194,7 @@
   .dm-home-steps p { grid-column: 2; margin-top: 8px; max-width: none; }
   .dm-home-footer-inner { grid-template-columns: minmax(0, 1fr); gap: 32px; }
   .dm-home-footer-inner nav { justify-content: flex-start; gap: 24px; }
-  .dm-home :where(#home-how-it-works, #home-mentor) { scroll-margin-top: 144px; }
+  .dm-home .dm-home-anchor { scroll-margin-top: 144px; }
 }
 
 @media (max-width: 380px) {
