@@ -32,8 +32,15 @@ Tracker: https://github.com/open-mercato/ai_techleaders_project (GitHub). Filed 
 | E05-S01 | [#30](https://github.com/open-mercato/ai_techleaders_project/issues/30) | The operator invites a senior engineer from the beachhead pool in a batch of 20 and sees who published a slot within two weeks | #11 | E01-S03 (#14) | no | 1.1 (D13) |
 | E05-S02 | [#31](https://github.com/open-mercato/ai_techleaders_project/issues/31) | The operator sets the price bounds and the platform fee | #11 | E01-S03 (#14) | no | 1.1 (D13) |
 | E05-S03 | [#32](https://github.com/open-mercato/ai_techleaders_project/issues/32) | The operator resolves a quality dispute and records the outcome; no automatic refund | #11 | E03-S03 (#22) | no | 1.1 (D13) |
+| E07 | [#85](https://github.com/open-mercato/ai_techleaders_project/issues/85) | Public home page |  | E03-S01 (#20) | yes | not in D13's first-iteration set |
 
 For the two tasks (`E02-S05-T01`, `E03-S03-T01`) the Epic column holds the parent story.
+
+`E07` was filed after this map was written and adopts the next free epic id — `E06` is reserved
+for the parked "Later" bucket below. It depends on E03-S01 (#20) only for its destination: every
+call to action on the home page leads to the mentor catalogue, and the band links to a published
+mentor's page. Founder A owns whether it ships with 1.0; it is not among D13's fourteen
+first-iteration story ids, so it does not gate that bar.
 
 ## Not filed
 

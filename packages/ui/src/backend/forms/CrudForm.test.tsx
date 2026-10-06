@@ -135,13 +135,12 @@ describe('CrudForm', () => {
     render(<CrudForm schema={textSchema} fields={textFields} endpoint="/api/profile" />);
     fireEvent.click(screen.getByRole('button', { name: 'Save' }));
     await screen.findByText('This name is unavailable.');
-    await waitFor(() => {
-      expect(input('Name').disabled).toBe(false);
-      expect(document.activeElement).toBe(input('Name'));
-    });
+    expect(input('Name').disabled).toBe(false);
+    await waitFor(() => expect(document.activeElement).toBe(input('Name')));
     request.mockResolvedValueOnce({ ok: false, error: { code: 'unavailable', message: 'Try again later.' } });
     fireEvent.click(screen.getByRole('button', { name: 'Save' }));
     const alert = await screen.findByText('Try again later.');
+    // findByText resolves once the alert is in the DOM; focus moves in a later passive effect.
     await waitFor(() => expect(document.activeElement).toBe(alert));
   });
 

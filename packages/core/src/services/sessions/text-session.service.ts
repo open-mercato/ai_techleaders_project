@@ -1,14 +1,18 @@
 import {
   Booking,
+  LockMode,
   MAX_MESSAGE_LENGTH,
   SessionMessage,
+  SessionNote,
   type EntityManager,
   type IBooking,
   type ISessionMessage,
 } from '@devmentor/db';
 import type { Session } from '../../http/auth';
 import { ConflictError, ForbiddenError, NotFoundError, UnauthorizedError } from '../../http/errors';
+import type { EventBus } from '../../events/event-bus';
 import type { Clock } from '../../time/clock';
+import type { AnswerUpdateInput } from '../../validators/sessions/answer-update.schema';
 import type { MessageCreateInput } from '../../validators/sessions/message-create.schema';
 
 /**
@@ -24,7 +28,11 @@ export const MAX_SESSION_MESSAGES = 500;
 export const SESSION_NOT_FOUND_MESSAGE = 'This session does not exist.';
 export const SESSION_NOT_A_PARTY_MESSAGE =
   'This session belongs to the mentee and the mentor who booked it.';
+export const SESSION_MENTOR_ONLY_ANSWER_MESSAGE =
+  "Only this session's mentor can post the written answer.";
 export const SESSION_NOT_STARTED_MESSAGE = 'This session has not started yet.';
+export const SESSION_ANSWER_FROZEN_MESSAGE =
+  'The mentee approved a note about this answer, so the answer can no longer be changed.';
 export const SESSION_ENDED_MESSAGE =
   "This session has ended. The mentor's written answer comes next.";
 export const SESSION_FULL_MESSAGE =
@@ -47,6 +55,12 @@ export interface SessionMessageDto {
   createdAt: string;
 }
 
+/** The mentor's one written answer, and when it was first posted (D05). */
+export interface SessionAnswerDto {
+  body: string;
+  postedAt: string;
+}
+
 /**
  * One session as its own party sees it (#26).
  *
@@ -55,6 +69,12 @@ export interface SessionMessageDto {
  *
  * `maxMessageLength` travels with the session rather than being declared in the browser, so
  * the count a party reads is the bound the route actually enforces.
+ *
+ * `answer`, `answerOwed` and `viewerRole` are additive (#27). `answerOwed` is true once the
+ * window has ended and no answer has been posted — it names no date, because R14 promises
+ * nothing about how soon one arrives. `viewerRole` is reported rather than inferred in the
+ * browser, for the same reason as `viewerUserId`: one screen serves both sides, and a client
+ * that guessed which side it was on would eventually show a mentee an editor.
  */
 export interface SessionViewDto {
   bookingId: string;
@@ -64,6 +84,9 @@ export interface SessionViewDto {
   window: SessionWindow;
   messages: SessionMessageDto[];
   maxMessageLength: number;
+  answer: SessionAnswerDto | null;
+  answerOwed: boolean;
+  viewerRole: 'mentee' | 'mentor';
 }
 
 /**
@@ -101,6 +124,11 @@ function toMessageDto(message: ISessionMessage): SessionMessageDto {
   };
 }
 
+function toAnswerDto(booking: IBooking): SessionAnswerDto | null {
+  if (booking.writtenAnswer == null || booking.writtenAnswerAt == null) return null;
+  return { body: booking.writtenAnswer, postedAt: booking.writtenAnswerAt.toISOString() };
+}
+
 /**
  * The text session of a confirmed booking (#26).
  *
@@ -120,19 +148,23 @@ function toMessageDto(message: ISessionMessage): SessionMessageDto {
 export class TextSessionService {
   private readonly em: EntityManager;
   private readonly clock: Clock;
+  private readonly eventBus: EventBus;
   private readonly session: Promise<Session | null>;
 
   constructor({
     em,
     clock,
+    eventBus,
     session,
   }: {
     em: EntityManager;
     clock: Clock;
+    eventBus: EventBus;
     session: Promise<Session | null>;
   }) {
     this.em = em;
     this.clock = clock;
+    this.eventBus = eventBus;
     this.session = session;
     void session.catch(() => undefined);
   }
@@ -144,7 +176,9 @@ export class TextSessionService {
   }
 
   /**
-   * The booking behind a session, for a caller who is one of its two parties.
+   * The booking behind a session, for a caller who is one of its two parties. Public because
+   * it is *the* party authority: `SessionNoteService` resolves its booking through it rather
+   * than re-implementing who may read a private exchange.
    *
    * A booking that is not `confirmed` has no session **and says so as a 404**: an unpaid hold
    * is not a session anybody has, and a cancelled one is not a session to reopen. A caller who
@@ -152,7 +186,7 @@ export class TextSessionService {
    * be indistinguishable from the not-confirmed case above, which is the one message a real
    * party needs to be able to tell apart from "you cannot see this".
    */
-  private async party(bookingId: string): Promise<{ session: Session; booking: IBooking }> {
+  async party(bookingId: string): Promise<{ session: Session; booking: IBooking }> {
     const session = await this.signedIn();
     const booking = await this.em.findOne(
       Booking,
@@ -190,6 +224,8 @@ export class TextSessionService {
     );
     messages.reverse();
     const isMentee = session.userId === booking.mentee.id;
+    const window = sessionWindow(booking, this.clock.now());
+    const answer = toAnswerDto(booking);
     return {
       bookingId: booking.id,
       viewerUserId: session.userId,
@@ -197,10 +233,64 @@ export class TextSessionService {
         ? booking.mentorProfile.user.displayName
         : booking.mentee.displayName,
       lengthMinutes: booking.lengthMinutes,
-      window: sessionWindow(booking, this.clock.now()),
+      window,
       messages: messages.map(toMessageDto),
       maxMessageLength: MAX_MESSAGE_LENGTH,
+      answer,
+      answerOwed: window.state === 'ended' && answer === null,
+      viewerRole: isMentee ? 'mentee' : 'mentor',
     };
+  }
+
+  /**
+   * Post — or replace — the written answer (#27). Only the booking's mentor may, and not
+   * before the window opens.
+   *
+   * Allowed while the session is still open: the answer is the deliverable, not a post-session
+   * ceremony. Replacing overwrites the body and leaves `writtenAnswerAt` at the first posting,
+   * so the mentee is told when the answer first arrived. The clock is read here rather than
+   * trusted from the read that drew the screen, so `409` is decided by the server.
+   */
+  async postAnswer(bookingId: string, input: AnswerUpdateInput): Promise<SessionAnswerDto> {
+    const { session, booking } = await this.party(bookingId);
+    // A party but not the mentor (the mentee) gets the session's own wording, not the generic one.
+    if (session.userId !== booking.mentorProfile.user.id) {
+      throw new ForbiddenError(SESSION_MENTOR_ONLY_ANSWER_MESSAGE);
+    }
+    const now = this.clock.now();
+    if (sessionWindow(booking, now).state === 'not_started') {
+      throw new ConflictError(SESSION_NOT_STARTED_MESSAGE);
+    }
+    // Frozen once a note is approved (Q3): the mentee approved that note against *this* answer,
+    // and an approval must not come to describe a different one. Decided inside a transaction
+    // that locks the newest note row, the very row `SessionNoteService.approve` locks to flip it,
+    // so an approval and a replacement are ordered by the database and cannot both get through.
+    const { first, postedAt } = await this.em.transactional(async (tx) => {
+      const row = await tx.findOne(Booking, booking.id, { lockMode: LockMode.PESSIMISTIC_WRITE });
+      if (row === null) throw new NotFoundError(SESSION_NOT_FOUND_MESSAGE);
+      const latest = await tx.findOne(
+        SessionNote,
+        { booking: row.id },
+        { orderBy: { version: 'desc' }, lockMode: LockMode.PESSIMISTIC_WRITE },
+      );
+      if (latest?.status === 'approved') throw new ConflictError(SESSION_ANSWER_FROZEN_MESSAGE);
+      const wasFirst = row.writtenAnswerAt == null;
+      row.writtenAnswer = input.body;
+      row.writtenAnswerAt ??= now;
+      await tx.flush();
+      return { first: wasFirst, postedAt: row.writtenAnswerAt.toISOString() };
+    });
+    // After the commit, and only for the first posting: a replacement tells the mentee nothing
+    // new, and an event for a row that was rolled back would announce an answer nobody can read.
+    if (first) {
+      await this.eventBus.emit('sessions.answer.posted', {
+        bookingId: booking.id,
+        mentorProfileId: booking.mentorProfile.id,
+        menteeId: booking.mentee.id,
+        postedAt,
+      });
+    }
+    return { body: input.body, postedAt };
   }
 
   /**
