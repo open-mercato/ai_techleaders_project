@@ -26,12 +26,12 @@
 | 3 | 3.2 | Fold the duplicate initials helper into the shared one | inline | done | `74bf6c3` |
 | 3 | 3.3 | Use the DevMentor star as the favicon | inline | done | `e07deff` |
 | 4 | 4.1 | Update the public home integration scenario | inline | done | `8488532` |
-| 4 | 4.2 | Export the E07 design screenshots | inline | todo | — (blocked: no browser in this environment — see Risks) |
+| 4 | 4.2 | Export the E07 design screenshots | inline | done | pending |
 | 4 | 4.3 | Record the E07 id in the spec backlog | inline | done | `a91b48a` |
 | 4 | 4.4 | Record where the finished screens live and what the PNG export still needs | inline | done | `75db371` |
 | 2 | 2.1-ds-fix | Keep the footer readable in the dark theme | inline | done | `60ad29d` |
 | 4 | 4.4-review-fix | Apply the code-review findings: anchor class, concurrent reads, clamped bio | inline | done | `deac7bf` |
-| 4 | 4.1-ci-fix | Fix the reversed get-attr arguments in the mentor-band scenario | inline | done | pending |
+| 4 | 4.1-ci-fix | Fix the reversed get-attr arguments in the mentor-band scenario | inline | done | `b5c1f5d` |
 
 Every Step runs `inline`: this harness has subagent dispatch disabled for the run, and the
 eleven Steps share one evolving design (the same stylesheet, the same token vocabulary and
@@ -108,9 +108,11 @@ final call and can override either on the PR.
   (labels, hrefs, whether the band renders) and the components render what they are handed.
 - **A 1.7 MB hero illustration.** Served from `packages/app/public/` through `next/image`, which
   resizes and re-encodes it; the raw file is not shipped to the browser.
-- **Integration suite needs Docker and a browser runtime.** If either is unavailable in this
-  environment the scenario change ships unexecuted and that is disclosed on the PR rather than
-  claimed as verified.
+- **Integration suite needs Docker and a browser runtime.** Neither was available in this
+  environment, so the suite ran in CI on the PR instead. That is also where the three design
+  screenshots came from: the job uploads `test-results/integration/` as an artifact, which
+  `gh run download` retrieves without a local browser. Resolved — Step 4.2 is done and CI
+  caught a real defect in the scenario along the way (`b5c1f5d`).
 
 ## External references
 

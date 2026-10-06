@@ -111,3 +111,27 @@
   environment, so the PR stays a draft with `Status: in-progress`.
 - Final docs commit lands before the last CI cycle so that the branch tip CI reports on is the
   final one. Resume with `om-auto-continue-pr-loop 86`.
+
+## 2026-10-06T14:02Z — CI found the defect this environment could not
+- The integration suite ran in CI and failed one scenario. The first home scenario **passed in a
+  real browser**: the page, its copy, every absence assertion, the 380px no-horizontal-overflow
+  check and both screenshots. The second failed at `agent-browser get attr`, which takes the
+  selector first and the attribute second — the arguments were reversed, so it looked for an
+  element named `href`.
+- Fixed in `b5c1f5d`, which also follows the band's link and asserts it lands on `/m/<slug>`:
+  arriving is the behavior worth proving. All five checks green on that commit.
+
+## 2026-10-06T14:08Z — blocker lifted: Step 4.2 completed after all
+- The CI job uploads `test-results/integration/` as `integration-evidence-<run-id>`, so
+  `gh run download` retrieves the three screenshots with no local browser. They are now
+  `docs/designs/e07/01-home-desktop.png`, `02-home-narrow.png` and `03-home-mentor-band.png`,
+  and the folder's README records that they come from the suite rather than a hand capture, so
+  they cannot drift from what the tests assert.
+- The page was reviewed against those images before they were committed: the hero, the two
+  walkthrough rows, the band with a real mentor, the steps, the closing action and the footer
+  all render as the reviewed prototype designed them, and the 380px pass holds.
+
+## 2026-10-06T14:10Z — run complete
+- All 17 Tasks rows `done`. PR #86 flipped to ready, `Status: complete`.
+- Still owed by a human: a GitHub approval (the automation cannot approve its own PR) and the
+  manual-QA pass, which is also the first look at the dark theme and the signed-in page.
