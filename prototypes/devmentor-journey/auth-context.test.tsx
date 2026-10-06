@@ -248,3 +248,51 @@ it.each(['network', 'invalid'])('shows recoverable feedback when the %s response
   expect(result.current.busy).toBe(false);
   expect(result.current.user).toBeNull();
 });
+
+it('keeps a denied-route notice on its guard redirect and clears it on the next allowed navigation', async () => {
+  authDemo.login(login);
+  const { result } = renderHook(() => useAuthController(false));
+  await go('s30');
+  await waitFor(() => expect(result.current.screen).toBe('s6'));
+  expect(result.current.notice).toBe('forbidden');
+  expect(visited).toEqual(['s30', 's6']);
+  await go('s37');
+  expect(result.current.screen).toBe('s37');
+  expect(result.current.notice).toBeNull();
+  await go('s31');
+  await waitFor(() => expect(result.current.screen).toBe('s6'));
+  expect(result.current.notice).toBe('forbidden');
+  await go('s6');
+  expect(result.current.notice).toBeNull();
+});
+
+it('starts on the homepage without a hash and tolerates a screen whose heading has not mounted', () => {
+  history.replaceState(null, '', location.pathname);
+  const placeholder = document.createElement('section');
+  placeholder.id = 's17'; placeholder.className = 'screen is-current';
+  document.body.append(placeholder);
+  try {
+    const { result } = renderHook(() => useAuthController(false));
+    expect(result.current.screen).toBe('s17');
+    act(() => result.current.complete());
+    expect(visited).toEqual([]);
+    expect(result.current.user).toBeNull();
+  } finally { placeholder.remove(); }
+});
+
+it('does not navigate on a successful auth response that contains no session', () => {
+  const { result } = renderHook(() => useAuthController(false));
+  act(() => document.dispatchEvent(new CustomEvent('devmentor:auth-result', { detail: { action: 'login', result: { ok: true, data: { user: null } } } })));
+  expect(result.current.user).toBeNull();
+  expect(result.current.returnTo).toBeNull();
+  expect(visited).toEqual([]);
+});
+
+it.each(['s30', 's12'])('does not restore the %s destination after expiring an unauthorized or auth view', screenId => {
+  history.replaceState(null, '', `#${screenId}`);
+  const { result } = renderHook(() => useAuthController(false));
+  act(() => result.current.expire());
+  expect(result.current.returnTo).toBeNull();
+  expect(result.current.notice).toBe('session-expired');
+  expect(result.current.screen).toBe('s12');
+});

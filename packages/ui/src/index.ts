@@ -57,3 +57,6 @@ export * from './components/ui/tabs';
 export * from './components/ui/textarea';
 export * from './components/ui/tooltip';
 export * from './time';
+
+export * from './components/operators/InvitationBatchSummary';
+export * from './components/sessions/SessionDocumentEditor';

@@ -1,6 +1,7 @@
 import { delay, http, HttpResponse } from 'msw';
 import { z } from 'zod';
 import { createMentorDemo, type MentorResult } from './mentor-model';
+import { operatorDemo } from './operator-runtime';
 import { authDemo } from './auth-runtime';
 
 export const mentorDemo = createMentorDemo();
@@ -33,8 +34,12 @@ const mentorHandler = (action: MentorAction) => async ({ request }: { request: R
       switch (action) {
         case 'accept': {
           const data = modeSchema.safeParse(body);
-          result = data.success ? mentorDemo.acceptInvitation(user, data.data.mode) : invalid;
+          const invitation=operatorDemo.getSelectedInvitation();
+          result = invitation && invitation.email.toLowerCase()!==user.email.toLowerCase()
+            ? {ok:false,error:{code:'forbidden',message:'Sign in with the email address this invitation was sent to.'}}
+            : data.success ? mentorDemo.acceptInvitation(user, data.data.mode, invitation?.id) : invalid;
           if (result.ok) {
+            if(invitation) operatorDemo.markAccepted(invitation.id,user);
             const accepted = authDemo.grantMentor();
             document.dispatchEvent(new CustomEvent('devmentor:auth-result', { detail: { action: 'invitation', result: accepted } }));
           }

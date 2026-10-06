@@ -231,3 +231,40 @@ describe('mentor prices, availability and payouts', () => {
     expect(demo.getProfile(taylor).connect).toBe('incomplete');
   });
 });
+
+it('seeds each catalogue profile with its own prices and bookable slots', () => {
+  const demo = createMentorDemo();
+  const profiles = demo.getPublished();
+  expect(profiles).toHaveLength(6);
+  const maya = demo.getPublic('maya-patel')!;
+  expect(maya.prices).toEqual({25:150,50:280});
+  expect(demo.bookSlot(maya.ownerId,maya.slots[0].id).ok).toBe(true);
+  expect(demo.getPublic('maya-patel')!.slots[0].blockedReason).toBe('Booked');
+  profiles[0].description='changed';
+  expect(demo.getPublished()[0].description).not.toBe('changed');
+  expect(demo.getPublic('daniel-okafor')!.slots).toEqual([]);
+});
+
+it('applies new operator bounds only to later price saves and keeps defensive copies', () => {
+  const demo = createMentorDemo();
+  const bounds={minimum25:200, maximum25:700, minimum50:400,maximum50:1400};
+  demo.setPriceBounds(bounds);
+  bounds.minimum25=1;
+  const copied=demo.getPriceBounds();copied.maximum25=1;
+  expect(demo.getPriceBounds()).toEqual({minimum25:200,maximum25:700,minimum50:400,maximum50:1400});
+  expect(demo.getPublic('alex')!.prices).toEqual({25:180,50:320});
+  expect(demo.savePrices(alex,{25:180,50:320}).ok).toBe(false);
+  expect(demo.savePrices(alex,{25:650,50:1300}).ok).toBe(true);
+  demo.reset();
+  expect(demo.getPriceBounds().minimum25).toBe(90);
+});
+
+it('releases only the cancelled booked slot without changing unrelated or blocked times', () => {
+ const demo=createMentorDemo();
+ expect(demo.releaseSlot('missing','missing')).toBe(false);
+ expect(demo.releaseSlot('alex','missing')).toBe(false);
+ expect(demo.releaseSlot('alex','too-soon')).toBe(false);
+ expect(demo.releaseSlot('alex','morning')).toBe(true);
+ expect(demo.getPublic('alex')!.slots.find(slot=>slot.id==='morning')!.blockedReason).toBeUndefined();
+ expect(demo.releaseSlot('alex','morning')).toBe(false);
+});

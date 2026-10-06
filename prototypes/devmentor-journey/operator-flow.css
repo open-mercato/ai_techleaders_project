@@ -1,0 +1,12 @@
+.proto-operator-stack{display:grid;gap:32px;min-width:0}
+.proto-operator-heading{display:grid;gap:16px;max-width:72ch}
+.proto-operator-heading h1{font-size:clamp(26px,3vw,38px);line-height:1.2;letter-spacing:-.03em}
+.proto-operator-heading p{color:var(--muted-foreground);line-height:1.75}
+.proto-operator-heading nav{display:flex;flex-wrap:wrap;gap:12px;margin-top:8px}
+.proto-operator-columns{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.25fr);gap:32px;align-items:start}
+.proto-operator-columns .dm-product-panel{min-width:0}
+.proto-operator-columns .dm-product-actions{display:block}
+.proto-operator-columns .dm-form{width:100%;min-width:0}
+.proto-operator-columns strong{overflow-wrap:anywhere}
+.proto-operator-stack>.dm-field{max-width:360px}
+@media(max-width:900px){.proto-operator-columns{grid-template-columns:minmax(0,1fr)}}

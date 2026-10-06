@@ -1,0 +1,106 @@
+import { expect, it, vi } from 'vitest';
+import type { DemoUser } from './auth-model';
+import { cancellationRefund, createSessionDemo, sessionActions, type SessionAction } from './session-model';
+import { INITIAL_SESSION, sessionKey } from './session-view-model';
+const key = sessionKey(INITIAL_SESSION);
+const user = (id: string, roles: DemoUser['roles']): DemoUser => ({ id, roles, displayName: id, email: `${id}@example.test` });
+const mentee = user('jordan', ['mentee']);
+const mentor = user('alex', ['mentor']);
+const body = 'Validate the API request before processing the result.';
+const doc = { body, intent: 'send' };
+const setup = () => { const demo = createSessionDemo(); demo.ensure(INITIAL_SESSION); return demo; };
+it('derives the initial clock, scopes records and protects snapshots', () => {
+  const demo = setup(); const notify = vi.fn(); const unsubscribe = demo.subscribe(notify);
+  const first = demo.ensure(INITIAL_SESSION); expect(first.phase).toBe('upcoming'); expect(first.hoursBefore).toBe(2);
+  expect(demo.ensure(INITIAL_SESSION)).toBe(first);
+  const during = { ...INITIAL_SESSION, slot: { id: 'during', start: '2026-09-10T07:50:00Z' } };
+  expect(demo.ensure(during).phase).toBe('open');
+  expect(demo.ensure({ ...during, slot: { id: 'past', start: '2026-09-09T12:00:00Z' } }).phase).toBe('ended');
+  expect(demo.read('missing', mentee)).toBeNull(); expect(demo.getBookingFor(mentee, 'missing')).toBeNull();
+  expect(demo.read(key, null)).toBeNull(); expect(demo.read(key, user('sam', ['operator']))).toBeNull();
+  expect(demo.getBookingFor(mentor, key)).toEqual(INITIAL_SESSION);
+  const booking = demo.getBookingFor(mentee, key)!; booking.price = 5;
+  expect(demo.getBookingFor(mentor, key)?.price).toBe(180);
+  const snapshot = demo.read(key, mentor)!; snapshot.messages.push({ authorId: 'x', author: 'x', body: 'x' });
+  expect(demo.read(key, mentor)?.messages).toEqual([]);
+  demo.setFailure(true); expect(demo.getFailure()).toBe(true); expect(notify).toHaveBeenCalledOnce();
+  unsubscribe(); demo.reset(); expect(demo.getFailure()).toBe(false); expect(demo.read(key, mentor)).toBeNull(); expect(notify).toHaveBeenCalledOnce();
+});
+it.each(sessionActions)('protects %s from anonymous, unrelated and roleless users', action => {
+  const demo = setup();
+  expect(demo.act(key, null, action, {})).toMatchObject({ ok: false, error: { code: 'unauthorized' } });
+  expect(demo.act('missing', mentor, action, {})).toMatchObject({ ok: false, error: { code: 'not_found' } });
+  for (const stranger of [user('sam', ['operator']), user('alex', ['mentee']), user('jordan', ['mentor'])]) expect(demo.act(key, stranger, action, {})).toMatchObject({ ok: false, error: { code: 'forbidden' } });
+  if (action === 'answer' || action === 'note') expect(demo.act(key, mentee, action, doc)).toMatchObject({ ok: false, error: { code: 'forbidden' } });
+  if (['approve', 'decline', 'cancel'].includes(action)) expect(demo.act(key, mentor, action, {})).toMatchObject({ ok: false, error: { code: 'forbidden' } });
+});
+it('only accepts messages in the active window and keeps both authors', () => {
+  const demo = setup(); expect(demo.act(key, mentee, 'message', { message: 'Hi' })).toMatchObject({ ok: false, error: { code: 'conflict' } });
+  demo.preview(INITIAL_SESSION, 'open', 0);
+  expect(demo.act(key, mentee, 'message', { message: ' ' })).toMatchObject({ ok: false, error: { code: 'validation_failed' } });
+  expect(demo.act(key, mentee, 'message', { message: 'Where should I validate this?' })).toMatchObject({ ok: true });
+  expect(demo.act(key, mentor, 'message', { message: 'At the HTTP boundary.' })).toMatchObject({ ok: true });
+  expect(demo.read(key, mentee)?.messages.map(message => message.authorId)).toEqual(['jordan', 'alex']);
+  demo.preview(INITIAL_SESSION, 'ended', -1); expect(demo.act(key, mentor, 'message', { message: 'Late' })).toMatchObject({ ok: false });
+});
+it('writes a private draft, allows publication and replacement from the start until note approval', () => {
+  const demo = setup(); expect(demo.act(key, mentor, 'answer', doc)).toMatchObject({ ok: false, error: { code: 'conflict' } });
+  demo.preview(INITIAL_SESSION, 'ended', -1);
+  expect(demo.act(key, mentor, 'answer', { body: ' ', intent: 'send' })).toMatchObject({ ok: false, error: { code: 'validation_failed' } });
+  expect(demo.act(key, mentor, 'answer', { ...doc, intent: 'draft' })).toMatchObject({ ok: true });
+  expect(demo.read(key, mentee)).toMatchObject({ answer: '', answerDraft: '' });
+  expect(demo.read(key, mentor)?.answerDraft).toBe(body);
+  expect(demo.act(key, mentor, 'answer', doc)).toMatchObject({ ok: true, data: { answer: body } });
+  expect(demo.act(key, mentor, 'answer', {body: 'Revised answer', intent: 'send'})).toMatchObject({ ok: true, data: {answer: 'Revised answer'} });
+});
+it('retains first drafts, declines and all versions across participant switches', () => {
+  const demo = setup(); demo.preview(INITIAL_SESSION, 'ended', -1);
+  expect(demo.act(key, mentor, 'note', doc)).toMatchObject({ ok: false, error: { code: 'conflict' } });
+  demo.act(key, mentor, 'answer', doc);
+  for (const action of ['approve', 'decline'] as const) expect(demo.act(key, mentee, action, { comment: 'Please add the migration plan.' })).toMatchObject({ ok: false, error: { code: 'conflict' } });
+  expect(demo.act(key, mentor, 'note', { ...doc, intent: 'draft' })).toMatchObject({ ok: true, data: { notes: [] } });
+  expect(demo.read(key, mentee)?.noteDraft).toBe(''); expect(demo.read(key, mentor)?.noteDraft).toBe(body);
+  expect(demo.act(key, mentor, 'note', doc)).toMatchObject({ ok: true, data: { notes: [{ version: 1, state: 'awaiting-approval' }] } });
+  expect(demo.act(key, mentor, 'note', doc)).toMatchObject({ ok: false, error: { code: 'conflict' } });
+  expect(demo.act(key, mentee, 'decline', { comment: ' ' })).toMatchObject({ ok: false, error: { code: 'validation_failed' } });
+  expect(demo.act(key, mentee, 'decline', { comment: 'Include existing consumers.' })).toMatchObject({ ok: true });
+  expect(demo.act(key, mentor, 'note', { body: `${body} Keep the current response shape for existing consumers.`, intent: 'send' })).toMatchObject({ ok: true, data: { notes: [{ version: 2, state: 'awaiting-approval' }, { version: 1, state: 'declined', comment: 'Include existing consumers.' }] } });
+  expect(demo.act(key, mentee, 'approve', {})).toMatchObject({ ok: true, data: { notes: [{ version: 2, state: 'approved' }, { version: 1, state: 'declined' }] } });
+  expect(demo.act(key, mentor, 'note', doc)).toMatchObject({ ok: false });
+  expect(demo.act(key, mentor, 'answer', doc)).toMatchObject({ ok: false, error: { code: 'conflict' } });
+  expect(demo.act(key, mentee, 'approve', {})).toMatchObject({ ok: false });
+  expect(demo.getDeclineCount(null)).toBeNull();
+  expect(demo.getDeclineCount(mentor)).toBeNull();
+  expect(demo.getDeclineCount(user('sam', ['operator']))).toBe(1);
+});
+it.each([24, 48, 23.999, 0.5])('cancels at %s hours with the exact refund and no false completed transfer', hours => {
+  const demo = setup(); demo.preview(INITIAL_SESSION, 'upcoming', hours);
+  expect(demo.act(key, mentee, 'cancel', {})).toMatchObject({ ok: true, data: { phase: 'cancelled', refund: hours >= 24 ? 180 : 0 } });
+  demo.preview(INITIAL_SESSION, 'open', 0); expect(demo.read(key, mentee)?.phase).toBe('cancelled');
+  expect(demo.act(key, mentee, 'cancel', {})).toMatchObject({ ok: false, error: { code: 'conflict' } });
+  expect(cancellationRefund(320, hours)).toBe(hours >= 24 ? 320 : 0);
+});
+it.each([['upcoming', 0], ['upcoming', -1], ['open', 0], ['ended', -1]] as const)('refuses cancellation after start: %s %s', (phase, hours) => {
+  const demo = setup(); demo.preview(INITIAL_SESSION, phase, hours); expect(demo.act(key, mentee, 'cancel', {})).toMatchObject({ ok: false, error: { code: 'conflict' } });
+});
+it.each(sessionActions)('preserves %s state after a failed save, then retries once', (action: SessionAction) => {
+  const demo = setup();
+  demo.preview(INITIAL_SESSION, action === 'message' ? 'open' : action === 'cancel' ? 'upcoming' : 'ended', 48);
+  if (['note', 'approve', 'decline'].includes(action)) demo.act(key, mentor, 'answer', doc);
+  if (action === 'approve' || action === 'decline') demo.act(key, mentor, 'note', doc);
+  const actor = action === 'answer' || action === 'note' ? mentor : mentee;
+  const data = action === 'message' ? { message: 'Question' } : action === 'decline' ? { comment: 'Add migration context.' } : action === 'answer' || action === 'note' ? doc : {};
+  const before = demo.read(key, actor); demo.setFailure(true);
+  expect(demo.act(key, actor, action, data)).toMatchObject({ ok: false, error: { code: 'service_unavailable' } });
+  expect(demo.read(key, actor)).toEqual(before); expect(demo.getFailure()).toBe(false);
+  expect(demo.act(key, actor, action, data)).toMatchObject({ ok: true });
+});
+it('accepts one through 20,000 characters and permits both documents during the session', () => {
+  const demo = setup(); demo.preview(INITIAL_SESSION, 'open', 0);
+  expect(demo.act(key, mentor, 'answer', { body: 'A', intent: 'send' })).toMatchObject({ ok: true });
+  expect(demo.act(key, mentor, 'answer', { body: 'A'.repeat(20000), intent: 'send' })).toMatchObject({ ok: true });
+  expect(demo.act(key, mentor, 'answer', { body: 'A'.repeat(20001), intent: 'send' })).toMatchObject({ ok: false, error: { code: 'validation_failed' } });
+  expect(demo.act(key, mentor, 'note', { body: 'N', intent: 'send' })).toMatchObject({ ok: true });
+  expect(demo.act(key, mentee, 'approve', {})).toMatchObject({ ok: true });
+  expect(demo.act(key, mentor, 'answer', { body: 'B', intent: 'send' })).toMatchObject({ ok: false, error: { code: 'conflict' } });
+});

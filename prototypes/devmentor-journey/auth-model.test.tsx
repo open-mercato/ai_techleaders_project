@@ -228,8 +228,8 @@ describe('prototype access and continuation', () => {
 
   it('guards each protected screen by its required role and keeps public screens public', () => {
     const menteeOnly = ['s4', 's5', 's13', 's14', 's18'];
-    const shared = ['s6', 's7', 's8', 's9', 's10', 's15'];
-    const mentorOnly = ['s11', 's27', 's28', 's29'];
+    const shared = ['s6', 's7', 's8', 's9', 's10', 's15', 's35', 's36', 's37'];
+    const mentorOnly = ['s11', 's27', 's28', 's29', 's33', 's34'];
     const operatorOnly = ['s24', 's25'];
     for (const screenId of [...menteeOnly, ...shared, ...mentorOnly, ...operatorOnly]) expect(allowedScreen(null, screenId)).toBe(false);
     for (const screenId of menteeOnly) {

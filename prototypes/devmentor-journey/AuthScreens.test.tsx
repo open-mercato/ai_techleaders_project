@@ -207,7 +207,7 @@ it.each([
   expect(auth.switchMode).toHaveBeenLastCalledWith('s12');
 });
 
-it.each([[null, 'Open my workspace'], ['s4', 'Continue with your booking']] as const)('continues after verification to %s', (returnTo, action) => {
+it.each([[null, 'Open my workspace'], ['s4', 'Continue with your booking'], ['s26', 'Return to invitation']] as const)('continues after verification to %s', (returnTo, action) => {
   const auth = authFixture({ notice: 'verified', returnTo });
   renderScreens(auth);
   const page = region('Email verification');
@@ -250,6 +250,10 @@ it('renders the operator workspace and user directory from the authorized accoun
   renderScreens(auth);
   fireEvent.click(region('Operator home').getByRole('button', { name: 'View users' }));
   expect(navigate).toHaveBeenCalledWith('s25');
+  for (const [label, destination] of Object.entries({ 'Manage invitations': 's30', 'Price and fee settings': 's31', 'Review disputes': 's32' })) {
+    fireEvent.click(region('Operator home').getAllByRole('button', { name: label }).at(-1)!);
+    expect(navigate).toHaveBeenLastCalledWith(destination);
+  }
   const users = region('Operator users');
   const table = users.getByRole('table', { name: 'Demo users' });
   const rows = within(table).getAllByRole('row');

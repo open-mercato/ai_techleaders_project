@@ -40,3 +40,8 @@ it('associates a review with the actual booked mentor and buyer without changing
   expect(replaced.taylor).toEqual([{ ...review, rating: 4 }, another]);
   expect(replaced.alex).toEqual([original]);
 });
+
+it('keeps a rebooking separate from the cancelled reservation for the same slot',()=>{
+ expect(sessionKey({...INITIAL_SESSION,bookingId:'second-reservation'})).toBe('second-reservation');
+ expect(sessionKey({...INITIAL_SESSION,bookingId:'second-reservation'})).not.toBe(sessionKey(INITIAL_SESSION));
+});

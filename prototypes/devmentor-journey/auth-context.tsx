@@ -6,7 +6,7 @@ import { authDemo, AUTH_ENDPOINT } from './auth-runtime';
 import { navigate } from './navigation';
 
 const authScreens = new Set(['s12', 's20', 's21', 's22', 's23']);
-export const sessionDetailScreens = new Set(['s7', 's8', 's9', 's10', 's15', 's18']);
+export const sessionDetailScreens = new Set(['s7', 's8', 's9', 's10', 's15', 's18', 's33', 's34', 's35', 's37']);
 export function useAuthController(hasSelectedTime: boolean, hasConfirmedBooking = false) {
   const [user, setUser] = useState<DemoUser | null>(authDemo.getSession);
   const [screen, setScreen] = useState(location.hash.slice(1) || 's17');
@@ -24,6 +24,7 @@ export function useAuthController(hasSelectedTime: boolean, hasConfirmedBooking 
   const previous = useRef(screen);
   const destination = useRef<string | null>(null);
   const redirectingToSignIn = useRef(false);
+  const forbiddenRedirect = useRef<string | null>(null);
   const selected = useRef(hasSelectedTime);
   const confirmed = useRef(hasConfirmedBooking);
   useEffect(() => { selected.current = hasSelectedTime; }, [hasSelectedTime]);
@@ -55,7 +56,7 @@ export function useAuthController(hasSelectedTime: boolean, hasConfirmedBooking 
       if (next === 's12' && current) redirect = homeFor(current.roles);
       else if (!allowedScreen(current, next)) {
         if (!current) { remember(next); redirectingToSignIn.current = true; redirect = 's12'; }
-        else { setNotice('forbidden'); redirect = homeFor(current.roles); }
+        else { setNotice('forbidden'); redirect = homeFor(current.roles); forbiddenRedirect.current = redirect; }
       } else if (current && sessionDetailScreens.has(next) && !hasDemoSession(current)) {
         setNotice(null); remember(null); redirect = 's6';
       } else if (next === 's12' && !authScreens.has(previous.current)) {
@@ -68,6 +69,9 @@ export function useAuthController(hasSelectedTime: boolean, hasConfirmedBooking 
         queueMicrotask(() => navigate(target));
         return;
       }
+      const isForbiddenRedirect = forbiddenRedirect.current === next;
+      forbiddenRedirect.current = null;
+      if (!isForbiddenRedirect) setNotice(value => value === 'forbidden' ? null : value);
       previous.current = next;
       setScreen(next);
     };

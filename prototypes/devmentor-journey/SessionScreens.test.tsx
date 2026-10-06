@@ -1,112 +1,259 @@
-import { cleanup, fireEvent, render, waitFor, within } from '@testing-library/react';
-import { afterEach, beforeEach, expect, it, vi } from 'vitest';
-import { apiCall } from '../../packages/ui/src/backend/api/apiCall';
-import { SessionScreens, type SessionScreensProps } from './SessionScreens';
-
-vi.mock('../../packages/ui/src/backend/api/apiCall', () => ({ apiCall: vi.fn() }));
-beforeEach(() => {
-  vi.stubGlobal('requestAnimationFrame', vi.fn(() => 0));
-  vi.stubGlobal('cancelAnimationFrame', vi.fn());
-  vi.mocked(apiCall).mockReset();
+import { act, cleanup, fireEvent, render, waitFor, within } from '@testing-library/react';
+import { setupServer } from 'msw/node';
+import { afterAll, afterEach, beforeAll, beforeEach, expect, it, vi } from 'vitest';
+import { AuthContext, type AuthFlow } from './auth-context';
+import { authDemo } from './auth-runtime';
+import { sessionDemo, sessionHandlers } from './session-runtime';
+import { INITIAL_SESSION, sessionKey } from './session-view-model';
+import { SessionDemoControls, SessionScreens, type SessionScreensProps } from './SessionScreens';
+const server = setupServer(...sessionHandlers);
+const key = sessionKey(INITIAL_SESSION);
+const content = 'Use an explicit discriminator and preserve existing consumers with an adapter.';
+const props: SessionScreensProps = { session: INITIAL_SESSION, hasBooking: true, mentorName: 'Alex Laurent', menteeName: 'Jordan Lee', duration: 25, startsAt: INITIAL_SESSION.slot.start, dateLabel: '10 September', timeLabel: '12:00', timeZone: 'Europe/Warsaw', slots: [], sessionPrice: 180, prices: { 25: 180, 50: 320 }, submittedReview: null, onReviewSubmit: vi.fn(), onPricesChange: vi.fn(), onSlotAdded: vi.fn(), onViewMentor: vi.fn() };
+const context = () => ({ user: authDemo.getSession(), hasSession: true, logout: vi.fn() }) as unknown as AuthFlow;
+function ui(overrides: Partial<SessionScreensProps> = {}) { return <AuthContext.Provider value={context()}><SessionDemoControls session={INITIAL_SESSION}/><SessionScreens {...props} {...overrides}/></AuthContext.Provider>; }
+function setup(id = 'jordan') { authDemo.github(id, 'success'); const view = render(ui()); return { ...view, region: (screenId: string) => within(view.container.querySelector<HTMLElement>(`#${screenId}`)!) }; }
+beforeAll(() => server.listen({ onUnhandledRequest: 'error' }));
+beforeEach(() => { authDemo.reset(); sessionDemo.reset(); });
+afterEach(() => { cleanup(); server.resetHandlers(); vi.restoreAllMocks(); }); afterAll(() => server.close());
+it('starts upcoming with empty transcript, no fabricated answer or approved note', () => {
+  const { region } = setup();
+  expect(region('s7').queryByRole('textbox')).toBeNull();
+  expect(region('s7').getByText('Your conversation opens at the start time')).toBeTruthy();
+  expect(region('s8').getByText('Your written answer will appear here')).toBeTruthy();
+  expect(region('s15').getByText('No private note yet')).toBeTruthy();
+  expect(region('s15').queryByText('Approved')).toBeNull();
+  expect(region('s33').queryByRole('textbox')).toBeNull();
 });
-afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
-
-it('uses the booked mentor and buyer throughout the conversation, reviews and profile callback', async () => {
-  const onViewMentor = vi.fn();
-  const props: SessionScreensProps = { hasBooking: true, mentorName: 'Taylor Morgan', menteeName: 'Robin Chen', duration: 50, startsAt: '2026-09-12T12:00:00Z', dateLabel: '12 September', timeLabel: '14:00', timeZone: 'Europe/Warsaw', slots: [], sessionPrice: 380, prices: { 25: 200, 50: 380 }, submittedReview: null, onReviewSubmit: vi.fn(), onPricesChange: vi.fn(), onSlotAdded: vi.fn(), onViewMentor };
-  const { container, rerender } = render(<SessionScreens {...props}/>);
-  const roomElement = container.querySelector<HTMLElement>('#s7')!;
-  roomElement.classList.add('is-current');
-  const room = within(roomElement);
-  const home = within(container.querySelector<HTMLElement>('#s6')!);
-  expect(home.getByText('Payment confirmed. Your time with Taylor is reserved.')).toBeTruthy();
-  expect(room.getByText('Taylor Morgan and Robin Chen')).toBeTruthy();
-  expect(room.getByText('Signed in as Robin Chen')).toBeTruthy();
-  expect(roomElement.textContent).not.toContain('Alex');
-  expect(roomElement.textContent).not.toContain('Jordan');
-  vi.mocked(apiCall).mockResolvedValueOnce({ ok: true, data: { message: 'My form loses the value.' } });
-  fireEvent.change(room.getByRole('textbox', { name: 'Message to Taylor' }), { target: { value: 'My form loses the value.' } });
+it('retains a failed message and refills the same conversation after account switching', async () => {
+  sessionDemo.preview(INITIAL_SESSION, 'open', 0);
+  const { region, rerender, container } = setup(); const room = region('s7');
+  container.querySelector('#s7')!.classList.add('is-current');
+  fireEvent.change(room.getByRole('textbox'), { target: { value: 'Keep the existing response shape.' } });
+  act(() => sessionDemo.setFailure(true)); fireEvent.click(room.getByRole('button', { name: 'Send message' }));
+  await waitFor(() => expect(room.getByRole('alert').textContent).toContain('Try again'));
+  expect((room.getByRole('textbox') as HTMLTextAreaElement).value).toBe('Keep the existing response shape.');
   fireEvent.click(room.getByRole('button', { name: 'Send message' }));
-  await waitFor(() => expect(room.getAllByRole('listitem')).toHaveLength(3));
-  expect(room.getAllByRole('listitem')[2].textContent).toContain('Robin Chen');
-  rerender(<SessionScreens {...props} isMentor/>);
-  expect(home.getByText('Payment confirmed. Your time with Robin is reserved.')).toBeTruthy();
-  expect(room.getByText('Signed in as Taylor Morgan')).toBeTruthy();
-  expect(room.getAllByRole('listitem')[2].textContent).toContain('Robin Chen');
-  vi.mocked(apiCall).mockResolvedValueOnce({ ok: true, data: { message: 'Check the controlled input handler.' } });
-  fireEvent.change(room.getByRole('textbox', { name: 'Message to Robin' }), { target: { value: 'Check the controlled input handler.' } });
+  await waitFor(() => expect(room.getAllByRole('listitem')).toHaveLength(1));
+  expect((room.getByRole('textbox') as HTMLTextAreaElement).value).toBe('');
+  expect(document.activeElement).toBe(room.getByRole('textbox'));
+  authDemo.logout(); authDemo.github('alex', 'success'); rerender(ui());
+  expect(room.getByText('Keep the existing response shape.')).toBeTruthy();
+  expect(room.queryByText('You')).toBeNull();
+  fireEvent.change(room.getByRole('textbox', { name: 'Message to Jordan' }), { target: { value: 'Add an adapter at the boundary.' } });
   fireEvent.click(room.getByRole('button', { name: 'Send message' }));
-  await waitFor(() => expect(room.getAllByRole('listitem')).toHaveLength(4));
-  expect(room.getAllByRole('listitem')[3].textContent).toContain('Taylor Morgan');
-  fireEvent.click(room.getByRole('button', { name: 'Mentor profile' }));
-  expect(onViewMentor).toHaveBeenCalledOnce();
-  const review = within(container.querySelector<HTMLElement>('#s18')!);
-  expect(review.getByText('Reviews are written by the mentee')).toBeTruthy();
-  rerender(<SessionScreens {...props} submittedReview={{ id: 'robin-taylor', rating: 5, text: 'Taylor helped me test the form.', reviewerName: 'Robin Chen', createdAt: '2026-09-12T12:55:00Z', dateLabel: 'After your session' }}/>);
-  fireEvent.click(review.getByRole('button', { name: "View Taylor's profile" }));
-  expect(onViewMentor).toHaveBeenCalledTimes(2);
-  expect(review.getByText("You can now read it on Taylor's profile.")).toBeTruthy();
+  await waitFor(() => expect(room.getAllByRole('listitem')).toHaveLength(2));
+  expect(room.getByText('You')).toBeTruthy();
+  act(() => sessionDemo.preview(INITIAL_SESSION, 'ended', -1));
+  expect(room.queryByRole('textbox')).toBeNull();
+  expect(region('s8').getByText('Awaiting answer')).toBeTruthy();
+});
+it('connects mentor draft, publication, note decline, revision and full approval across accounts', async () => {
+  sessionDemo.preview(INITIAL_SESSION, 'ended', -1);
+  const { region, rerender } = setup('alex');
+  expect(region('s34').getByText('Post the written answer first')).toBeTruthy();
+  const answer = region('s33'); fireEvent.change(answer.getByRole('textbox'), { target: { value: content } });
+  fireEvent.click(answer.getByRole('button', { name: 'Save changes' }));
+  await waitFor(() => expect(answer.getByText('Draft saved. Only you can see it.')).toBeTruthy());
+  expect(region('s8').queryByText(content)).toBeNull();
+  fireEvent.change(answer.getByRole('combobox'), { target: { value: 'send' } });
+  fireEvent.click(answer.getByRole('button', { name: 'Save changes' }));
+  await waitFor(() => expect(region('s8').getByText(content)).toBeTruthy());
+  const draft = region('s34'); fireEvent.change(draft.getByRole('textbox'), { target: { value: content } });
+  fireEvent.change(draft.getByRole('combobox'), { target: { value: 'send' } });
+  fireEvent.click(draft.getByRole('button', { name: 'Save changes' }));
+  await waitFor(() => expect(region('s9').getByText(content)).toBeTruthy());
+  expect(region('s9').queryByRole('button', { name: 'Approve the full note' })).toBeNull();
+  authDemo.logout(); authDemo.github('jordan', 'success'); rerender(ui());
+  expect(region('s34').queryByRole('textbox')).toBeNull();
+  fireEvent.click(region('s9').getByRole('button', { name: 'Request changes' }));
+  fireEvent.change(region('s9').getByRole('textbox'), { target: { value: 'Add a regression test.' } });
+  fireEvent.click(region('s9').getByRole('button', { name: 'Send requested changes' }));
+  await waitFor(() => expect(region('s10').getAllByText('Add a regression test.').length).toBeGreaterThan(0));
+  expect(region('s10').queryByRole('textbox')).toBeNull();
+  authDemo.logout(); authDemo.github('alex', 'success'); rerender(ui());
+  const revision = region('s10'); fireEvent.change(revision.getByRole('textbox'), { target: { value: `${content} Add regression tests for the old consumers.` } });
+  fireEvent.change(revision.getByRole('combobox'), { target: { value: 'send' } });
+  fireEvent.click(revision.getByRole('button', { name: 'Save changes' }));
+  await waitFor(() => expect(sessionDemo.read(key, authDemo.getSession())?.notes).toHaveLength(2));
+  authDemo.logout(); authDemo.github('jordan', 'success'); rerender(ui());
+  fireEvent.click(region('s9').getByRole('button', { name: 'Approve the full note' }));
+  fireEvent.click(region('s9').getByRole('button', { name: 'Confirm approval' }));
+  await waitFor(() => expect(sessionDemo.read(key, authDemo.getSession())?.notes[0].state).toBe('approved'));
+  expect(region('s15').getAllByText('Approved').length).toBeGreaterThan(0);
+  expect(region('s15').getByText('Version 1')).toBeTruthy();
+});
+it('keeps reservation after failed cancellation and shows only a pending refund after success', async () => {
+  sessionDemo.preview(INITIAL_SESSION, 'upcoming', 24);
+  const { region } = setup(); const page = region('s35');
+  expect(page.getAllByText('PLN 180')).toHaveLength(2);
+  act(() => sessionDemo.setFailure(true)); fireEvent.click(page.getByRole('button', { name: 'Confirm cancellation' }));
+  await waitFor(() => expect(page.getByRole('alert').textContent).toContain('Try again'));
+  expect(sessionDemo.ensure(INITIAL_SESSION).phase).toBe('upcoming');
+  fireEvent.click(page.getByRole('button', { name: 'Confirm cancellation' }));
+  await waitFor(() => expect(page.getByRole('heading', { name: 'Session cancelled' })).toBeTruthy());
+  expect(page.getByText('Pending confirmation')).toBeTruthy();
+  expect(page.queryByRole('button', { name: 'Confirm cancellation' })).toBeNull();
+});
+it('shows empty workspace for unrelated users and refuses mentor cancellation', () => {
+  const view = setup('alex'); expect(view.region('s35').queryByRole('button', { name: 'Confirm cancellation' })).toBeNull();
+  authDemo.logout(); authDemo.github('taylor', 'success'); view.rerender(ui({ hasBooking: false }));
+  expect(view.region('s6').getByText('No sessions yet')).toBeTruthy();
+  expect(view.region('s7').queryByText('Your text session')).toBeNull();
 });
 
-function session(hasBooking = true) {
-  const { container } = render(<SessionScreens hasBooking={hasBooking} duration={25} startsAt="2026-09-10T10:00:00Z" dateLabel="10 September" timeLabel="12:00" timeZone="Europe/Warsaw" slots={[]} sessionPrice={180} prices={{ 25: 180, 50: 320 }} submittedReview={null} onReviewSubmit={vi.fn()} onPricesChange={vi.fn()} onSlotAdded={vi.fn()} />);
-  const room = container.querySelector<HTMLElement>('#s7')!;
-  room.classList.add('is-current');
-  return { room: within(room), workspace: within(container.querySelector<HTMLElement>('#s6')!) };
+function expectNavigation(region: ReturnType<typeof within>, label: string, destination: string) {
+  const listener = vi.fn(); document.addEventListener('devmentor:navigate', listener);
+  fireEvent.click(region.getByRole('button', { name: label }));
+  expect(listener).toHaveBeenCalledWith(expect.objectContaining({ detail: destination }));
+  document.removeEventListener('devmentor:navigate', listener);
 }
-
-it('keeps the first input event while tracking a draft and clears/refocuses only after a successful send', async () => {
-  const { room } = session();
-  vi.mocked(apiCall).mockResolvedValue({ ok: true, data: { message: 'Keep the adapter.\nTest both paths.' } });
-  const input = room.getByRole<HTMLTextAreaElement>('textbox', { name: 'Message to Alex' });
-  fireEvent.input(input, { target: { value: 'Keep the adapter.\nTest both paths.' } });
-  expect(input.value).toBe('Keep the adapter.\nTest both paths.');
-  expect(room.getByRole<HTMLButtonElement>('button', { name: 'Preview session end' }).disabled).toBe(true);
-  fireEvent.click(room.getByRole('button', { name: 'Send message' }));
-  await waitFor(() => expect(room.getAllByRole('listitem')).toHaveLength(3));
-  const cleared = room.getByRole<HTMLTextAreaElement>('textbox', { name: 'Message to Alex' });
-  expect(cleared.value).toBe('');
-  expect(document.activeElement).toBe(cleared);
-  expect(room.getByRole<HTMLButtonElement>('button', { name: 'Preview session end' }).disabled).toBe(false);
+function publishNote() {
+  const mentor = authDemo.getSession()!;
+  sessionDemo.act(key, mentor, 'answer', { body: content, intent: 'send' });
+  sessionDemo.act(key, mentor, 'note', { body: content, intent: 'send' });
+}
+it('connects upcoming actions, demo controls, denied recovery and default mentor navigation', () => {
+  authDemo.github('jordan', 'success');
+  const view = render(ui({ session: undefined, mentorName: undefined, menteeName: undefined, hasBooking: undefined, onViewMentor: undefined }));
+  const page = (id: string) => within(view.container.querySelector<HTMLElement>(`#${id}`)!);
+  expectNavigation(page('s6'), 'Cancel session', 's35');
+  expectNavigation(page('s6'), 'Open text session', 's7');
+  expectNavigation(page('s35'), 'Keep my session', 's6');
+  expectNavigation(page('s7'), 'My sessions', 's6');
+  expectNavigation(page('s7'), 'Mentor profile', 's1');
+  expectNavigation(page('s16'), 'Go to the public mentor profile', 's1');
+  expectNavigation(page('s18'), 'Back to my sessions', 's6');
+  fireEvent.change(view.getByLabelText('Cancellation timing'), { target: { value: '12' } });
+  expect(page('s35').getByText(/Cancelling forfeits/)).toBeTruthy();
+  fireEvent.click(view.getByLabelText('Fail the next session request'));
+  expect(sessionDemo.getFailure()).toBe(true);
+  fireEvent.change(view.getByLabelText('Session time'), { target: { value: 'open' } });
+  expect(page('s7').getByRole('textbox')).toBeTruthy();
+  expectNavigation(page('s35'), 'Report a problem', 's37');
+  expectNavigation(page('s6'), 'Report a problem', 's37');
+  authDemo.logout(); view.rerender(<SessionScreens {...props}/>);
+  expectNavigation(page('s7'), 'Back to my sessions', 's6');
+  expectNavigation(page('s6'), 'Find a mentor', 's19');
 });
-
-it('keeps a draft after a failed send; clearing the draft permits demo completion', async () => {
-  const { room } = session();
-  vi.mocked(apiCall).mockResolvedValue({ ok: false, error: { code: 'UNAVAILABLE', message: 'Connection lost. Try again.' } });
-  const input = room.getByRole<HTMLTextAreaElement>('textbox', { name: 'Message to Alex' });
-  fireEvent.change(input, { target: { value: 'Keep my draft.' } });
-  fireEvent.click(room.getByRole('button', { name: 'Send message' }));
-  await waitFor(() => expect(room.getByRole('alert').textContent).toContain('Connection lost'));
-  expect(input.value).toBe('Keep my draft.');
-  expect(room.getAllByRole('listitem')).toHaveLength(2);
-  expect(room.getByRole<HTMLButtonElement>('button', { name: 'Preview session end' }).disabled).toBe(true);
-  fireEvent.change(input, { target: { value: '' } });
-  expect(room.getByRole<HTMLButtonElement>('button', { name: 'Preview session end' }).disabled).toBe(false);
+it('opens each participant’s additional bookings and tolerates an absent selection callback', () => {
+  const other = { ...INITIAL_SESSION, bookingId: 'other', buyerName: 'Another mentee', mentorName: 'Another mentor' };
+  const onSelectSession = vi.fn(); authDemo.github('jordan', 'success');
+  const view = render(ui({ sessions: [other], onSelectSession }));
+  fireEvent.click(view.getByRole('button', { name: 'Open session with Another mentor' }));
+  expect(onSelectSession).toHaveBeenCalledWith(other);
+  view.rerender(ui({ sessions: [other] })); fireEvent.click(view.getByRole('button', { name: 'Open session with Another mentor' }));
+  authDemo.logout(); authDemo.github('alex', 'success'); view.rerender(ui({ sessions: [other], onSelectSession }));
+  fireEvent.click(view.getByRole('button', { name: 'Open session with Another mentee' }));
+  expect(onSelectSession).toHaveBeenCalledTimes(2);
 });
-
-it('offers the written answer only after completion and does not restart the session from My sessions', () => {
-  const { room, workspace } = session();
-  expect(room.queryByRole('button', { name: 'Read the written answer' })).toBeNull();
-  fireEvent.click(room.getByRole('button', { name: 'Preview session end' }));
-  expect(room.queryByRole('textbox')).toBeNull();
-  expect(room.getByRole('button', { name: 'Read the written answer' })).toBeTruthy();
-  expect(workspace.getByRole('heading', { name: 'Your completed session' })).toBeTruthy();
-  fireEvent.click(workspace.getByRole('button', { name: 'View conversation' }));
-  expect(room.queryByRole('textbox')).toBeNull();
-  expect(room.getByRole('button', { name: 'Read the written answer' })).toBeTruthy();
+it('offers authoring when active, retains saved drafts, replaces the answer and freezes it only after confirmed approval', async () => {
+  const { region, rerender } = setup('alex');
+  expect(region('s33').getByText('Authoring opens when the session starts')).toBeTruthy();
+  act(() => sessionDemo.preview(INITIAL_SESSION, 'open', 0));
+  expectNavigation(region('s34'), 'Write your answer', 's33');
+  expectNavigation(region('s8'), 'Write your answer', 's33');
+  expectNavigation(region('s33'), 'Cancel', 's8');
+  const answer = region('s33');
+  fireEvent.change(answer.getByRole('textbox'), { target: { value: 'A' } });
+  fireEvent.change(answer.getByRole('combobox'), { target: { value: 'send' } });
+  fireEvent.click(answer.getByRole('button', { name: 'Save changes' }));
+  await waitFor(() => expect(region('s8').getByText('A')).toBeTruthy());
+  expectNavigation(region('s8'), 'Replace the answer', 's33');
+  fireEvent.change(answer.getByRole('textbox'), { target: { value: 'Updated answer' } });
+  fireEvent.click(answer.getByRole('button', { name: 'Save changes' }));
+  await waitFor(() => expect(region('s8').getByText('Updated answer')).toBeTruthy());
+  expectNavigation(region('s34'), 'Cancel', 's9');
+  const note = region('s34'); fireEvent.change(note.getByRole('textbox'), { target: { value: 'Next step' } });
+  fireEvent.click(note.getByRole('button', { name: 'Save changes' }));
+  await waitFor(() => expect(note.getByText('Draft saved. Only you can see it.')).toBeTruthy());
+  fireEvent.change(note.getByRole('combobox'), { target: { value: 'send' } }); fireEvent.click(note.getByRole('button', { name: 'Save changes' }));
+  await waitFor(() => expect(note.getByText('The mentee is reviewing this note')).toBeTruthy());
+  expectNavigation(note, 'View private note', 's9');
+  authDemo.logout(); authDemo.github('jordan', 'success'); rerender(ui());
+  const review = region('s9'); fireEvent.click(review.getByRole('button', { name: 'Request changes' }));
+  fireEvent.click(review.getByRole('button', { name: 'Cancel' })); expect(review.queryByRole('textbox')).toBeNull();
+  fireEvent.click(review.getByRole('button', { name: 'Approve the full note' }));
+  expect(sessionDemo.read(key, authDemo.getSession())!.notes[0].state).toBe('awaiting-approval');
+  authDemo.logout(); authDemo.github('alex', 'success'); rerender(ui());
+  expect(region('s9').queryByRole('button', { name: 'Confirm approval' })).toBeNull();
+  authDemo.logout(); authDemo.github('jordan', 'success'); rerender(ui());
+  fireEvent.click(review.getByRole('button', { name: 'Keep reviewing' })); expect(review.queryByRole('region', { name: 'Confirm note approval' })).toBeNull();
+  fireEvent.click(review.getByRole('button', { name: 'Approve the full note' }));
+  act(() => sessionDemo.setFailure(true)); fireEvent.click(review.getByRole('button', { name: 'Confirm approval' }));
+  await waitFor(() => expect(review.getByRole('alert').textContent).toContain('Try again'));
+  fireEvent.click(review.getByRole('button', { name: 'Confirm approval' }));
+  await waitFor(() => expect(review.queryByRole('region', { name: 'Confirm note approval' })).toBeNull());
+  expectNavigation(review, 'Read approved note', 's15'); expectNavigation(region('s15'), 'View note review', 's9');
+  authDemo.logout(); authDemo.github('alex', 'success'); rerender(ui());
+  expect(region('s33').queryByRole('textbox')).toBeNull(); expect(region('s34').getByText('This note is approved')).toBeTruthy();
+  expectNavigation(region('s33'), 'Read written answer', 's8');
 });
-
-
-it('shows a fresh workspace without confirmed-payment claims and links to the mentor catalogue', () => {
-  const { workspace } = session(false);
-  expect(workspace.getByRole('heading', { name: 'My sessions', level: 1 })).toBeTruthy();
-  expect(workspace.getByText('No sessions yet')).toBeTruthy();
-  expect(workspace.queryByText(/Payment confirmed/)).toBeNull();
-  expect(workspace.queryByRole('button', { name: 'Open text session' })).toBeNull();
-  const navigate = vi.fn();
-  document.addEventListener('devmentor:navigate', navigate);
-  try {
-    fireEvent.click(workspace.getByRole('button', { name: 'Find a mentor' }));
-    expect(navigate.mock.calls[0][0].detail).toBe('s19');
-  } finally { document.removeEventListener('devmentor:navigate', navigate); }
+it.each(['jordan', 'alex'])('connects completed-session reading and authoring actions for %s', id => {
+  sessionDemo.preview(INITIAL_SESSION, 'ended', -1); const { region, rerender } = setup(id);
+  expectNavigation(region('s6'), 'View conversation', 's7');
+  expectNavigation(region('s6'), 'Written answer', 's8');
+  expectNavigation(region('s6'), 'Private note', 's9');
+  expectNavigation(region('s7'), id === 'alex' ? 'Write your answer' : 'View written answer', id === 'alex' ? 's33' : 's8');
+  expectNavigation(region('s7'), id === 'alex' ? 'Draft private note' : 'View private note', id === 'alex' ? 's34' : 's9');
+  expectNavigation(region('s8'), 'Back to conversation', 's7');
+  expectNavigation(region('s8'), 'Private note', 's9');
+  expectNavigation(region('s10'), 'Back to private note', 's9');
+  if (id === 'alex') expectNavigation(region('s9'), 'Draft private note', 's34');
+  else {
+    expectNavigation(region('s8'), 'Review your mentor', 's18');
+    const review = { id: 'review', reviewerName: 'Jordan', rating: 5 as const, createdAt: '2026-09-10', dateLabel: '10 September', text: 'Helpful explanation.' };
+    rerender(ui({ submittedReview: review }));
+    expect(region('s18').getByText('Helpful explanation.')).toBeTruthy();
+    expectNavigation(region('s8'), 'View your mentor review', 's18');
+    fireEvent.click(region('s18').getByRole('button', { name: 'View mentor profile' })); expect(props.onViewMentor).toHaveBeenCalled();
+  }
+});
+it('preserves the declined version and exposes its review navigation', () => {
+  authDemo.github('alex', 'success'); sessionDemo.preview(INITIAL_SESSION, 'ended', -1); publishNote();
+  authDemo.logout(); authDemo.github('jordan', 'success'); sessionDemo.act(key, authDemo.getSession(), 'decline', { comment: 'Add an example.' });
+  const { region } = setup(); expectNavigation(region('s9'), 'View requested changes', 's10');
+});
+it('shows late cancellation without a refund and connects its outcome', async () => {
+  sessionDemo.preview(INITIAL_SESSION, 'upcoming', 12); const { region } = setup();
+  fireEvent.click(region('s35').getByRole('button', { name: 'Confirm cancellation' }));
+  await waitFor(() => expect(region('s35').getByText('No refund')).toBeTruthy());
+  expect(region('s7').getByText('This session was cancelled')).toBeTruthy();
+  expectNavigation(region('s6'), 'View cancellation', 's35');
+});
+it('does not steal focus when a message arrives while another screen is current', () => {
+  const { region } = setup(); act(() => sessionDemo.preview(INITIAL_SESSION, 'open', 0));
+  const unrelated = document.createElement('button'); document.body.append(unrelated); unrelated.focus();
+  act(() => sessionDemo.act(key, authDemo.getSession(), 'message', { message: 'Hello from another device' }));
+  expect(region('s7').getByText('Hello from another device')).toBeTruthy(); expect(document.activeElement).toBe(unrelated); unrelated.remove();
+});
+it('keeps the draft-saved status with the editor that produced it', async () => {
+  sessionDemo.preview(INITIAL_SESSION, 'open', 0);
+  const { region } = setup('alex');
+  const answer = region('s33'); fireEvent.change(answer.getByRole('textbox'), { target: { value: content } });
+  fireEvent.click(answer.getByRole('button', { name: 'Save changes' }));
+  await waitFor(() => expect(answer.getByText('Draft saved. Only you can see it.')).toBeTruthy());
+  fireEvent.change(answer.getByRole('combobox'), { target: { value: 'send' } });
+  fireEvent.click(answer.getByRole('button', { name: 'Save changes' }));
+  await waitFor(() => expect(region('s8').getByText(content)).toBeTruthy());
+  const note = region('s34');
+  expect(note.getByRole('textbox')).toBeTruthy();
+  expect(note.queryByText('Draft saved. Only you can see it.')).toBeNull();
+  fireEvent.click(note.getByRole('button', { name: 'Cancel' }));
+  expect(region('s33').queryByText('Draft saved. Only you can see it.')).toBeNull();
+});
+it('explains to the mentor that a cancelled session has nothing to author', async () => {
+  sessionDemo.preview(INITIAL_SESSION, 'upcoming', 48);
+  const { region, rerender } = setup();
+  fireEvent.click(region('s35').getByRole('button', { name: 'Confirm cancellation' }));
+  await waitFor(() => expect(region('s35').getByRole('heading', { name: 'Session cancelled' })).toBeTruthy());
+  authDemo.logout(); authDemo.github('alex', 'success'); rerender(ui());
+  expect(region('s33').getByText('This session was cancelled')).toBeTruthy();
+  expect(region('s34').getByText('This session was cancelled')).toBeTruthy();
+  expect(region('s33').queryByText('Authoring opens when the session starts')).toBeNull();
+});
+it('renders one back action on the note screens before a note exists', () => {
+  const { region } = setup();
+  expect(region('s9').getAllByRole('button', { name: 'Back to my sessions' })).toHaveLength(1);
+  expect(region('s15').getAllByRole('button', { name: 'Back to my sessions' })).toHaveLength(1);
 });

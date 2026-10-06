@@ -184,9 +184,10 @@ const screenRoles: Record<string, readonly DemoRole[]> = {
   s4: ['mentee'], s5: ['mentee'], s13: ['mentee'], s14: ['mentee'], s18: ['mentee'],
   s6: ['mentee', 'mentor'], s7: ['mentee', 'mentor'], s8: ['mentee', 'mentor'],
   s9: ['mentee', 'mentor'], s10: ['mentee', 'mentor'], s15: ['mentee', 'mentor'],
+  s30: ['operator'], s31: ['operator'], s32: ['operator'], s33: ['mentor'], s34: ['mentor'], s35: ['mentee', 'mentor'], s36: ['mentee', 'mentor'], s37: ['mentee', 'mentor'],
   s11: ['mentor'], s24: ['operator'], s25: ['operator'], s27: ['mentor'], s28: ['mentor'], s29: ['mentor'],
 };
-const isKnownScreen = (screenId: string) => /^s([1-9]|1\d|2\d)$/.test(screenId);
+const isKnownScreen = (screenId: string) => /^s([1-9]|[12]\d|3[0-7])$/.test(screenId);
 
 export function allowedScreen(user: DemoUser | null, screenId: string): boolean {
   if (!isKnownScreen(screenId)) return false;

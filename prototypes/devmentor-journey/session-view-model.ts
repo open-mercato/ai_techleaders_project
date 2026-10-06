@@ -3,6 +3,7 @@ import type { DemoUser } from './auth-model';
 import { INITIAL_SLOTS, type Slot } from './flow';
 
 export type ConfirmedSession = {
+  bookingId?: string;
   mentorId: string;
   mentorName: string;
   buyerId: string;
@@ -10,6 +11,8 @@ export type ConfirmedSession = {
   slot: Slot;
   price: number;
   duration: 25 | 50;
+  /** Snapshot captured at booking, unaffected by later operator changes. */
+  platformFeePercent?: number;
 };
 export type ReviewsByMentor = Record<string, MentorReview[]>;
 export const INITIAL_SESSION: ConfirmedSession = {
@@ -25,7 +28,7 @@ export function sessionForUser(session: ConfirmedSession | null, user: DemoUser 
   return isBuyer || isMentor ? { ...session, slot: { ...session.slot } } : null;
 }
 
-export const sessionKey = (session: ConfirmedSession) => `${session.buyerId}-${session.mentorId}-${session.slot.id}`;
+export const sessionKey = (session: ConfirmedSession) => session.bookingId ?? `${session.buyerId}-${session.mentorId}-${session.slot.id}`;
 
 export function createSessionReview(session: ConfirmedSession, values: MentorReviewValues): MentorReview {
   return {

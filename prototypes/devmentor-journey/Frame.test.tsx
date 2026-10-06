@@ -1,4 +1,4 @@
-import { useEffect, type ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { setupServer } from 'msw/node';
 import { http, HttpResponse } from 'msw';
@@ -228,4 +228,59 @@ it('focuses the rendered private heading after sign-in replaces the engine’s f
   fireEvent.change(message, { target: { value: 'My code example' } });
   act(() => view.controller().setGithubOutcome('cancelled'));
   expect(document.activeElement).toBe(message);
+});
+
+it('preserves the active route and focus when confirmation replaces keyed session screens', () => {
+  authDemo.github('jordan', 'success');
+  history.replaceState(null, '', '#s14');
+  function BookingReplacement() {
+    const auth = useAuthController(false, true);
+    const [booking, setBooking] = useState(0);
+    const replace = () => { setBooking(value => value + 1); navigate('s6'); };
+    return <AuthContext.Provider value={auth}>
+      <Screen id="s14" title="Checkout preview" description="Payment" refs={[]}><h1>Checkout</h1><button onClick={replace}>Confirm new booking</button></Screen>
+      <Screen key={booking} id="s6" title="Session list" description="Sessions" refs={[]}><h1>Booking {booking}</h1><button onClick={replace}>Select another booking</button><button onClick={() => navigate('s14')}>Back to checkout</button></Screen>
+    </AuthContext.Provider>;
+  }
+  const { container } = render(<BookingReplacement/>);
+  const oldSession = container.querySelector('#s6');
+  fireEvent.click(screen.getByRole('button', { name: 'Confirm new booking' }));
+  const confirmedSession = container.querySelector('#s6');
+  expect(confirmedSession).not.toBe(oldSession);
+  expect(container.querySelectorAll('.screen.is-current')).toHaveLength(1);
+  expect(container.querySelector('.screen.is-current')).toBe(confirmedSession);
+  expect(document.activeElement).toBe(screen.getByRole('heading', { name: 'Booking 1' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Select another booking' }));
+  expect(container.querySelector('#s6')).not.toBe(confirmedSession);
+  expect(container.querySelectorAll('.screen.is-current')).toHaveLength(1);
+  expect(container.querySelector('.screen.is-current')?.id).toBe('s6');
+  expect(document.activeElement).toBe(screen.getByRole('heading', { name: 'Booking 2' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Back to checkout' }));
+  expect(container.querySelectorAll('.screen.is-current')).toHaveLength(1);
+  expect(container.querySelector('.screen.is-current')?.id).toBe('s14');
+});
+
+it('opens every operator and mentor destination and both standalone persona previews', () => {
+  authDemo.github('sam', 'success');
+  const view = mount(<Workspace>Workspace</Workspace>);
+  for (const [label, destination] of Object.entries({ Invitations: 's30', 'Price and fee settings': 's31', Disputes: 's32', Notifications: 's36', 'Payout settings': 's28' })) {
+    fireEvent.click(screen.getByRole('button', { name: label }));
+    expect(visited.at(-1)).toBe(destination);
+  }
+  view.unmount();
+  const mentor = render(<Workspace mentor>Mentor</Workspace>);
+  fireEvent.click(screen.getByRole('button', { name: 'Mentee view' }));
+  expect(visited.at(-1)).toBe('s6');
+  mentor.unmount();
+  render(<Workspace>Mentee</Workspace>);
+  fireEvent.click(screen.getByRole('button', { name: 'Mentor view' }));
+  expect(visited.at(-1)).toBe('s11');
+});
+
+it('offers public brand and sign-in navigation without a session', () => {
+  mount(<PublicPage>Public page</PublicPage>);
+  fireEvent.click(screen.getByRole('button', { name: 'DevMentor' }));
+  expect(visited.at(-1)).toBe('s17');
+  fireEvent.click(screen.getByRole('button', { name: 'Sign in' }));
+  expect(visited.at(-1)).toBe('s12');
 });

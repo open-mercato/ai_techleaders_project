@@ -1,21 +1,23 @@
 # DevMentor prototype
 
 A standalone React prototype using the shared `@devmentor/ui` components, tokens,
-fonts and icons. Its 29 screens cover the homepage, mentor catalogue and profiles, account
+fonts and icons. Its 37 screens cover the homepage, mentor catalogue and profiles, account
 registration and sign-in, role access, mentor invitation and setup, booking,
 mentee, mentor and operator workspaces, text session, written answer, private
-notes and mentor reviews.
+notes, mentor reviews, cancellation, notifications and operator tasks.
 
-For implementation, start at the
-[E01/E02 handoff](http://127.0.0.1:6006/?path=/docs/design-system-implementation-handoff--docs).
-It maps all eight stories to composed screens, states, components and source.
-Use [E01 sign-in](http://127.0.0.1:6006/prototypes/devmentor-journey/index.html#s12)
-or [E02 invitation](http://127.0.0.1:6006/prototypes/devmentor-journey/index.html#s26)
-to walk a complete journey. These localhost links require a running copy on the
-reader's computer; they are not shared deployments.
+Open the epic designs from the
+[screen handoff](http://127.0.0.1:6006/?path=/docs/design-system-implementation-handoff--docs).
+[E01 accounts](http://127.0.0.1:6006/?path=/docs/design-system-e01-accounts-and-roles--docs),
+[E02 mentor setup](http://127.0.0.1:6006/?path=/docs/design-system-e02-mentors-become-bookable--docs)
+and [E03 to E05 booking, sessions and operations](http://127.0.0.1:6006/?path=/docs/design-system-e03-to-e05-booking-sessions-and-operations--docs)
+map the screens, states and source. These localhost links use the running copy on
+the reader's computer; they are not shared deployments.
 
 The [UI/prototype specification](../../.ai/specs/2026-09-09-e02-design-handoff.md)
 defines the E01/E02 screen handoff. The
+[completion specification](../../.ai/specs/2026-10-05-complete-design-system-prototype.md)
+covers the connected E03 to E05 flows. The
 [E01 production specification](../../.ai/specs/2026-09-04-accounts-and-roles.md)
 defines the account implementation. The E02 production specifications are also
 in the repository. Use the [E02 architecture and shared contracts](../../.ai/specs/2026-09-08-mentors-become-bookable.md)
@@ -60,7 +62,7 @@ technology, price and availability filter; sort by the next published time or
 Each profile action opens details for that mentor. Closing the profile returns
 focus to its card and keeps the current search and filters.
 
-Alex Laurent's profile preview also opens his full profile. Choose a time and
+Each catalogue profile can continue to its full profile and available times. Choose a time and
 session length, sign in, review the booking and select a demo payment result. Failure keeps the
 selection, a conflict blocks the occupied time, and an expired hold clears the
 selection. Signing in during booking returns to the selected booking summary.
@@ -141,6 +143,8 @@ setup on s28.
 
 Choose **Mentor scenarios** to open **Mentor demo controls**. **Invitation link**
 selects Valid, Expired, Unknown or Already used; **Open invitation** opens s26.
+An invitation previewed from an operator batch stays bound to its recipient; any
+other signed-in account is told so on s26 and can switch to the sample invitation.
 **Fail the next mentor request** affects one request. On s29, **Return status**
 selects the Connect outcome and **Return to DevMentor** applies it. Use
 **Refresh payout status** on s28 to review request failure and retry. Use the
@@ -163,7 +167,14 @@ Screen IDs remain stable so that review comments and links keep their meaning.
 | E02 #19 Connect | s28 mentor payout settings, s29 Stripe response preview, s25 read-only operator status | [MentorScreens.tsx](MentorScreens.tsx), [AuthScreens.tsx](AuthScreens.tsx), [mentor-model.ts](mentor-model.ts) |
 | Discovery | s17 homepage, s19 mentor catalogue | [LandingScreen.tsx](LandingScreen.tsx), [MentorCatalogueScreen.tsx](MentorCatalogueScreen.tsx), [mentors.ts](mentors.ts) |
 | Booking results | s14 demo checkout, s5 payment recovery, s13 conflict/expiry | [BookingScreens.tsx](BookingScreens.tsx), [flow.ts](flow.ts) |
-| Sessions and feedback | s7 text session, s8 answer, s9 note review, s10 request changes, s15 approved note, s18 mentor review | [SessionScreens.tsx](SessionScreens.tsx), [reviews.ts](reviews.ts) |
+| E03 #24 Cancellation | s35 cancellation, s6 session result | [SessionScreens.tsx](SessionScreens.tsx), [session-model.ts](session-model.ts), [session-runtime.ts](session-runtime.ts) |
+| E03 #23 Notifications / #25 mentor share | s36 activity, s6 session, s28 payout setup | [NotificationScreen.tsx](NotificationScreen.tsx), [activity-model.ts](activity-model.ts), [session-model.ts](session-model.ts) |
+| E04 #26 Text session | s7 upcoming, active or ended conversation | [SessionScreens.tsx](SessionScreens.tsx), [session-model.ts](session-model.ts) |
+| E04 #27 Written answer | s33 mentor authoring, s8 answer owed or posted | [SessionScreens.tsx](SessionScreens.tsx), [session-runtime.ts](session-runtime.ts) |
+| E04 #28 Draft note / #29 review | s34 first draft, s9 approval/decline, s10 revision, s15 private note | [SessionScreens.tsx](SessionScreens.tsx), [session-model.ts](session-model.ts) |
+| E05 #30 Invitations / #31 settings | s30 batches, s31 price bounds and fee | [OperatorScreens.tsx](OperatorScreens.tsx), [operator-model.ts](operator-model.ts), [operator-runtime.ts](operator-runtime.ts) |
+| E05 #32 Disputes | s37 participant report, s32 operator review and outcome | [OperatorScreens.tsx](OperatorScreens.tsx), [operator-model.ts](operator-model.ts) |
+| Mentor reviews | s18 review after completion, s1 public feedback | [SessionScreens.tsx](SessionScreens.tsx), [reviews.ts](reviews.ts) |
 
 Reusable account components live in
 [`packages/ui/src/components/auth/`](../../packages/ui/src/components/auth/);
@@ -178,17 +189,61 @@ The maintained workflow for further epic designs is
 [`$devmentor-prototype`](../../.agents/skills/devmentor-prototype/SKILL.md).
 Use it to extend this source and update the story/state map as screens change.
 
-## Session and note flows
+## Session, note and cancellation flows
 
-In the text session, Enter adds a line and Ctrl or Cmd + Enter sends. Successful
-sends clear the composer and return focus to it; failed sends retain the draft.
-Send or clear a draft before using **Preview session end** in the labelled demo
-controls. A completed session exposes the written answer and mentor-review form.
-The private-note flow supports requesting changes, revising a note and approving
-the new version.
+Open **Session and operator scenarios** in the review toolbar. The session phase
+controls preview an upcoming, active or ended text session.
+Before the start and after the end, the conversation is read-only. During the
+session, Enter adds a line and Ctrl or Cmd + Enter sends. Successful sends clear
+the composer and return focus to it; failed sends retain the draft.
 
-The screen picker opens individual states directly. Back follows the screens
-visited during this visit. Reload resets sample business data.
+From the session start, the mentor can write the answer on s33 and send it to s8.
+The mentor may replace it until a note is approved. Answer and note bodies accept
+1–20,000 characters. Until the answer is posted, the
+mentee sees that the answer is still owed. The mentor then drafts the private
+note on s34 and sends it for approval. On s9, the mentee confirms approval of the full version
+or declines with a required comment. The mentor revises on s10; a revision creates
+a new version and asks the mentee to decide again. Approval freezes the answer
+and note. The mentor cannot approve as
+the mentee, and the mentee cannot edit the mentor's text. s15 shows the actual
+note state, including when opened directly. Demo account switching preserves the
+selected session's content during this visit.
+
+Cancellation is s35. The summary states the amount paid and the refund before
+confirmation: at least 24 hours before start gives a full refund; less than 24
+hours gives none. After the start, cancellation is refused and the participant
+can report a quality dispute. A failed request keeps the booking active. A
+successful refundable cancellation shows refund progress rather than claiming
+that money has already arrived. The review controls provide 48-hour and 12-hour
+examples without changing the computer's clock.
+
+Notifications and activity are on s36. Open the related session and mark a notice
+read. Mentor payout examples show the session price, recorded fee, mentor share
+and the effect of Connect status. Payment, refund and payout responses are local
+simulations.
+
+## Operator flows
+
+Sam's operator workspace links to invitation batches (s30), price and fee settings
+(s31), and disputes (s32). Batch controls preview an empty, open, full or stopped
+batch. An invitation takes an email and permitted stack tags; the batch holds at
+most 20 invitations. A new batch is a deliberate action. The report shows who
+accepted and who published within 14 days, with the fewer-than-five stop rule.
+
+Settings use PLN and separate bounds for both session lengths. Invalid bounds or
+a fee outside 0 to 100% are refused. Existing mentor prices outside new bounds are
+flagged, not rewritten. Confirmed bookings retain their earlier price and fee.
+
+A session participant can raise a dispute on s37 after the start. The operator
+reviews the report and authorized transcript on s32 and records an outcome.
+Both participants can read the recorded outcome. Choosing a manual refund outcome
+records an external action; the prototype itself never moves money. The operator
+view on s32 also shows the aggregate count of declined note versions without
+exposing private note bodies.
+
+The screen picker opens individual states directly. Protected screens still check
+the current account. Back follows the screens visited during this visit. Reload
+resets sample business data and keeps review comments.
 
 ## Review tools
 
@@ -202,6 +257,8 @@ Comments stay in the current browser under
 comments may need **Re-anchor** after layout edits. The account and operator
 screens use the additional IDs `s20` through `s25`.
 Mentor invitation, profile editing and payout screens use `s26` through `s29`.
+Operator tasks use `s30` through `s32`; answer authoring, note drafting,
+cancellation, activity and dispute reporting use `s33` through `s37`.
 **Export Markdown** downloads a readable report. **Export for repository**
 downloads the operation log; to include reviewed comments in a build, replace
 `comments.js` with that export and rebuild. Preserve operation IDs and deletion
@@ -232,12 +289,8 @@ other reviewers. The checked-in comment log starts empty.
 - Alex's session prices start at PLN 180 for 25 minutes and PLN 320 for 50 minutes.
   Allowed ranges of PLN 90–600 and PLN 180–1,200 are sample operator settings.
 - The catalogue filters fictional records in memory. It does not call a search
-  service or save preferences across reloads. Every card has its own profile
-  preview. Among the six catalogue records, Alex has the full booking flow. His
-  catalogue prices, reviews and times follow the current sample settings. The
-  other five profiles have fixed sample biographies, rating summaries and
-  availability. Newly published mentor profiles can be opened and booked from
-  the mentor workspace; they are not added to the six-record search fixture.
+  service or save preferences across reloads. Profiles and booking selections use
+  the selected mentor's sample data.
 - The final session channel and payout policy remain product decisions. The
   prototype does not implement a production mentor directory, public notes, payout
   processing, review moderation or authoritative review eligibility.
@@ -253,7 +306,7 @@ npm run prototype
 ```
 
 The prototype test command enforces 100% per-file coverage for its account and
-mentor models and their mock API runtimes. Reports stay in
+mentor, session and operator models and their mock API runtimes. Reports stay in
 `coverage/prototype`. For shared UI changes, also run
 `npm run test:unit:coverage`; add each changed production file to the explicit
 coverage scope as required by `AGENTS.md`.

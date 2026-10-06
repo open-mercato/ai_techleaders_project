@@ -1,4 +1,4 @@
-import { useId, useRef, useState } from 'react';
+import { useId, useReducer, useRef, useState } from 'react';
 import { ArrowLeft, ArrowRight, CalendarDays, Copy, ExternalLink, Link2, Mail, ShieldCheck } from 'lucide-react';
 import { z } from 'zod';
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogTitle, AlertDialogTrigger, Badge, Button, Card, ConnectStatus, MentorOnboarding, MentorProfileEditor } from '@devmentor/ui';
@@ -6,15 +6,13 @@ import { apiCall, CrudForm, DataTable, EmptyState, ErrorMessage } from '@devment
 import { PublicPage, Screen, Workspace } from './Frame';
 import { useAuth } from './auth-context';
 import { dateLabel, DEMO_NOW, timeLabel, type Slot } from './flow';
+import { createMentorPricesSchema } from './mentor-model';
 import type { ConnectStatus as ConnectState, InvitationMode, MentorProfile } from './mentor-model';
+import { operatorDemo } from './operator-runtime';
 import { mentorDemo, MENTOR_ENDPOINT, type MentorAction } from './mentor-runtime';
 import { navigate } from './navigation';
 import './mentor-flow.css';
 
-const priceSchema = z.object({
-  '25': z.number('Set your 25-minute price.').int('Use a whole PLN amount.').min(90, 'The minimum for 25 minutes is PLN 90.').max(600, 'The maximum for 25 minutes is PLN 600.'),
-  '50': z.number('Set your 50-minute price.').int('Use a whole PLN amount.').min(180, 'The minimum for 50 minutes is PLN 180.').max(1200, 'The maximum for 50 minutes is PLN 1,200.'),
-});
 const slotSchema = z.object({ startsAt: z.string().regex(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/, 'Choose a date and time.').refine(value => Date.parse(`${value}:00Z`) >= DEMO_NOW + 7_200_000, 'Choose 10 September 2026 at 10:00 UTC or later.') }).transform(value => ({ startsAt: `${value.startsAt}:00Z` }));
 
 function useMentorRequest() {
@@ -44,16 +42,20 @@ export function MentorDemoControls({ mode, onModeChange, failNext, onFailChange 
 function InvitationContent({ mode }: { mode: InvitationMode }) {
   const auth = useAuth()!;
   const { busy, error, request } = useMentorRequest();
-  const invitation = mentorDemo.getInvitation(mode);
+  const [, redraw] = useReducer((count: number) => count + 1, 0);
+  const selectedInvitation = operatorDemo.getSelectedInvitation();
+  const invitation = mentorDemo.getInvitation(mode, selectedInvitation?.id);
   const [accepted, setAccepted] = useState(false);
+  // A previewed invitation stays open for its recipient; another signed-in account gets a way back to the sample.
+  const sentElsewhere = selectedInvitation !== null && auth.user !== null && selectedInvitation.email.toLowerCase() !== auth.user.email.toLowerCase();
   return <PublicPage><div className="proto-invitation-layout">
     <div className="proto-invitation-intro"><span className="proto-eyebrow">An invitation to mentor</span><h1>Mentor developers<br/>through text sessions.</h1><p>DevMentor sessions happen in text. You set your prices and choose when you are available.</p><div className="dm-fact-chips"><Badge variant="outline">25 or 50 minutes</Badge><Badge variant="outline">Written answer included</Badge></div><div className="proto-invitation-detail"><CalendarDays aria-hidden="true"/><p>After accepting, publish your first bookable session within two weeks. Your mentor workspace shows the exact date.</p></div></div>
-    <Card className="dm-product-panel proto-invitation-card"><Mail aria-hidden="true"/><div><h2>{accepted ? 'Your mentor access is ready' : invitation.title}</h2><p>{accepted ? 'Your existing account now includes the mentor role.' : invitation.message}</p></div>
+    <Card className="dm-product-panel proto-invitation-card"><Mail aria-hidden="true"/>{selectedInvitation && <p className="dm-product-caption">Invitation for {selectedInvitation.email}</p>}{sentElsewhere ? <><div><h2>This invitation was sent to someone else</h2><p>It was sent to {selectedInvitation?.email}. Sign out and sign in with that address to accept it, or continue with the sample invitation.</p></div><Button intent="neutral" appearance="stroke" onClick={() => { operatorDemo.clearInvitation(); redraw(); }}>Use the sample invitation</Button></> : <><div><h2>{accepted ? 'Your mentor access is ready' : invitation.title}</h2><p>{accepted ? 'Your existing account now includes the mentor role.' : invitation.message}</p></div>
       {error && <ErrorMessage message={error}/>}
       {accepted ? <Button onClick={() => navigate('s11')}>Set up my mentor profile<ArrowRight aria-hidden="true"/></Button> : invitation.canAccept ? <>
         {auth.user ? <><p className="dm-product-caption">Accepting as {auth.user.email}</p><Button disabled={busy} onClick={async () => { if (await request('accept', { mode })) { setAccepted(true); navigate('s11'); } }}>{busy ? 'Accepting invitation…' : 'Accept invitation'}<ArrowRight aria-hidden="true"/></Button></> : <><p>Sign in or create a developer account, then return here to accept the invitation.</p><Button onClick={() => navigate('s12')}>Sign in to accept<ArrowRight aria-hidden="true"/></Button></>}
         <p className="dm-product-caption">Mentor access is by invitation. Creating an account alone does not grant this role.</p>
-      </> : <><p>Ask the person who invited you for a new link. If you already accepted, sign in to open your mentor workspace.</p><Button intent="neutral" appearance="stroke" onClick={() => navigate(auth.user?.roles.includes('mentor') ? 's11' : 's12')}>{auth.user?.roles.includes('mentor') ? 'Open mentor workspace' : 'Sign in'}</Button></>}
+      </> : <><p>Ask the person who invited you for a new link. If you already accepted, sign in to open your mentor workspace.</p><Button intent="neutral" appearance="stroke" onClick={() => navigate(auth.user?.roles.includes('mentor') ? 's11' : 's12')}>{auth.user?.roles.includes('mentor') ? 'Open mentor workspace' : 'Sign in'}</Button></>}</>}
     </Card>
   </div></PublicPage>;
 }
@@ -79,7 +81,7 @@ function MentorHome({ profile, onPreview }: { profile: MentorProfile; onPreview:
       { id: 'time', title: 'Publish an available time', description: 'Choose a start at least two hours after the demo clock.', complete: openSlots.length > 0, action: <a href="#mentor-time" className="proto-inline-link" onClick={event => { event.preventDefault(); document.getElementById('mentor-time')?.scrollIntoView({ behavior: 'smooth', block: 'center' }); document.querySelector<HTMLInputElement>('#mentor-time input')?.focus({ preventScroll: true }); }}>Add time</a> },
     ]}/>
     <div className="proto-mentor-form-grid">
-      <Card className="dm-product-panel" id="mentor-prices"><div><h2>Session prices</h2><p className="dm-product-muted">Both prices are required before anyone can book.</p></div><div className="dm-fact-chips" aria-label="Allowed session prices"><Badge variant="outline">25 min: PLN 90–600</Badge><Badge variant="outline">50 min: PLN 180–1,200</Badge></div><CrudForm key={`${profile.ownerId}-${profile.prices[25]}-${profile.prices[50]}`} schema={priceSchema} fields={[{ name: '25', label: '25-minute price (PLN)', type: 'number', required: true }, { name: '50', label: '50-minute price (PLN)', type: 'number', required: true }]} initialValues={profile.prices} endpoint={`${MENTOR_ENDPOINT}/prices`} submitLabel="Save session prices" onSuccess={() => setPricesSaved(true)}/>{pricesSaved && <p role="status" className="dm-product-callout">Prices saved. Existing bookings keep their original price.</p>}</Card>
+      <Card className="dm-product-panel" id="mentor-prices"><div><h2>Session prices</h2><p className="dm-product-muted">Both prices are required before anyone can book.</p></div><div className="dm-fact-chips" aria-label="Allowed session prices"><Badge variant="outline">25 min: PLN {mentorDemo.getPriceBounds().minimum25}–{mentorDemo.getPriceBounds().maximum25}</Badge><Badge variant="outline">50 min: PLN {mentorDemo.getPriceBounds().minimum50}–{mentorDemo.getPriceBounds().maximum50}</Badge></div><CrudForm key={`${profile.ownerId}-${profile.prices[25]}-${profile.prices[50]}`} schema={createMentorPricesSchema(mentorDemo.getPriceBounds())} fields={[{ name: '25', label: '25-minute price (PLN)', type: 'number', required: true }, { name: '50', label: '50-minute price (PLN)', type: 'number', required: true }]} initialValues={profile.prices} endpoint={`${MENTOR_ENDPOINT}/prices`} submitLabel="Save session prices" onSuccess={() => setPricesSaved(true)}/>{pricesSaved && <p role="status" className="dm-product-callout">Prices saved. Existing bookings keep their original price.</p>}</Card>
       <Card className="dm-product-panel" id="mentor-time"><div><h2>Add an available time</h2><p className="dm-product-muted">Enter the start in UTC. Mentees see it in their chosen timezone.</p></div><CrudForm key={`${profile.ownerId}-${profile.slots.length}`} schema={slotSchema} fields={[{ name: 'startsAt', label: 'Session starts at (UTC)', type: 'datetime-local', required: true, description: 'Demo clock: 10 September 2026, 08:00 UTC. Choose 10:00 UTC or later.' }]} endpoint={`${MENTOR_ENDPOINT}/add-slot`} submitLabel="Publish available time" onSuccess={() => setSlotSaved(true)}/>{slotSaved && <p role="status" className="dm-product-callout">Time saved.{!profile.published || !hasPrices ? ' It becomes bookable when your profile is published and both prices are set.' : ' Mentees can now choose it.'}</p>}</Card>
     </div>
     <Card className="dm-product-panel"><div><h2 id="mentor-availability-heading" tabIndex={-1}>Your available times</h2><p className="dm-product-muted">All times below are in UTC. Paid bookings stay reserved.</p></div>{profile.slots.length ? <DataTable caption="Mentor availability" columns={[{ key: 'start', header: 'Start (UTC)', render: row => <time dateTime={row.start}>{dateLabel(row.start, 'UTC')}, {timeLabel(row.start, 'UTC')}</time> }, { key: 'blockedReason', header: 'Status', render: row => <Badge variant="outline">{row.blockedReason ?? 'Open'}</Badge> }]} rows={profile.slots} getRowId={row => row.id} rowActions={row => <RemoveTime slot={row}/>}/> : <EmptyState title="No times published" description="Add a time above. You can remove it until a mentee books it."/>}</Card>
@@ -122,7 +124,7 @@ function StripePreview() {
 export function MentorScreens({ profile, invitationMode, onPreview }: { profile: MentorProfile | null; invitationMode: InvitationMode; onPreview: (id: string) => void }) {
   const auth=useAuth();
   return <>
-    <Screen id="s26" title="Mentor invitation" description="Accept an invitation after sign-in, or recover from an expired, unknown or used link." refs={['E02', '#15']} note="The demo invitation has no real recipient or token. Acceptance only adds the mentor role to the current fictional account."><InvitationContent key={`${invitationMode}-${auth?.user?.id}`} mode={invitationMode}/></Screen>
+    <Screen id="s26" title="Mentor invitation" description="Accept an invitation after sign-in, or recover from an expired, unknown or used link." refs={['E02', '#15']} note="Invitations created by the demo operator are tied to the selected recipient. The standalone sample invitation is unbound. No email is sent."><InvitationContent key={`${invitationMode}-${auth?.user?.id}-${operatorDemo.getSelectedInvitation()?.id ?? 'sample'}`} mode={invitationMode}/></Screen>
     <Screen id="s11" title="Mentor workspace" description="Complete your profile, set prices and manage the times mentees can book." refs={['E02', '#15', '#17', '#18']} note="Prices are sample operator settings in PLN. Dates use the fixed demo clock. Saves and cancellations are local simulations.">{profile && <MentorHome key={profile.ownerId} profile={profile} onPreview={onPreview}/>}</Screen>
     <Screen id="s27" title="Edit mentor profile" description="Save your public work and technologies, publish the page and copy its link." refs={['E02', '#16']}><>{profile && <ProfileEditorContent key={profile.ownerId} profile={profile} onPreview={onPreview}/>}</></Screen>
     <Screen id="s28" title="Payout settings" description="Review incomplete, pending, enabled or restricted payout setup and recover from failed requests." refs={['E02', '#19']} note="Stripe Connect is planned for production iteration 1.1. These screens define its UI; real onboarding, transfers and webhook processing are not implemented.">{profile && <PayoutContent key={profile.ownerId} profile={profile}/>}</Screen>

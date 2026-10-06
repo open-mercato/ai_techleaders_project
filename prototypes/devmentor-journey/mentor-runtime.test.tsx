@@ -2,6 +2,7 @@ import { setupServer } from 'msw/node';
 import { afterAll, afterEach, beforeAll, beforeEach, expect, it, vi } from 'vitest';
 import { apiCall } from '@devmentor/ui/backend';
 import type { AuthDemoResult } from './auth-model';
+import { operatorDemo } from './operator-runtime';
 import { authDemo } from './auth-runtime';
 import type { MentorProfile, MentorResult } from './mentor-model';
 import { MENTOR_ENDPOINT, mentorActions, mentorDemo, mentorHandlers, type MentorAction } from './mentor-runtime';
@@ -27,7 +28,7 @@ beforeAll(() => {
   document.addEventListener('devmentor:auth-result', collectAuth);
 });
 beforeEach(() => {
-  authDemo.reset(); mentorDemo.reset(); results.length = 0; authResults.length = 0; eventOrder.length = 0; statuses.length = 0;
+  authDemo.reset(); mentorDemo.reset(); operatorDemo.reset(); results.length = 0; authResults.length = 0; eventOrder.length = 0; statuses.length = 0;
 });
 afterEach(() => { server.resetHandlers(); vi.restoreAllMocks(); });
 afterAll(() => {
@@ -185,4 +186,20 @@ it('uses a server status for unrecognized model failures without exposing the re
   expect(await request('profile', { secret: 'do not emit' })).toEqual(failure);
   expect(statuses).toEqual([500]);
   expect(results).toEqual([{ action: 'profile', result: failure }]);
+});
+
+it('binds an operator invitation to its recipient and tracks accepted and published setup',async()=>{
+ authDemo.github('sam','success');const operator=authDemo.getSession()!;
+ operatorDemo.invite(operator,{email:'jordan@example.test',stack:'React'});
+ const invitation=operatorDemo.getState(operator)!.batches[0].invitations.find(item=>item.email==='jordan@example.test')!;
+ operatorDemo.selectInvitation(invitation.id);
+ expect(await request('accept',{mode:'valid'})).toMatchObject({ok:false,error:{code:'forbidden'}});
+ authDemo.github('jordan','success');
+ expect(await request('accept',{mode:'valid'})).toMatchObject({ok:true});
+ expect(operatorDemo.getState(operator)!.batches[0].invitations.find(item=>item.id===invitation.id)!.acceptedAt).not.toBeNull();
+ expect(mentorDemo.getInvitation('valid',invitation.id).canAccept).toBe(false);
+ expect(mentorDemo.getInvitation('valid').canAccept).toBe(true);
+ await request('profile',profile);await request('publish',{});await request('prices',prices);await request('add-slot',bodies['add-slot']);
+ operatorDemo.syncMentors(mentorDemo.getPublished());
+ expect(operatorDemo.getState(operator)!.batches[0].invitations.find(item=>item.id===invitation.id)!.publishedAt).not.toBeNull();
 });
