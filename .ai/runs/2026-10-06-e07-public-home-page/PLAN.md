@@ -16,7 +16,7 @@
 | Phase | Step | Title | Exec | Status | Commit |
 |-------|------|-------|------|--------|--------|
 | 1 | 1.1 | Write the home-page implementation spec | inline | done | pending |
-| 2 | 2.1 | Home design-system stylesheet, header and footer | inline | todo | — |
+| 2 | 2.1 | Home design-system stylesheet, header and footer | inline | done | pending |
 | 2 | 2.2 | Home hero with feature chips | inline | todo | — |
 | 2 | 2.3 | During-your-session walkthrough rows | inline | todo | — |
 | 2 | 2.4 | Mentor band built from a published mentor | inline | todo | — |
