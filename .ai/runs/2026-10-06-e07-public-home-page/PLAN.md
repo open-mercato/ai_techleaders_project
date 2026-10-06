@@ -27,7 +27,7 @@
 | 3 | 3.3 | Use the DevMentor star as the favicon | inline | done | pending |
 | 4 | 4.1 | Update the public home integration scenario | inline | done | pending |
 | 4 | 4.2 | Export the E07 design screenshots | inline | todo | — |
-| 4 | 4.3 | Record the E07 id in the spec backlog | inline | todo | — |
+| 4 | 4.3 | Record the E07 id in the spec backlog | inline | done | pending |
 
 Every Step runs `inline`: this harness has subagent dispatch disabled for the run, and the
 eleven Steps share one evolving design (the same stylesheet, the same token vocabulary and
