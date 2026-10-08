@@ -133,6 +133,56 @@ function isUsable(invitation: IInvitation, now: Date): boolean {
   return isPending(invitation) && invitation.expiresAt.getTime() > now.getTime();
 }
 
+export type InvitationState = 'pending' | 'expired' | 'revoked' | 'accepted';
+
+/** One row of a batch's two-week publish report. Never carries a token. */
+export interface InvitationReportRow {
+  id: string;
+  email: string;
+  stackTags: readonly StackTag[];
+  state: InvitationState;
+  acceptedAt: string | null;
+  /** The deadline the mentor was shown at acceptance — never recomputed. */
+  publishDueAt: string | null;
+  /** `null` for a row that was not accepted: its state is the answer. */
+  published: PublishVerdict | null;
+}
+
+/** The count line: sent includes revoked rows (a revoke never frees a seat). */
+export interface BatchCounts {
+  sent: number;
+  accepted: number;
+  published: number;
+}
+
+export interface BatchReport {
+  batch: { id: string; number: number };
+  rows: InvitationReportRow[];
+  counts: BatchCounts;
+}
+
+export interface BatchSummary {
+  id: string;
+  number: number;
+  openedAt: string;
+  /** The opener's display name; `null` for the backfilled batch 0. */
+  openedBy: string | null;
+  resumedAt: string | null;
+  counts: BatchCounts;
+}
+
+export interface BatchOverview {
+  /** Newest batch first. */
+  batches: BatchSummary[];
+  stop: InvitationsStop;
+}
+
+function stateOf(invitation: IInvitation, now: Date): InvitationState {
+  if (invitation.acceptedAt != null) return 'accepted';
+  if (invitation.revokedAt != null) return 'revoked';
+  return invitation.expiresAt.getTime() <= now.getTime() ? 'expired' : 'pending';
+}
+
 /** An accepted invitation's publish verdict (D18), or `null` while it is not accepted. */
 export type PublishVerdict = 'yes' | 'no' | 'pending';
 
@@ -157,6 +207,14 @@ function isDecided(invitation: IInvitation, verdict: PublishVerdict | null, now:
   if (invitation.revokedAt != null) return true;
   if (verdict !== null) return verdict !== 'pending';
   return invitation.expiresAt.getTime() <= now.getTime();
+}
+
+function countsOf(rows: readonly IInvitation[], verdicts: readonly (PublishVerdict | null)[]): BatchCounts {
+  return {
+    sent: rows.length,
+    accepted: rows.filter((row) => row.acceptedAt != null).length,
+    published: verdicts.filter((verdict) => verdict === 'yes').length,
+  };
 }
 
 function relationId(value: unknown): string | null {
@@ -381,11 +439,7 @@ export class InvitationService {
     }
     if (testBatch === undefined) return notStopped;
 
-    const rows = await em.find(Invitation, { batch: testBatch.id });
-    const firstSlots = await this.firstSlotTimes(em, rows);
-    const verdicts = rows.map((row) =>
-      publishVerdict(row, firstSlots.get(relationId(row.acceptedBy) ?? ''), now),
-    );
+    const { rows, verdicts } = await this.verdictsFor(em, testBatch.id, now);
     const publishers = verdicts.filter((verdict) => verdict === 'yes').length;
     const decided = rows.every((row, index) => isDecided(row, verdicts[index] ?? null, now));
     return {
@@ -394,6 +448,69 @@ export class InvitationService {
       publishers,
       required: D18_REQUIRED_PUBLISHERS,
     };
+  }
+
+  /**
+   * One batch's two-week publish report (D18). Operator-only. Rows are in creation order;
+   * `published` is judged against the `publishDueAt` snapshot the mentor was shown.
+   */
+  async report(batchId: string, now = this.clock.now()): Promise<BatchReport> {
+    await this.requireOperator();
+    const batch = await this.em.findOne(InvitationBatch, { id: batchId });
+    if (batch === null) {
+      throw new NotFoundError(BATCH_NOT_FOUND_MESSAGE);
+    }
+    const { rows, verdicts } = await this.verdictsFor(this.em, batch.id, now);
+    return {
+      batch: { id: batch.id, number: batch.number },
+      rows: rows.map((row, index) => ({
+        id: row.id,
+        email: row.email,
+        stackTags: row.stackTags as StackTag[],
+        state: stateOf(row, now),
+        acceptedAt: row.acceptedAt?.toISOString() ?? null,
+        publishDueAt: row.publishDueAt?.toISOString() ?? null,
+        published: verdicts[index] ?? null,
+      })),
+      counts: countsOf(rows, verdicts),
+    };
+  }
+
+  /** Every batch, newest first, with its count line — and the D18 stop. Operator-only. */
+  async listBatches(now = this.clock.now()): Promise<BatchOverview> {
+    await this.requireOperator();
+    const batches = await this.em.find(
+      InvitationBatch,
+      {},
+      { populate: ['openedBy'], orderBy: { number: 'desc' } },
+    );
+    const summaries: BatchSummary[] = [];
+    for (const batch of batches) {
+      const { rows, verdicts } = await this.verdictsFor(this.em, batch.id, now);
+      summaries.push({
+        id: batch.id,
+        number: batch.number,
+        openedAt: batch.createdAt.toISOString(),
+        openedBy: batch.openedBy?.displayName ?? null,
+        resumedAt: batch.resumedAt?.toISOString() ?? null,
+        counts: countsOf(rows, verdicts),
+      });
+    }
+    return { batches: summaries, stop: await this.invitationsStopped(now) };
+  }
+
+  /** A batch's rows in creation order, each with its publish verdict. */
+  private async verdictsFor(
+    em: EntityManager,
+    batchId: string,
+    now: Date,
+  ): Promise<{ rows: IInvitation[]; verdicts: (PublishVerdict | null)[] }> {
+    const rows = await em.find(Invitation, { batch: batchId }, { orderBy: { createdAt: 'asc' } });
+    const firstSlots = await this.firstSlotTimes(em, rows);
+    const verdicts = rows.map((row) =>
+      publishVerdict(row, firstSlots.get(relationId(row.acceptedBy) ?? ''), now),
+    );
+    return { rows, verdicts };
   }
 
   /** Each accepted user's earliest slot ever created (removed slots included), in one query. */

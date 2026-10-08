@@ -12,7 +12,7 @@
 |-------|------|-------|------|--------|--------|
 | 1 | 1.1 | `InvitationBatch` entity, `Invitation.batch` FK, migration `invitation-batches` | inline | done | d73f6d1 |
 | 1 | 1.2 | `openBatch` / `createInBatch` (cap, lock, stop check, best-effort mail) + script `create` retirement | inline | done | acb3d0f |
-| 1 | 1.3 | `report` and `invitationsStopped` (D18 rule) | inline | todo | — |
+| 1 | 1.3 | `report` and `invitationsStopped` (D18 rule) | inline | done | 34c61ee |
 | 2 | 2.1 | `invitation-create.schema.ts` + operator invitation routes | inline | todo | — |
 | 3 | 3.1 | `/admin/invitations` page + client panel, nav link `Invitations` | inline | todo | — |
 | 3 | 3.2 | Integration scenario + integration fixture updates | inline | todo | — |

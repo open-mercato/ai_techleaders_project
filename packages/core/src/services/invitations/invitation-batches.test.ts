@@ -18,6 +18,7 @@ import type { TokenService } from '../auth/token.service';
 import type { UserService } from '../auth/user.service';
 import {
   BATCH_FULL_MESSAGE,
+  D18_REQUIRED_PUBLISHERS,
   INVITATION_BATCH_SIZE,
   INVITATIONS_STOPPED_MESSAGE,
   InvitationService,
@@ -99,9 +100,15 @@ function batchIdOf(value: unknown): string {
 
 function makeService(world: World, session: Session | null = OPERATOR) {
   const em = {
-    find: vi.fn(async (entity: unknown, where: Record<string, unknown>) => {
+    find: vi.fn(
+      async (
+        entity: unknown,
+        where: Record<string, unknown>,
+        options?: { orderBy?: { number?: string } },
+      ) => {
       if (entity === InvitationBatch) {
-        return [...world.batches].sort((a, b) => a.number - b.number);
+        const direction = options?.orderBy?.number === 'desc' ? -1 : 1;
+        return [...world.batches].sort((a, b) => direction * (a.number - b.number));
       }
       if (entity === Invitation) {
         return world.rows.filter((r) => batchIdOf(r.batch) === where.batch);
@@ -117,7 +124,8 @@ function makeService(world: World, session: Session | null = OPERATOR) {
           }));
       }
       throw new Error('unexpected find');
-    }),
+      },
+    ),
     count: vi.fn(async (_entity: unknown, where: { batch: string }) =>
       world.rows.filter((r) => batchIdOf(r.batch) === where.batch).length,
     ),
@@ -529,6 +537,132 @@ describe('InvitationService.invitationsStopped (D18)', () => {
     full.slots.push({ userId: 'bare', createdAt: new Date(NOW.getTime() - 4 * DAY) });
     await expect(stop(world({ batches: [batch(1)], ...full }))).resolves.toMatchObject({
       publishers: 5,
+    });
+  });
+});
+
+describe('InvitationService.report', () => {
+  it('requires a signed-in operator and a known batch', async () => {
+    await expect(makeService(world(), null).service.report('batch-1', NOW)).rejects.toBeInstanceOf(
+      UnauthorizedError,
+    );
+    await expect(
+      makeService(world(), { userId: 'u', roles: ['mentee'] }).service.report('batch-1', NOW),
+    ).rejects.toBeInstanceOf(ForbiddenError);
+    await expect(makeService(world()).service.report('missing', NOW)).rejects.toBeInstanceOf(
+      NotFoundError,
+    );
+  });
+
+  it('reports every state, the publish verdict of accepted rows, and the count line', async () => {
+    const published = accepted('batch-1', 'published', -1);
+    const late = accepted('batch-1', 'late', -1);
+    const waiting = accepted('batch-1', 'waiting', 2);
+    const pending = row('batch-1', { email: 'pending@example.com', stackTags: ['React', 'Python'] });
+    const rows = [pending, expired('batch-1'), revoked('batch-1'), published, late, waiting];
+    const w = world({
+      batches: [batch(1)],
+      rows,
+      slots: [
+        { userId: 'published', createdAt: new Date(NOW.getTime() - 10 * DAY) },
+        { userId: 'late', createdAt: new Date(NOW.getTime() + DAY) },
+      ],
+    });
+    const { service, em } = makeService(w);
+
+    const report = await service.report('batch-1', NOW);
+
+    expect(report.batch).toEqual({ id: 'batch-1', number: 1 });
+    expect(report.rows.map((r) => [r.state, r.published])).toEqual([
+      ['pending', null],
+      ['expired', null],
+      ['revoked', null],
+      ['accepted', 'yes'],
+      ['accepted', 'no'],
+      ['accepted', 'pending'],
+    ]);
+    expect(report.rows[0]).toEqual({
+      id: pending.id,
+      email: 'pending@example.com',
+      stackTags: ['React', 'Python'],
+      state: 'pending',
+      acceptedAt: null,
+      publishDueAt: null,
+      published: null,
+    });
+    expect(report.rows[3]).toMatchObject({
+      acceptedAt: published.acceptedAt!.toISOString(),
+      publishDueAt: published.publishDueAt!.toISOString(),
+    });
+    expect(report.counts).toEqual({ sent: 6, accepted: 3, published: 1 });
+    expect(JSON.stringify(report)).not.toContain('tokenHash');
+    expect(em.find).toHaveBeenCalledWith(
+      Invitation,
+      { batch: 'batch-1' },
+      { orderBy: { createdAt: 'asc' } },
+    );
+  });
+
+  it('uses the clock by default and skips the slot query for a batch nobody accepted', async () => {
+    const { service, em } = makeService(world({ batches: [batch(2)], rows: [row('batch-2')] }));
+    await expect(service.report('batch-2')).resolves.toMatchObject({
+      counts: { sent: 1, accepted: 0, published: 0 },
+    });
+    expect(em.find).not.toHaveBeenCalledWith(Slot, expect.anything(), expect.anything());
+  });
+});
+
+describe('InvitationService.listBatches', () => {
+  it('requires a signed-in operator', async () => {
+    await expect(makeService(world(), null).service.listBatches(NOW)).rejects.toBeInstanceOf(
+      UnauthorizedError,
+    );
+  });
+
+  it('lists batches newest first with opener, resume and counts, plus the stop', async () => {
+    const zero = batch(0, { createdAt: new Date('2026-09-01T00:00:00.000Z') });
+    const one = batch(1, {
+      openedBy: { displayName: 'Founder A' } as IUser,
+      resumedAt: new Date('2026-10-01T00:00:00.000Z'),
+    });
+    const full = decidedBatch('batch-1', 2);
+    const { service } = makeService(
+      world({ batches: [zero, one], rows: [expired('batch-0'), ...full.rows], slots: full.slots }),
+    );
+
+    const overview = await service.listBatches(NOW);
+
+    expect(overview.batches).toEqual([
+      {
+        id: 'batch-1',
+        number: 1,
+        openedAt: NOW.toISOString(),
+        openedBy: 'Founder A',
+        resumedAt: '2026-10-01T00:00:00.000Z',
+        counts: { sent: 20, accepted: 2, published: 2 },
+      },
+      {
+        id: 'batch-0',
+        number: 0,
+        openedAt: '2026-09-01T00:00:00.000Z',
+        openedBy: null,
+        resumedAt: null,
+        counts: { sent: 1, accepted: 0, published: 0 },
+      },
+    ]);
+    // Resumed: the test batch is still named, but nothing is stopped.
+    expect(overview.stop).toEqual({
+      stopped: false,
+      batchNumber: 1,
+      publishers: 2,
+      required: D18_REQUIRED_PUBLISHERS,
+    });
+  });
+
+  it('uses the clock by default and returns an empty overview with no batches', async () => {
+    await expect(makeService(world()).service.listBatches()).resolves.toEqual({
+      batches: [],
+      stop: { stopped: false, required: D18_REQUIRED_PUBLISHERS },
     });
   });
 });
