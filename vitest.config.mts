@@ -63,6 +63,7 @@ export default defineConfig({
         'packages/app/src/app/api/notes/\\[bookingId\\]/send/route.ts',
         'packages/app/src/app/api/sessions/\\[bookingId\\]/messages/route.ts',
         'packages/app/src/app/api/operator/payouts/run/route.ts',
+        'packages/app/src/app/api/operator/settings/route.ts',
         'packages/app/src/app/api/mentor/payouts/route.ts',
         'packages/app/src/app/api/payments/webhook/route.ts',
         'packages/app/src/app/api/mentors/me/onboarding/route.ts',

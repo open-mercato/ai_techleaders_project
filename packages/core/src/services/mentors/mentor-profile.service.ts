@@ -25,6 +25,7 @@ import type { SlotPublicDto, SlotService } from '../availability/slot.service';
 import {
   PLATFORM_SETTINGS_UNAVAILABLE_MESSAGE,
   type PlatformSettings,
+  type PlatformSettingsDetails,
   type PlatformSettingsService,
 } from '../operator/platform-settings.service';
 import { mentorOfferReady, mentorPagePublishable } from './readiness';
@@ -51,6 +52,12 @@ export interface OutOfBoundsMentorDto {
   price50Cents: number | null;
   /** Which of the two prices is outside its bounds. */
   outOfBounds: ('25' | '50')[];
+}
+
+/** The operator settings screen's view: the policy, its last change, and who is outside it. */
+export interface OperatorSettingsDto {
+  settings: PlatformSettingsDetails;
+  outOfBounds: OutOfBoundsMentorDto[];
 }
 
 export interface MentorPricesDto {

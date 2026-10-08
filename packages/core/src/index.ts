@@ -76,6 +76,7 @@ export {
   toPublicDto,
   type MentorListingDto,
   type MentorProfileOwnerDto,
+  type OperatorSettingsDto,
   type OutOfBoundsMentorDto,
   type MentorProfilePublicDto,
   type MentorPricesDto,
