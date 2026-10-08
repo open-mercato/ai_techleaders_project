@@ -59,10 +59,18 @@ export {
   type UserDto,
 } from './services/auth/user.service';
 export {
+  BATCH_FULL_MESSAGE,
+  D18_REQUIRED_PUBLISHERS,
+  INVITATION_BATCH_SIZE,
+  INVITATIONS_STOPPED_MESSAGE,
   InvitationService,
   INVALID_INVITATION_MESSAGE,
   type AcceptedInvitation,
+  type CreatedBatchInvitation,
   type CreatedInvitation,
+  type InvitationsStop,
+  type OpenedBatch,
+  type PublishVerdict,
   type InvitationCreateInput,
   type InvitationPublicDto,
   type InvitationViewer,

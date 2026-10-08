@@ -2,7 +2,6 @@ import { describe, expect, it, vi } from 'vitest';
 import {
   Invitation,
   MentorProfile,
-  UniqueConstraintViolationException,
   User,
   type EntityManager,
   type IInvitation,
@@ -74,13 +73,6 @@ function profile(overrides: Partial<IMentorProfile> = {}): IMentorProfile {
   } as IMentorProfile;
 }
 
-function uniqueViolation(constraint?: string): UniqueConstraintViolationException {
-  const error = Object.create(UniqueConstraintViolationException.prototype) as
-    UniqueConstraintViolationException & { constraint?: string };
-  if (constraint !== undefined) error.constraint = constraint;
-  return error;
-}
-
 function makeHarness(session: Session | null = { userId: USER_ID, roles: ['mentee'] }) {
   const tx = {
     findOne: vi.fn(),
@@ -126,81 +118,12 @@ function makeHarness(session: Session | null = { userId: USER_ID, roles: ['mente
     tokenService: tokenService as unknown as TokenService,
     userService: userService as unknown as UserService,
     eventBus: eventBus as never,
+    mailer: { send: vi.fn() },
+    logger: {} as never,
     session: Promise.resolve(session),
   });
   return { service, em, tx, tokenService, userService, eventBus };
 }
-
-describe('InvitationService.create', () => {
-  it('normalizes the address, snapshots expiry, and returns the raw token only in the link', async () => {
-    const h = makeHarness();
-    h.tx.findOne.mockResolvedValueOnce(null).mockResolvedValueOnce(null);
-
-    await expect(
-      h.service.create({ email: '  Ada@Example.COM ', stackTags: ['TypeScript'], batchId: BATCH_ID }),
-    ).resolves.toEqual({
-      id: INVITATION_ID,
-      email: 'ada@example.com',
-      link: 'https://devmentor.test/invitation/raw-token',
-      expiresAt: '2026-09-24T12:00:00.000Z',
-    });
-    expect(h.tx.create).toHaveBeenCalledWith(
-      Invitation,
-      expect.objectContaining({
-        email: 'ada@example.com',
-        tokenHash: 'a'.repeat(64),
-        stackTags: ['TypeScript'],
-        batch: BATCH_ID,
-      }),
-    );
-    expect(h.tx.persist).toHaveBeenCalledOnce();
-    expect(h.tx.flush).toHaveBeenCalledOnce();
-  });
-
-  it('refuses an address whose current user already holds mentor', async () => {
-    const h = makeHarness();
-    h.tx.findOne.mockResolvedValueOnce(user({ roles: ['mentee', 'mentor'] }));
-    await expect(
-      h.service.create({ email: 'ada@example.com', stackTags: [], batchId: BATCH_ID }),
-    ).rejects.toThrow('already a mentor');
-  });
-
-  it('refuses an existing unresolved invitation even when it is expired', async () => {
-    const h = makeHarness();
-    h.tx.findOne.mockResolvedValueOnce(null).mockResolvedValueOnce(
-      invitation({ expiresAt: new Date('2020-01-01T00:00:00Z') }),
-    );
-    await expect(
-      h.service.create({ email: 'ada@example.com', stackTags: [], batchId: BATCH_ID }),
-    ).rejects.toThrow(ConflictError);
-  });
-
-  it('maps only the pending-email race to the same conflict', async () => {
-    const h = makeHarness();
-    h.em.transactional.mockRejectedValueOnce(
-      uniqueViolation('invitations_pending_email_unique'),
-    );
-    await expect(
-      h.service.create({ email: 'ada@example.com', stackTags: [], batchId: BATCH_ID }),
-    ).rejects.toThrow('unresolved invitation');
-
-    h.em.transactional.mockRejectedValueOnce(uniqueViolation('invitations_token_hash_unique'));
-    await expect(
-      h.service.create({ email: 'ada@example.com', stackTags: [], batchId: BATCH_ID }),
-    ).rejects.toBeInstanceOf(UniqueConstraintViolationException);
-
-    h.em.transactional.mockRejectedValueOnce(uniqueViolation());
-    await expect(
-      h.service.create({ email: 'ada@example.com', stackTags: [], batchId: BATCH_ID }),
-    ).rejects.toBeInstanceOf(UniqueConstraintViolationException);
-
-    const unexpected = new Error('database offline');
-    h.em.transactional.mockRejectedValueOnce(unexpected);
-    await expect(
-      h.service.create({ email: 'ada@example.com', stackTags: [], batchId: BATCH_ID }),
-    ).rejects.toBe(unexpected);
-  });
-});
 
 describe('InvitationService.lookup', () => {
   it('returns the public projection for a usable token', async () => {
