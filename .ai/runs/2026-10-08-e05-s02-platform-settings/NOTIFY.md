@@ -10,3 +10,6 @@
 ## 2026-10-08T13:05:52Z — checkpoint 1 (Steps 1.1–1.3)
 - Gate green (2675 tests); migration and CHECKs proven on embedded PostgreSQL 17; drift check clean.
 - Decision: `platformSettingsService` is now `scoped` (it reads through the scope's EntityManager); every consumer was already scoped.
+
+## 2026-10-08T13:12:53Z — final gate
+- Full gate green; API smoke 15/15 on the built app against embedded PostgreSQL 17, including a real webhook confirmation at the new fee. Browser suite deferred to CI.
