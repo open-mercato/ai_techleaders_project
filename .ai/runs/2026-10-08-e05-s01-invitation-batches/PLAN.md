@@ -18,6 +18,7 @@
 | 3 | 3.2 | Integration scenario + integration fixture updates | inline | done | ef7d914 |
 | 1 | 1.2-review-fix | `openBatch` reads the newest batch with `find` + `limit` (MikroORM refuses an empty-`where` `findOne`) | inline | done | 8db5470 |
 | 3 | 3.3 | Docs: README script line, `BACKWARD_COMPATIBILITY.md` notes | inline | done | bd7d6e5 |
+| 3 | 3.1-review-fix | `workspace-shell.test.tsx` expects the `Invitations` link | inline | done | 1bb82a5 |
 
 ## Goal
 
@@ -71,6 +72,8 @@ transport, S02 platform settings, S03 disputes.
 - **1.2-review-fix `openBatch` reads the newest batch with `find` + `limit` (MikroORM refuses an empty-`where` `findOne`)** —
   found by the local API smoke run against real PostgreSQL; the unit fake now refuses an
   empty-`where` `findOne` too.
+- **3.1-review-fix `workspace-shell.test.tsx` expects the `Invitations` link** — the
+  final gate found the second nav expectation Step 3.1 missed.
 - **3.3 Docs** — README script description, `BACKWARD_COMPATIBILITY.md` breaking notes.
 
 ## Risks
