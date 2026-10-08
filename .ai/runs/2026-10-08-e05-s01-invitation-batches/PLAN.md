@@ -10,7 +10,7 @@
 
 | Phase | Step | Title | Exec | Status | Commit |
 |-------|------|-------|------|--------|--------|
-| 1 | 1.1 | `InvitationBatch` entity, `Invitation.batch` FK, migration `invitation-batches` | inline | todo | — |
+| 1 | 1.1 | `InvitationBatch` entity, `Invitation.batch` FK, migration `invitation-batches` | inline | done | d73f6d1 |
 | 1 | 1.2 | `openBatch` / `createInBatch` (cap, lock, stop check, best-effort mail) + script `create` retirement | inline | todo | — |
 | 1 | 1.3 | `report` and `invitationsStopped` (D18 rule) | inline | todo | — |
 | 2 | 2.1 | `invitation-create.schema.ts` + operator invitation routes | inline | todo | — |

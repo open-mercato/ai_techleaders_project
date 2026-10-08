@@ -1,6 +1,16 @@
 import { createHash, randomBytes } from 'node:crypto';
 import { type StackTag } from '@devmentor/core';
-import { Booking, Invitation, MentorProfile, MikroORM, SessionNote, Slot, User, entities } from '@devmentor/db';
+import {
+  Booking,
+  Invitation,
+  InvitationBatch,
+  MentorProfile,
+  MikroORM,
+  SessionNote,
+  Slot,
+  User,
+  entities,
+} from '@devmentor/db';
 
 export interface PublishedMentorFixture {
   profileId: string;
@@ -191,6 +201,13 @@ export async function resetPublishedMentorProfile(databaseUrl: string): Promise<
   }
 }
 
+/**
+ * A batch number no operator flow will reach, owned by this process. Every invitation needs
+ * a batch (E05-S01); the fixture brings its own and `resetInvitationInvitee` removes it, so
+ * the shared database never holds a stray batch that would shift the next opened number.
+ */
+const FIXTURE_BATCH_NUMBER = 900_000 + (process.pid % 100_000);
+
 /** Seed one invitation while returning the raw token only to its owning scenario. */
 export async function seedPendingInvitation(
   databaseUrl: string,
@@ -207,12 +224,15 @@ export async function seedPendingInvitation(
       throw new Error(`Cannot seed an invitation: ${normalizedEmail} is not a seeded user.`);
     }
     const token = randomBytes(32).toString('base64url');
+    const batch =
+      (await em.findOne(InvitationBatch, { number: FIXTURE_BATCH_NUMBER })) ??
+      em.create(InvitationBatch, { number: FIXTURE_BATCH_NUMBER, openedBy: null });
     const entity = em.create(Invitation, {
       email: normalizedEmail,
       tokenHash: createHash('sha256').update(token).digest('hex'),
       stackTags,
       expiresAt: new Date(Date.now() + 14 * 24 * 60 * 60 * 1000),
-      batch: 'integration',
+      batch,
     });
     em.persist(entity);
     await em.flush();
@@ -242,6 +262,8 @@ export async function resetInvitationInvitee(
       user.sessionVersion += 1;
     }
     await em.flush();
+    // After the invitation is gone: the batch FK restricts, so the order is the point.
+    await em.nativeDelete(InvitationBatch, { number: FIXTURE_BATCH_NUMBER });
   } finally {
     await orm.close(true);
   }

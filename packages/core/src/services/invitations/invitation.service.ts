@@ -30,7 +30,8 @@ export interface InvitationPublicDto {
 export interface InvitationCreateInput {
   email: string;
   stackTags: readonly StackTag[];
-  batch?: string;
+  /** The batch the invitation is counted in (R17). */
+  batchId: string;
 }
 
 export interface CreatedInvitation {
@@ -156,7 +157,7 @@ export class InvitationService {
           tokenHash: pair.tokenHash,
           stackTags: [...input.stackTags],
           expiresAt,
-          batch: input.batch ?? null,
+          batch: input.batchId,
         });
         tx.persist(created);
         await tx.flush();

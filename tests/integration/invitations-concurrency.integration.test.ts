@@ -13,6 +13,7 @@ import {
 } from '@devmentor/core';
 import {
   Invitation,
+  InvitationBatch,
   LockMode,
   MentorProfile,
   MikroORM,
@@ -27,6 +28,8 @@ const PUBLISH_DUE_AT = new Date('2026-09-24T12:00:00.000Z');
 const BATCH = `invitation-concurrency-${process.pid}`;
 const EMAIL_PREFIX = `${BATCH}-`;
 const INSERT_GATE_KEY = 2_026_091_001;
+/** This file's own batch (E05-S01: every invitation has one), out of any operator's reach. */
+const BATCH_NUMBER = 800_000 + (process.pid % 100_000);
 
 const env = {
   APP_URL: 'https://devmentor.test',
@@ -92,10 +95,11 @@ function assertOneWinner(results: PromiseSettledResult<unknown>[], loserCode: st
 
 describe('invitation service PostgreSQL concurrency', () => {
   let orm: MikroORM;
+  let batchId: string;
 
   async function cleanOwnedRows(): Promise<void> {
     const em = orm.em.fork();
-    await em.execute('delete from invitations where batch = ?', [BATCH]);
+    await em.execute('delete from invitations where email like ?', [`${EMAIL_PREFIX}%`]);
     await em.execute(
       'delete from mentor_profiles where user_id in (select id from users where email like ?)',
       [`${EMAIL_PREFIX}%`],
@@ -120,7 +124,7 @@ describe('invitation service PostgreSQL concurrency', () => {
       tokenHash: tokenService.hashToken(token),
       stackTags: ['TypeScript'],
       expiresAt: new Date('2026-09-24T12:00:00.000Z'),
-      batch: BATCH,
+      batch: batchId,
     });
     em.persist([user, invitation]);
     await em.flush();
@@ -171,6 +175,11 @@ describe('invitation service PostgreSQL concurrency', () => {
       pool: { min: 0, max: 10 },
     });
     await orm.connect();
+    const em = orm.em.fork();
+    await em.nativeDelete(InvitationBatch, { number: BATCH_NUMBER });
+    const batch = em.create(InvitationBatch, { number: BATCH_NUMBER, openedBy: null });
+    await em.persist(batch).flush();
+    batchId = batch.id;
   });
 
   beforeEach(async () => {
@@ -183,6 +192,7 @@ describe('invitation service PostgreSQL concurrency', () => {
       await em.execute('drop trigger if exists test_hold_invitation_insert on invitations');
       await em.execute('drop function if exists test_hold_invitation_insert()');
       await cleanOwnedRows();
+      await em.nativeDelete(InvitationBatch, { number: BATCH_NUMBER });
       await orm.close(true);
     }
   });
@@ -253,12 +263,12 @@ describe('invitation service PostgreSQL concurrency', () => {
       first.create({
         email: `  ${EMAIL_PREFIX}Normalized@DevMentor.Test  `,
         stackTags: ['TypeScript'],
-        batch: BATCH,
+        batchId,
       }),
       second.create({
         email: `${EMAIL_PREFIX}normalized@devmentor.test`,
         stackTags: ['React'],
-        batch: BATCH,
+        batchId,
       }),
     ]);
 
