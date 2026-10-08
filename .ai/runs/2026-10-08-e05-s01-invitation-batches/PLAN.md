@@ -16,6 +16,7 @@
 | 2 | 2.1 | `invitation-create.schema.ts` + operator invitation routes | inline | done | aef2602 |
 | 3 | 3.1 | `/admin/invitations` page + client panel, nav link `Invitations` | inline | done | 678c41f |
 | 3 | 3.2 | Integration scenario + integration fixture updates | inline | done | ef7d914 |
+| 1 | 1.2-review-fix | `openBatch` reads the newest batch with `find` + `limit` (MikroORM refuses an empty-`where` `findOne`) | inline | done | 8db5470 |
 | 3 | 3.3 | Docs: README script line, `BACKWARD_COMPATIBILITY.md` notes | inline | todo | — |
 
 ## Goal
@@ -67,6 +68,9 @@ transport, S02 platform settings, S03 disputes.
   batch action, link-once panel; guard-branch and UI-state tests.
 - **3.2 Integration scenario + integration fixture updates** — operator opens batch 1, invites,
   sees the link panel and "1 of 20"; mentor refused on page and API.
+- **1.2-review-fix `openBatch` reads the newest batch with `find` + `limit` (MikroORM refuses an empty-`where` `findOne`)** —
+  found by the local API smoke run against real PostgreSQL; the unit fake now refuses an
+  empty-`where` `findOne` too.
 - **3.3 Docs** — README script description, `BACKWARD_COMPATIBILITY.md` breaking notes.
 
 ## Risks

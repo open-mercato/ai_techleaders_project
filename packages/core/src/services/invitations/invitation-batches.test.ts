@@ -104,11 +104,12 @@ function makeService(world: World, session: Session | null = OPERATOR) {
       async (
         entity: unknown,
         where: Record<string, unknown>,
-        options?: { orderBy?: { number?: string } },
+        options?: { orderBy?: { number?: string }; limit?: number },
       ) => {
       if (entity === InvitationBatch) {
         const direction = options?.orderBy?.number === 'desc' ? -1 : 1;
-        return [...world.batches].sort((a, b) => direction * (a.number - b.number));
+        const sorted = [...world.batches].sort((a, b) => direction * (a.number - b.number));
+        return sorted.slice(0, options?.limit ?? sorted.length);
       }
       if (entity === Invitation) {
         return world.rows.filter((r) => batchIdOf(r.batch) === where.batch);
@@ -131,8 +132,9 @@ function makeService(world: World, session: Session | null = OPERATOR) {
     ),
     findOne: vi.fn(async (entity: unknown, where: Record<string, unknown>) => {
       if (entity === InvitationBatch) {
-        if ('id' in where) return world.batches.find((b) => b.id === where.id) ?? null;
-        return [...world.batches].sort((a, b) => b.number - a.number)[0] ?? null;
+        // MikroORM refuses `findOne` with an empty `where` at runtime; so does this fake.
+        if (!('id' in where)) throw new Error("You cannot call 'EntityManager.findOne()' with empty 'where' parameter");
+        return world.batches.find((b) => b.id === where.id) ?? null;
       }
       if (entity === User) return world.users.find((u) => u.email === where.email) ?? null;
       if (entity === Invitation) {
@@ -228,10 +230,16 @@ describe('InvitationService.openBatch', () => {
   });
 
   it('opens max + 1 and returns its id', async () => {
-    const { service } = makeService(world({ batches: [batch(1), batch(2)] }));
+    const { service, em } = makeService(world({ batches: [batch(2), batch(1)] }));
     const opened = await service.openBatch(NOW);
     expect(opened.number).toBe(3);
     expect(opened.id).toMatch(/^created-/);
+    // Regression: reads the newest batch with `find` + `limit`, never an empty-`where` findOne.
+    expect(em.find).toHaveBeenCalledWith(
+      InvitationBatch,
+      {},
+      { orderBy: { number: 'desc' }, limit: 1 },
+    );
   });
 
   it('refuses while the D18 stop holds, because opening is preparing more invitations', async () => {

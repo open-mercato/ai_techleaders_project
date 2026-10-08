@@ -295,7 +295,12 @@ export class InvitationService {
         if ((await this.invitationsStopped(now, tx)).stopped) {
           throw new ConflictError(INVITATIONS_STOPPED_MESSAGE);
         }
-        const newest = await tx.findOne(InvitationBatch, {}, { orderBy: { number: 'desc' } });
+        // `find` with a limit, not `findOne`: MikroORM refuses `findOne` with an empty `where`.
+        const [newest] = await tx.find(
+          InvitationBatch,
+          {},
+          { orderBy: { number: 'desc' }, limit: 1 },
+        );
         const batch = tx.create(InvitationBatch, {
           number: (newest?.number ?? 0) + 1,
           openedBy: session.userId,
