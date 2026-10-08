@@ -13,13 +13,13 @@
 | 1 | 1.1 | `InvitationBatch` entity, `Invitation.batch` FK, migration `invitation-batches` | inline | done | 232b265 |
 | 1 | 1.2 | `openBatch` / `createInBatch` (cap, lock, stop check, best-effort mail) + script `create` retirement | inline | done | 0a941a8 |
 | 1 | 1.3 | `report` and `invitationsStopped` (D18 rule) | inline | done | 561129e |
-| 2 | 2.1 | `invitation-create.schema.ts` + operator invitation routes | inline | done | aef2602 |
-| 3 | 3.1 | `/admin/invitations` page + client panel, nav link `Invitations` | inline | done | 678c41f |
-| 3 | 3.2 | Integration scenario + integration fixture updates | inline | done | ef7d914 |
-| 1 | 1.2-review-fix | `openBatch` reads the newest batch with `find` + `limit` (MikroORM refuses an empty-`where` `findOne`) | inline | done | 8db5470 |
-| 3 | 3.3 | Docs: README script line, `BACKWARD_COMPATIBILITY.md` notes | inline | done | bd7d6e5 |
-| 3 | 3.1-review-fix | `workspace-shell.test.tsx` expects the `Invitations` link | inline | done | 1bb82a5 |
-| 1 | 1.3-review-fix | Review: batch 0 closed, newest-batch-only creates, open only when full, no resend of a recorded test-batch row, slots counted from acceptance | inline | done | 822f25e |
+| 2 | 2.1 | `invitation-create.schema.ts` + operator invitation routes | inline | done | 712ee0e |
+| 3 | 3.1 | `/admin/invitations` page + client panel, nav link `Invitations` | inline | done | ff893ff |
+| 3 | 3.2 | Integration scenario + integration fixture updates | inline | done | 6c85c85 |
+| 1 | 1.2-review-fix | `openBatch` reads the newest batch with `find` + `limit` (MikroORM refuses an empty-`where` `findOne`) | inline | done | 7881f63 |
+| 3 | 3.3 | Docs: README script line, `BACKWARD_COMPATIBILITY.md` notes | inline | done | d6a81f2 |
+| 3 | 3.1-review-fix | `workspace-shell.test.tsx` expects the `Invitations` link | inline | done | 2cad68e |
+| 1 | 1.3-review-fix | Review: batch 0 closed, newest-batch-only creates, open only when full, no resend of a recorded test-batch row, slots counted from acceptance | inline | done | 1b8f9b9 |
 
 ## Goal
 

@@ -16,3 +16,8 @@
 ## 2026-10-08T12:43:31Z — final gate
 - Full gate green after `3.1-review-fix`. Real PostgreSQL 17 via embedded-postgres replaced the missing Docker for migrations, drift check and the concurrency tests; an API smoke run found the `openBatch` empty-where defect (`1.2-review-fix`).
 - Browser integration suite deferred to CI (no Chrome).
+
+## 2026-10-08T12:55:57Z — review and run end
+- `om-auto-review-pr --autofix` (independent reviewer subagent): 2 majors + 4 minors → `1.3-review-fix`; re-review APPROVE. Deferred minors → #92.
+- GitHub refuses approve/request-changes reviews on one's own PR; verdicts were posted as review comments.
+- Run complete; PR #91 flipped to ready; CI follow-up pending at the time of release.
