@@ -9,6 +9,7 @@ import { SessionMessage } from './sessions/session-message.entity';
 import { Payout } from './payments/payout.entity';
 import { Invitation } from './invitations/invitation.entity';
 import { MentorProfile } from './mentors/mentor-profile.entity';
+import { Dispute } from './disputes/dispute.entity';
 
 export { User, type IUser } from './auth/user.entity';
 export { AuthRateLimit, type IAuthRateLimit } from './auth/rate-limit.entity';
@@ -59,6 +60,14 @@ export {
 export { ROLES, type Role } from './auth/roles';
 export { Invitation, type IInvitation } from './invitations/invitation.entity';
 export { MentorProfile, type IMentorProfile } from './mentors/mentor-profile.entity';
+export {
+  DISPUTE_OUTCOMES,
+  DISPUTE_STATUSES,
+  Dispute,
+  type DisputeOutcome,
+  type DisputeStatus,
+  type IDispute,
+} from './disputes/dispute.entity';
 export { baseProperties } from './base.entity';
 
 /** Every entity the ORM should discover. Keep this in sync when adding entities. */
@@ -74,4 +83,5 @@ export const entities = [
   Payout,
   SessionMessage,
   SessionNote,
+  Dispute,
 ];

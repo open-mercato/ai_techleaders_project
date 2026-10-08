@@ -10,7 +10,7 @@
 
 | Phase | Step | Title | Exec | Status | Commit |
 |-------|------|-------|------|--------|--------|
-| 1 | 1.1 | `Dispute` entity, migration `disputes` (+ `dispute_resolved` notification kind), fixtures delete disputes first | inline | todo | — |
+| 1 | 1.1 | `Dispute` entity, migration `disputes` (+ `dispute_resolved` notification kind), fixtures delete disputes first | inline | done | deff370 |
 | 1 | 1.2 | `DisputeService`, validators, `TextSessionService.getForOperator`, event + notifications | inline | todo | — |
 | 2 | 2.1 | Routes: `/api/disputes` and `/api/operator/disputes[/[id][/resolve]]` | inline | todo | — |
 | 2 | 2.2 | `CrudForm` `fixedValues` + dispute panel on `/sessions/[bookingId]` | inline | todo | — |

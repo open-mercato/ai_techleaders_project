@@ -36,6 +36,11 @@ export const NOTIFICATION_KINDS = [
    * notification itself.
    */
   'note_declined',
+  /**
+   * The operator recorded the outcome of a quality dispute about the session (E05-S03). Sent
+   * to both parties and links to the session, where the outcome and its note are shown.
+   */
+  'dispute_resolved',
 ] as const;
 
 export type NotificationKind = (typeof NOTIFICATION_KINDS)[number];

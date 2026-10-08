@@ -1,6 +1,6 @@
 import { createHash, randomBytes } from 'node:crypto';
 import { type StackTag } from '@devmentor/core';
-import { Booking, Invitation, MentorProfile, MikroORM, SessionNote, Slot, User, entities } from '@devmentor/db';
+import { Booking, Dispute, Invitation, MentorProfile, MikroORM, SessionNote, Slot, User, entities } from '@devmentor/db';
 
 export interface PublishedMentorFixture {
   profileId: string;
@@ -49,6 +49,7 @@ export async function seedPublishedMentorProfile(
     // must not vanish with the time it was made for. A fixture that resets a mentor
     // therefore clears its reservations first, in that order, or the slot delete is refused.
     // A note `restrict`s its booking, so it goes first.
+    await em.nativeDelete(Dispute, { booking: { mentorProfile: profile.id } });
     await em.nativeDelete(SessionNote, { booking: { mentorProfile: profile.id } });
     await em.nativeDelete(Booking, { mentorProfile: profile.id });
     await em.nativeDelete(Slot, { mentorProfile: profile.id });
@@ -93,6 +94,7 @@ export async function seedMentorProfileMissingStackTags(
     profile.price50Cents = null;
     // Reservations before times, for the reason given in `seedPublishedMentorProfile`.
     // A note `restrict`s its booking, so it goes first.
+    await em.nativeDelete(Dispute, { booking: { mentorProfile: profile.id } });
     await em.nativeDelete(SessionNote, { booking: { mentorProfile: profile.id } });
     await em.nativeDelete(Booking, { mentorProfile: profile.id });
     await em.nativeDelete(Slot, { mentorProfile: profile.id });
@@ -174,6 +176,7 @@ export async function resetPublishedMentorProfile(databaseUrl: string): Promise<
     // Reservations first: `bookings_slot_id_foreign` restricts, so deleting a booked slot
     // is refused. See the note in `seedPublishedMentorProfile`.
     // A note `restrict`s its booking, so it goes first.
+    await em.nativeDelete(Dispute, { booking: { mentorProfile: profile.id } });
     await em.nativeDelete(SessionNote, { booking: { mentorProfile: profile.id } });
     await em.nativeDelete(Booking, { mentorProfile: profile.id });
     await em.nativeDelete(Slot, { mentorProfile: profile.id });

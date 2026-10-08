@@ -732,6 +732,287 @@
       "comment": null
     },
     {
+      "name": "disputes",
+      "schema": "public",
+      "columns": {
+        "booking_id": {
+          "name": "booking_id",
+          "type": "uuid",
+          "unsigned": false,
+          "autoincrement": false,
+          "primary": false,
+          "nullable": false,
+          "unique": true,
+          "length": null,
+          "precision": null,
+          "scale": null,
+          "default": null,
+          "comment": null,
+          "collation": null,
+          "enumItems": [],
+          "mappedType": "uuid"
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamptz(6)",
+          "unsigned": false,
+          "autoincrement": false,
+          "primary": false,
+          "nullable": false,
+          "unique": false,
+          "length": 6,
+          "precision": null,
+          "scale": null,
+          "default": null,
+          "comment": null,
+          "collation": null,
+          "enumItems": [],
+          "mappedType": "datetime"
+        },
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "unsigned": false,
+          "autoincrement": false,
+          "primary": true,
+          "nullable": false,
+          "unique": false,
+          "length": null,
+          "precision": null,
+          "scale": null,
+          "default": null,
+          "comment": null,
+          "collation": null,
+          "enumItems": [],
+          "mappedType": "uuid"
+        },
+        "outcome": {
+          "name": "outcome",
+          "type": "text",
+          "unsigned": false,
+          "autoincrement": false,
+          "primary": false,
+          "nullable": true,
+          "unique": false,
+          "length": null,
+          "precision": null,
+          "scale": null,
+          "default": null,
+          "comment": null,
+          "collation": null,
+          "enumItems": [
+            "no_refund",
+            "manual_refund"
+          ],
+          "mappedType": "enum"
+        },
+        "outcome_note": {
+          "name": "outcome_note",
+          "type": "text",
+          "unsigned": false,
+          "autoincrement": false,
+          "primary": false,
+          "nullable": true,
+          "unique": false,
+          "length": null,
+          "precision": null,
+          "scale": null,
+          "default": null,
+          "comment": null,
+          "collation": null,
+          "enumItems": [],
+          "mappedType": "text"
+        },
+        "raised_by_id": {
+          "name": "raised_by_id",
+          "type": "uuid",
+          "unsigned": false,
+          "autoincrement": false,
+          "primary": false,
+          "nullable": false,
+          "unique": false,
+          "length": null,
+          "precision": null,
+          "scale": null,
+          "default": null,
+          "comment": null,
+          "collation": null,
+          "enumItems": [],
+          "mappedType": "uuid"
+        },
+        "reason": {
+          "name": "reason",
+          "type": "text",
+          "unsigned": false,
+          "autoincrement": false,
+          "primary": false,
+          "nullable": false,
+          "unique": false,
+          "length": null,
+          "precision": null,
+          "scale": null,
+          "default": null,
+          "comment": null,
+          "collation": null,
+          "enumItems": [],
+          "mappedType": "text"
+        },
+        "resolved_at": {
+          "name": "resolved_at",
+          "type": "timestamptz(6)",
+          "unsigned": false,
+          "autoincrement": false,
+          "primary": false,
+          "nullable": true,
+          "unique": false,
+          "length": 6,
+          "precision": null,
+          "scale": null,
+          "default": null,
+          "comment": null,
+          "collation": null,
+          "enumItems": [],
+          "mappedType": "datetime"
+        },
+        "resolved_by_id": {
+          "name": "resolved_by_id",
+          "type": "uuid",
+          "unsigned": false,
+          "autoincrement": false,
+          "primary": false,
+          "nullable": true,
+          "unique": false,
+          "length": null,
+          "precision": null,
+          "scale": null,
+          "default": null,
+          "comment": null,
+          "collation": null,
+          "enumItems": [],
+          "mappedType": "uuid"
+        },
+        "status": {
+          "name": "status",
+          "type": "text",
+          "unsigned": false,
+          "autoincrement": false,
+          "primary": false,
+          "nullable": false,
+          "unique": false,
+          "length": null,
+          "precision": null,
+          "scale": null,
+          "default": "'open'",
+          "comment": null,
+          "collation": null,
+          "enumItems": [
+            "open",
+            "resolved"
+          ],
+          "mappedType": "enum"
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamptz(6)",
+          "unsigned": false,
+          "autoincrement": false,
+          "primary": false,
+          "nullable": false,
+          "unique": false,
+          "length": 6,
+          "precision": null,
+          "scale": null,
+          "default": null,
+          "comment": null,
+          "collation": null,
+          "enumItems": [],
+          "mappedType": "datetime"
+        }
+      },
+      "indexes": [
+        {
+          "columnNames": [
+            "booking_id"
+          ],
+          "composite": false,
+          "constraint": false,
+          "keyName": "disputes_open_booking_unique",
+          "primary": false,
+          "unique": true,
+          "where": "\"status\" = 'open'"
+        },
+        {
+          "columnNames": [
+            "id"
+          ],
+          "composite": false,
+          "constraint": true,
+          "keyName": "disputes_pkey",
+          "primary": true,
+          "unique": true
+        }
+      ],
+      "checks": [
+        {
+          "name": "disputes_outcome_check",
+          "expression": "\"outcome\" in ('no_refund', 'manual_refund')",
+          "definition": "check (\"outcome\" in ('no_refund', 'manual_refund'))",
+          "columnName": "outcome"
+        },
+        {
+          "name": "disputes_resolution_complete",
+          "expression": "(\"status\" = 'resolved') = (\"outcome\" is not null) and (\"status\" = 'resolved') = (\"outcome_note\" is not null) and (\"status\" = 'resolved') = (\"resolved_by_id\" is not null) and (\"status\" = 'resolved') = (\"resolved_at\" is not null)",
+          "definition": "check ((\"status\" = 'resolved') = (\"outcome\" is not null) and (\"status\" = 'resolved') = (\"outcome_note\" is not null) and (\"status\" = 'resolved') = (\"resolved_by_id\" is not null) and (\"status\" = 'resolved') = (\"resolved_at\" is not null))"
+        },
+        {
+          "name": "disputes_status_check",
+          "expression": "\"status\" in ('open', 'resolved')",
+          "definition": "check (\"status\" in ('open', 'resolved'))",
+          "columnName": "status"
+        }
+      ],
+      "triggers": [],
+      "foreignKeys": {
+        "disputes_booking_id_foreign": {
+          "columnNames": [
+            "booking_id"
+          ],
+          "constraintName": "disputes_booking_id_foreign",
+          "localTableName": "public.disputes",
+          "referencedColumnNames": [
+            "id"
+          ],
+          "referencedTableName": "public.bookings",
+          "deleteRule": "restrict"
+        },
+        "disputes_raised_by_id_foreign": {
+          "columnNames": [
+            "raised_by_id"
+          ],
+          "constraintName": "disputes_raised_by_id_foreign",
+          "localTableName": "public.disputes",
+          "referencedColumnNames": [
+            "id"
+          ],
+          "referencedTableName": "public.users",
+          "deleteRule": "restrict"
+        },
+        "disputes_resolved_by_id_foreign": {
+          "columnNames": [
+            "resolved_by_id"
+          ],
+          "constraintName": "disputes_resolved_by_id_foreign",
+          "localTableName": "public.disputes",
+          "referencedColumnNames": [
+            "id"
+          ],
+          "referencedTableName": "public.users",
+          "deleteRule": "restrict"
+        }
+      },
+      "comment": null
+    },
+    {
       "name": "invitations",
       "schema": "public",
       "columns": {
@@ -1449,7 +1730,8 @@
             "answer_posted",
             "note_awaiting_approval",
             "note_approved",
-            "note_declined"
+            "note_declined",
+            "dispute_resolved"
           ],
           "mappedType": "enum"
         },
@@ -1531,8 +1813,8 @@
       "checks": [
         {
           "name": "notifications_kind_check",
-          "expression": "\"kind\" in ('booking_confirmed', 'booking_cancelled', 'payout_held', 'answer_posted', 'note_awaiting_approval', 'note_approved', 'note_declined')",
-          "definition": "check (\"kind\" in ('booking_confirmed', 'booking_cancelled', 'payout_held', 'answer_posted', 'note_awaiting_approval', 'note_approved', 'note_declined'))",
+          "expression": "\"kind\" in ('booking_confirmed', 'booking_cancelled', 'payout_held', 'answer_posted', 'note_awaiting_approval', 'note_approved', 'note_declined', 'dispute_resolved')",
+          "definition": "check (\"kind\" in ('booking_confirmed', 'booking_cancelled', 'payout_held', 'answer_posted', 'note_awaiting_approval', 'note_approved', 'note_declined', 'dispute_resolved'))",
           "columnName": "kind"
         }
       ],
