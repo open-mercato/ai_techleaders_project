@@ -64,6 +64,12 @@ export interface CrudFormProps<T> {
   onSubmittingChange?: (submitting: boolean) => void;
   /** Field errors returned by a related transition, such as publishing this resource. */
   externalFieldErrors?: FieldErrors;
+  /**
+   * Values submitted with every request but never rendered as a field — the id of the
+   * resource the form acts on, when the API takes it in the body. Validated by the same
+   * schema as the fields; a field of the same name wins.
+   */
+  fixedValues?: Record<string, unknown>;
 }
 
 function flattenZodError(error: z.ZodError): FieldErrors {
@@ -184,6 +190,7 @@ export function CrudForm<T>({
   onCancel,
   onSubmittingChange,
   externalFieldErrors,
+  fixedValues,
 }: CrudFormProps<T>) {
   const formId = useId();
   const formRef = useRef<HTMLFormElement>(null);
@@ -232,7 +239,7 @@ export function CrudForm<T>({
     if (pending.current) return;
     setFormError(null);
     // Coerce empty number inputs to undefined so the schema's own rules apply.
-    const candidate: Record<string, unknown> = {};
+    const candidate: Record<string, unknown> = { ...fixedValues };
     for (const field of fields) {
       const raw = values[field.name];
       candidate[field.name] =
@@ -272,7 +279,7 @@ export function CrudForm<T>({
       setSubmitting(false);
       onSubmittingChange?.(false);
     }
-  }, [endpoint, fields, method, onSuccess, onSubmittingChange, schema, values]);
+  }, [endpoint, fields, fixedValues, method, onSuccess, onSubmittingChange, schema, values]);
 
   const onKeyDown = useCallback(
     (event: KeyboardEvent<HTMLFormElement>) => {

@@ -122,6 +122,22 @@ describe('CrudForm', () => {
     expect(document.activeElement).toBe(input('Email'));
   });
 
+  it('submits fixed values with the fields, validated by the same schema, without rendering them', async () => {
+    const schema = z.object({ name: z.string().min(1), resourceId: z.string().min(1) });
+    render(<CrudForm schema={schema} fields={textFields} endpoint="/api/things" fixedValues={{ resourceId: 'r-1' }} />);
+    expect(screen.queryByLabelText(/resourceId/)).toBeNull();
+    fireEvent.change(input('Name'), { target: { value: 'Ada' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    await waitFor(() => expect(request).toHaveBeenCalledWith('/api/things', { method: 'POST', body: { name: 'Ada', resourceId: 'r-1' } }));
+  });
+
+  it('lets a rendered field win over a fixed value of the same name', async () => {
+    render(<CrudForm schema={textSchema} fields={textFields} endpoint="/api/things" fixedValues={{ name: 'fixed' }} />);
+    fireEvent.change(input('Name'), { target: { value: 'typed' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    await waitFor(() => expect(request).toHaveBeenCalledWith('/api/things', { method: 'POST', body: { name: 'typed' } }));
+  });
+
   it('focuses a root validation alert when there is no invalid field', () => {
     render(<CrudForm schema={textSchema.refine(() => false, 'These settings conflict.')} fields={textFields} endpoint="/api/profile" />);
     fireEvent.click(screen.getByRole('button', { name: 'Save' }));

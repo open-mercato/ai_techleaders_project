@@ -108,6 +108,7 @@ export default defineConfig({
         'packages/app/src/app/page.tsx',
         'packages/app/src/app/sessions/\\[bookingId\\]/answer-panel.tsx',
         'packages/app/src/app/sessions/\\[bookingId\\]/note-panel.tsx',
+        'packages/app/src/app/sessions/\\[bookingId\\]/dispute-panel.tsx',
         'packages/app/src/app/sessions/\\[bookingId\\]/layout.tsx',
         'packages/app/src/app/sessions/\\[bookingId\\]/page.tsx',
         'packages/app/src/app/sessions/\\[bookingId\\]/session-screen.tsx',

@@ -20,6 +20,7 @@ import Link from 'next/link';
 import { useState } from 'react';
 import { useViewerTimeZone } from '../../../components/sessions-list';
 import { AnswerPanel } from './answer-panel';
+import { DisputePanel } from './dispute-panel';
 import { NotePanel } from './note-panel';
 
 /**
@@ -287,5 +288,6 @@ export function SessionScreen({ bookingId, backHref }: SessionScreenProps) {
       timeZone={timeZone}
       pollMs={SETTLING_POLL_MS}
     />
+    <DisputePanel bookingId={view.bookingId} windowState={view.window.state} timeZone={timeZone} />
   </div>;
 }
