@@ -592,3 +592,57 @@ describe('public mentor list', () => {
     await expect(service.listPublished()).rejects.toThrow(ServiceUnavailableError);
   });
 });
+
+describe('MentorProfileService.listOutOfBounds (E05-S02)', () => {
+  const bounds = SETTINGS;
+  const OPERATOR: Session = { userId: 'operator-1', roles: ['operator'] };
+
+  it('requires a signed-in operator', async () => {
+    await expect(makeHarness(null).service.listOutOfBounds(bounds)).rejects.toMatchObject({ status: 401 });
+    await expect(makeHarness().service.listOutOfBounds(bounds)).rejects.toMatchObject({ status: 403 });
+  });
+
+  it('asks for any price outside either bound and names which price is out', async () => {
+    const h = makeHarness(OPERATOR);
+    const rows = [
+      profile({ id: 'low-25', slug: 'low', price25Cents: bounds.priceBounds.p25.minCents - 1, price50Cents: 20_000 }),
+      profile({ id: 'high-50', slug: null, price25Cents: null, price50Cents: bounds.priceBounds.p50.maxCents + 1 }),
+      profile({ id: 'both', slug: 'both', price25Cents: bounds.priceBounds.p25.maxCents + 1, price50Cents: 1 }),
+      // At the edges: inside, so a stale row from the query would still not be flagged.
+      profile({ id: 'edge', slug: 'edge', price25Cents: bounds.priceBounds.p25.minCents, price50Cents: bounds.priceBounds.p50.maxCents }),
+    ];
+    (h.em as unknown as { find: unknown }).find = vi.fn(async () => rows);
+
+    const flagged = await h.service.listOutOfBounds(bounds);
+
+    expect(flagged.map((row) => [row.id, row.outOfBounds])).toEqual([
+      ['low-25', ['25']],
+      ['high-50', ['50']],
+      ['both', ['25', '50']],
+      ['edge', []],
+    ]);
+    expect(flagged[1]).toMatchObject({ slug: null, price25Cents: null, displayName: expect.any(String) });
+    expect((h.em as unknown as { find: ReturnType<typeof vi.fn> }).find).toHaveBeenCalledWith(
+      expect.anything(),
+      {
+        $or: [
+          { price25Cents: { $lt: bounds.priceBounds.p25.minCents } },
+          { price25Cents: { $gt: bounds.priceBounds.p25.maxCents } },
+          { price50Cents: { $lt: bounds.priceBounds.p50.minCents } },
+          { price50Cents: { $gt: bounds.priceBounds.p50.maxCents } },
+        ],
+      },
+      { populate: ['user'], orderBy: { id: 'asc' } },
+    );
+  });
+
+  it('treats a missing price as unset rather than out of bounds', async () => {
+    const h = makeHarness(OPERATOR);
+    (h.em as unknown as { find: unknown }).find = vi.fn(async () => [
+      profile({ id: 'unset', price25Cents: undefined, price50Cents: undefined, slug: undefined }),
+    ]);
+    await expect(h.service.listOutOfBounds(bounds)).resolves.toEqual([
+      expect.objectContaining({ id: 'unset', slug: null, price25Cents: null, price50Cents: null, outOfBounds: [] }),
+    ]);
+  });
+});

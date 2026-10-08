@@ -76,6 +76,7 @@ export {
   toPublicDto,
   type MentorListingDto,
   type MentorProfileOwnerDto,
+  type OutOfBoundsMentorDto,
   type MentorProfilePublicDto,
   type MentorPricesDto,
 } from './services/mentors/mentor-profile.service';
