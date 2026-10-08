@@ -7,3 +7,8 @@
 - External skill URLs: none
 - Decision: child-task dispatch for S02/S03 was refused by the cockpit ("unknown project"), so the stories run sequentially in this session.
 - Decision: every Step is `inline` — the steps share one service and its context; executor briefing would cost more than it saves.
+
+## 2026-10-08T12:26:36Z — checkpoint 1 (Steps 1.1–1.3)
+- typecheck, lint, full unit coverage gate green (2682 tests). DB migration + concurrency proven only by CI (no Docker here).
+- Decision: script `create` retirement moved into 1.1 and `invitationsStopped` into 1.2 — each needed by the commit that made the old path stop compiling. Tasks titles unchanged.
+- Decision: a published-in-time row counts as decided for D18 (it can no longer change the count) — consistent with the spec's "no row can still change the outcome".
