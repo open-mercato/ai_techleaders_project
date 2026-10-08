@@ -14,7 +14,7 @@
 | 1 | 1.2 | `DisputeService`, validators, `TextSessionService.getForOperator`, event + notifications | inline | done | 0e289f0 |
 | 2 | 2.1 | Routes: `/api/disputes` and `/api/operator/disputes[/[id][/resolve]]` | inline | done | d4c4ed1 |
 | 2 | 2.2 | `CrudForm` `fixedValues` + dispute panel on `/sessions/[bookingId]` | inline | done | 7b97111 |
-| 2 | 2.3 | `/admin/disputes` list, detail with transcript and resolve form, nav link, notification copy | inline | todo | — |
+| 2 | 2.3 | `/admin/disputes` list, detail with transcript and resolve form, nav link, notification copy | inline | done | 9555d16 |
 | 2 | 2.4 | Integration scenario | inline | todo | — |
 | 2 | 2.5 | Docs: `BACKWARD_COMPATIBILITY.md` (§1, §3, §6, operator transcript read) | inline | todo | — |
 
