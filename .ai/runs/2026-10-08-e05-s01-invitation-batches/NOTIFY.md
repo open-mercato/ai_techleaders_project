@@ -12,3 +12,7 @@
 - typecheck, lint, full unit coverage gate green (2682 tests). DB migration + concurrency proven only by CI (no Docker here).
 - Decision: script `create` retirement moved into 1.1 and `invitationsStopped` into 1.2 — each needed by the commit that made the old path stop compiling. Tasks titles unchanged.
 - Decision: a published-in-time row counts as decided for D18 (it can no longer change the count) — consistent with the spec's "no row can still change the outcome".
+
+## 2026-10-08T12:43:31Z — final gate
+- Full gate green after `3.1-review-fix`. Real PostgreSQL 17 via embedded-postgres replaced the missing Docker for migrations, drift check and the concurrency tests; an API smoke run found the `openBatch` empty-where defect (`1.2-review-fix`).
+- Browser integration suite deferred to CI (no Chrome).
