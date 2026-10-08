@@ -17,7 +17,7 @@
 | 2 | 2.3 | `/admin/disputes` list, detail with transcript and resolve form, nav link, notification copy | inline | done | 615095e |
 | 2 | 2.4 | Integration scenario | inline | done | f5003a7 |
 | 2 | 2.5 | Docs: `BACKWARD_COMPATIBILITY.md` (§1, §3, §6, operator transcript read) | inline | done | 56a1582 |
-| 2 | 2.3-review-fix | Review: unrendered-key errors shown, reload after a 409, operator dispute history, reason shown to parties, doc comments | inline | done | 3720154 |
+| 2 | 2.3-review-fix | Review: unrendered-key errors shown, reload after a 409, operator dispute history, reason shown to parties, doc comments | inline | done | e4be67b |
 
 ## Goal
 

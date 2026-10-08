@@ -44,6 +44,7 @@ async function call(method: string, path: string, cookie: string, body?: unknown
   check('both parties notified', notes.length === 2, notes);
   const [money] = await q("select refund_status from bookings where id=$1", [ended.id]); check('no money moved', money.refund_status === 'none', money);
   r = await call('POST', '/api/disputes', mentor, { bookingId: ended.id, reason: 'A new concern after the outcome.' }); check('new dispute after resolution', r.status === 200, r.json);
+  { const again = await call('GET', `/api/operator/disputes/${r.json.data.id}`, op); check('history shows the resolved one', again.json.data.history.length === 1 && again.json.data.history[0].outcome === 'manual_refund', again.json?.data?.history); }
   for (const [p, c] of [['/admin/disputes', op], [`/admin/disputes/${disputeId}`, op], [`/sessions/${ended.id}`, mentee]] as const) { r = await call('GET', p, c); check(`page ${p} 200`, r.status === 200, r.status); }
   r = await call('GET', '/admin/disputes', mentor); check('mentor page redirected', r.status >= 300 && r.status < 400, r.status);
   const noCsrf = await fetch(base + '/api/disputes', { method: 'POST', headers: { cookie: mentee, 'content-type': 'application/json' }, body: '{}' }); check('POST without CSRF 403', noCsrf.status === 403, noCsrf.status);

@@ -13,3 +13,7 @@
 
 ## 2026-10-08T13:38:15Z — final gate
 - Full gate green (2730 tests, build). Browser suite deferred to CI.
+
+## 2026-10-08T13:46:14Z — review and run end
+- Independent review: APPROVE with 5 minors + nits → fixed in `2.3-review-fix` (CrudForm unrendered-key errors + onError, reload after 409, operator dispute history, reason shown to parties, doc comments). Smoke 27/27 after the fix.
+- Run complete; PR #94 flipped to ready.
