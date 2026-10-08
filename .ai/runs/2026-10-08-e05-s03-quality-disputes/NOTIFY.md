@@ -7,3 +7,6 @@
 - External skill URLs: none
 - Decision: `CrudForm` gains an additive `fixedValues` prop so the raise form can post the spec's `{ bookingId, reason }` body without a rendered booking field.
 - Decision: a notification kind `dispute_resolved` (CHECK widened in the same migration) carries the "both parties are notified" criterion.
+
+## 2026-10-08T13:34:15Z — checkpoint 1 (Steps 1.1–2.3)
+- Gate green (2730 tests); migration/constraints and drift on embedded PostgreSQL 17; API smoke 26/26 incl. zero money movement. Browser checks deferred to CI (no Chrome).

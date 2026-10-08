@@ -1,0 +1,26 @@
+PASS no dispute yet 
+PASS missing param 400 
+PASS before start 409 
+PASS non-party 403 
+PASS cancelled booking 409 
+PASS mentee raises 
+PASS second open 409 
+PASS mentor sees open dispute 
+PASS mentee list 403 
+PASS operator list 
+PASS operator detail with transcript 
+PASS mentor detail 403 
+PASS unknown dispute 404 
+PASS mentor resolve 403 
+PASS bad outcome 422 
+PASS operator resolves 
+PASS second resolve 409, unchanged 
+PASS mentee sees outcome 
+PASS both parties notified 
+PASS no money moved 
+PASS new dispute after resolution 
+PASS page /admin/disputes 200 
+PASS page /admin/disputes/<id> 200 
+PASS page /sessions/<id> 200 
+PASS mentor page redirected 
+PASS POST without CSRF 403 

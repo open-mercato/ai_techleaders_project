@@ -1,16 +1,16 @@
 # Handoff — 2026-10-08-e05-s03-quality-disputes
 
-**Last updated:** 2026-10-08T13:20:28Z
+**Last updated:** 2026-10-08T13:34:15Z
 **Branch:** feat/e05-s03-quality-disputes
-**PR:** not yet opened
-**Current phase/step:** Phase 1 Step 1.1
-**Last commit:** — (run folder only)
+**PR:** https://github.com/open-mercato/ai_techleaders_project/pull/94 (draft)
+**Current phase/step:** Phase 2 Step 2.4
+**Last commit:** 615095e — feat(disputes): the /admin/disputes list and resolve screens
 
 ## What just happened
-- Plan drafted for story E05-S03 of `.ai/specs/2026-10-06-operator.md`.
+- Steps 1.1–2.3 landed; checkpoint 1 green (gate, PostgreSQL 17, API smoke 26/26).
 
 ## Next concrete action
-- Step 1.1: `Dispute` entity and migration.
+- Step 2.4: integration scenario TC-DISPUTE-001.
 
 ## Blockers / open questions
 - none

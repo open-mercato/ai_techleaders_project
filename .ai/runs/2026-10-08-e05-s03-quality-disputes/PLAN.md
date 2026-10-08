@@ -10,11 +10,11 @@
 
 | Phase | Step | Title | Exec | Status | Commit |
 |-------|------|-------|------|--------|--------|
-| 1 | 1.1 | `Dispute` entity, migration `disputes` (+ `dispute_resolved` notification kind), fixtures delete disputes first | inline | done | deff370 |
-| 1 | 1.2 | `DisputeService`, validators, `TextSessionService.getForOperator`, event + notifications | inline | done | 0e289f0 |
-| 2 | 2.1 | Routes: `/api/disputes` and `/api/operator/disputes[/[id][/resolve]]` | inline | done | d4c4ed1 |
-| 2 | 2.2 | `CrudForm` `fixedValues` + dispute panel on `/sessions/[bookingId]` | inline | done | 7b97111 |
-| 2 | 2.3 | `/admin/disputes` list, detail with transcript and resolve form, nav link, notification copy | inline | done | 9555d16 |
+| 1 | 1.1 | `Dispute` entity, migration `disputes` (+ `dispute_resolved` notification kind), fixtures delete disputes first | inline | done | 67eec6b |
+| 1 | 1.2 | `DisputeService`, validators, `TextSessionService.getForOperator`, event + notifications | inline | done | 7daa025 |
+| 2 | 2.1 | Routes: `/api/disputes` and `/api/operator/disputes[/[id][/resolve]]` | inline | done | c9cf62b |
+| 2 | 2.2 | `CrudForm` `fixedValues` + dispute panel on `/sessions/[bookingId]` | inline | done | c73e448 |
+| 2 | 2.3 | `/admin/disputes` list, detail with transcript and resolve form, nav link, notification copy | inline | done | 615095e |
 | 2 | 2.4 | Integration scenario | inline | todo | — |
 | 2 | 2.5 | Docs: `BACKWARD_COMPATIBILITY.md` (§1, §3, §6, operator transcript read) | inline | todo | — |
 
