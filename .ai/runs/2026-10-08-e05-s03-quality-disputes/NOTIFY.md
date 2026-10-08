@@ -17,3 +17,7 @@
 ## 2026-10-08T13:46:14Z — review and run end
 - Independent review: APPROVE with 5 minors + nits → fixed in `2.3-review-fix` (CrudForm unrendered-key errors + onError, reload after 409, operator dispute history, reason shown to parties, doc comments). Smoke 27/27 after the fix.
 - Run complete; PR #94 flipped to ready.
+
+## 2026-10-08T13:57:26Z — CI blocker found and fixed
+- CI run 37787010053 failed Integration: 4 existing scenarios assert no textbox on the mentee's session screen; the dispute panel's raise textarea broke them. TC-DISPUTE-001 also timed out after a row-link click that navigated nowhere.
+- Fixed in `2.2-review-fix` (`d28e243`): form collapsed behind "Raise a dispute"; scenario opens the detail by address. Gate re-run green (2737 tests, build). Lesson added.

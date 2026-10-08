@@ -1,10 +1,10 @@
 # Handoff — 2026-10-08-e05-s03-quality-disputes
 
-**Last updated:** 2026-10-08T13:46:14Z
+**Last updated:** 2026-10-08T13:57:26Z
 **Branch:** feat/e05-s03-quality-disputes
 **PR:** https://github.com/open-mercato/ai_techleaders_project/pull/94 (ready, `merge-queue`, `needs-qa`)
 **Current phase/step:** complete — every Tasks row `done`
-**Last commit:** e4be67b — fix(disputes): show stale-race and hidden errors, and the dispute history
+**Last commit:** d28e243 — fix(disputes): keep the raise form collapsed on the session screen
 
 ## What just happened
 - All steps landed; final gate green; review approved and its minors fixed in `2.3-review-fix`.

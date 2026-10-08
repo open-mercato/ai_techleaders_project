@@ -18,7 +18,7 @@
 | 2 | 2.4 | Integration scenario | inline | done | f5003a7 |
 | 2 | 2.5 | Docs: `BACKWARD_COMPATIBILITY.md` (§1, §3, §6, operator transcript read) | inline | done | 56a1582 |
 | 2 | 2.3-review-fix | Review: unrendered-key errors shown, reload after a 409, operator dispute history, reason shown to parties, doc comments | inline | done | e4be67b |
-| 2 | 2.2-review-fix | CI: raise form collapsed behind a button (session screens assert no textbox), scenario opens the detail by address | inline | done | 48c0aa4 |
+| 2 | 2.2-review-fix | CI: raise form collapsed behind a button (session screens assert no textbox), scenario opens the detail by address | inline | done | d28e243 |
 
 ## Goal
 
