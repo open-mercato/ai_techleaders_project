@@ -108,6 +108,22 @@ describe('SettingsClient', () => {
     await waitFor(() => expect(reload).toHaveBeenCalledOnce());
   });
 
+  it('retracts "Settings saved." when the next save is refused', async () => {
+    const ok = new Response(JSON.stringify({ ok: true, data: VIEW }), { status: 200, headers: { 'content-type': 'application/json' } });
+    const refused = new Response(
+      JSON.stringify({ ok: false, error: { code: 'forbidden', message: 'You do not have access.' } }),
+      { status: 403, headers: { 'content-type': 'application/json' } },
+    );
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValueOnce(ok).mockResolvedValueOnce(refused));
+    render(<SettingsClient />);
+    fireEvent.click(screen.getByRole('button', { name: 'Save settings' }));
+    expect(await screen.findByText('Settings saved.')).toBeTruthy();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Save settings' }));
+    expect(await screen.findByText('You do not have access.')).toBeTruthy();
+    expect(screen.queryByText('Settings saved.')).toBeNull();
+  });
+
   it('refuses an inverted bound in the browser before any request', async () => {
     const fetch = vi.fn();
     vi.stubGlobal('fetch', fetch);

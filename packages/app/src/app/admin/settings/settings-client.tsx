@@ -111,6 +111,11 @@ export function SettingsClient() {
               feePercent: String(settings.feePercent),
             }}
             submitLabel="Save settings"
+            onSubmittingChange={(submitting) => {
+              // A new attempt retracts the last success, so a later refusal never sits
+              // beside a stale "saved".
+              if (submitting) setSaved(false);
+            }}
             onSuccess={() => {
               setSaved(true);
               resource.reload();

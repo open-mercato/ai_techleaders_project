@@ -213,10 +213,12 @@ API between packages. `npm run typecheck` is the consumer check.
 
   `PlatformSettingsService` with `PlatformSettings` and
   `PLATFORM_SETTINGS_UNAVAILABLE_MESSAGE` is additive on both `.` and `./services`.
-  `get()` returns the resolved PLN policy and `boundsFor('25' | '50')` returns the
-  matching inclusive integer-cent bounds. Its `platformSettingsService` cradle key is
-  process-singleton and fails closed with the standard 503 code if resolved policy is
-  missing, unsupported, malformed or internally inconsistent.
+  Since E05-S02 `get()`, `boundsFor('25' | '50')` and `splitFor()` are **async** (they read the
+  `platform_settings` row), the constructor takes `{ em, session }` instead of `{ env }`, and the
+  `platformSettingsService` cradle key is **request-scoped** with a per-scope memo; every
+  in-repo consumer was updated in the same PR. It adds operator-only `details()` and
+  `update()`, `PlatformSettingsDetails`, and `platformSettingsUpdateSchema`. It still fails
+  closed with the standard 503 code when the row is missing, unreadable, or inconsistent.
 
   `MentorProfileService.updatePrices` and `MentorPricesDto`, `mentorOfferReady`,
   `mentorPricesUpdateSchema` with `MentorPricesUpdateInput`, and `exactMajorDecimalString`
