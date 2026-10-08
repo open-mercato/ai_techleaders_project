@@ -13,7 +13,7 @@
 | 1 | 1.1 | `InvitationBatch` entity, `Invitation.batch` FK, migration `invitation-batches` | inline | done | 232b265 |
 | 1 | 1.2 | `openBatch` / `createInBatch` (cap, lock, stop check, best-effort mail) + script `create` retirement | inline | done | 0a941a8 |
 | 1 | 1.3 | `report` and `invitationsStopped` (D18 rule) | inline | done | 561129e |
-| 2 | 2.1 | `invitation-create.schema.ts` + operator invitation routes | inline | todo | — |
+| 2 | 2.1 | `invitation-create.schema.ts` + operator invitation routes | inline | done | aef2602 |
 | 3 | 3.1 | `/admin/invitations` page + client panel, nav link `Invitations` | inline | todo | — |
 | 3 | 3.2 | Integration scenario + integration fixture updates | inline | todo | — |
 | 3 | 3.3 | Docs: README script line, `BACKWARD_COMPATIBILITY.md` notes | inline | todo | — |
