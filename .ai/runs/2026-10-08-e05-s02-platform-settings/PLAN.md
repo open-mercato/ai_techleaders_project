@@ -14,7 +14,7 @@
 | 1 | 1.2 | Row-backed async `PlatformSettingsService` (`get`, `update`, `details`) + update schema + every consumer awaited | inline | done | 1645c0a |
 | 1 | 1.3 | `MentorProfileService.listOutOfBounds` | inline | done | 6dceb3b |
 | 2 | 2.1 | `GET`/`PUT /api/operator/settings` | inline | done | ea67cfe |
-| 2 | 2.2 | `/admin/settings` page + client, nav link `Settings` | inline | todo | — |
+| 2 | 2.2 | `/admin/settings` page + client, nav link `Settings` | inline | done | a941ca9 |
 | 2 | 2.3 | Integration scenario + migration integration check | inline | todo | — |
 | 2 | 2.4 | Docs: `BACKWARD_COMPATIBILITY.md` §3/§4, `docs/DEVELOPMENT.md` | inline | todo | — |
 

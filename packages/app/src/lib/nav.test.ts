@@ -39,11 +39,12 @@ describe('navLinksFor', () => {
     ]);
   });
 
-  it('gives an operator the dashboard, the users list and the decline counts', () => {
+  it('gives an operator the dashboard, the users list, the decline counts and settings', () => {
     expect(navLinksFor(['operator'])).toEqual([
       { href: '/admin', label: 'Dashboard' },
       { href: '/admin/users', label: 'Users' },
       { href: '/admin/session-notes', label: 'Session notes' },
+      { href: '/admin/settings', label: 'Settings' },
     ]);
   });
 
@@ -58,6 +59,7 @@ describe('navLinksFor', () => {
       '/admin',
       '/admin/users',
       '/admin/session-notes',
+      '/admin/settings',
       '/mentor',
       '/mentor/profile',
       '/mentor/prices',
@@ -72,6 +74,7 @@ describe('navLinksFor', () => {
       '/admin',
       '/admin/users',
       '/admin/session-notes',
+      '/admin/settings',
       '/mentor',
       '/mentor/profile',
       '/mentor/prices',
@@ -109,7 +112,7 @@ describe('navLinksFor', () => {
 
   it('exposes no route that would grant a role, for any combination of roles (R07)', () => {
     const permitted = [
-      '/admin', '/admin/users', '/admin/session-notes',
+      '/admin', '/admin/users', '/admin/session-notes', '/admin/settings',
       '/mentor', '/mentor/profile', '/mentor/prices', '/mentor/slots', '/mentor/sessions', '/mentor/payouts',
       '/home',
     ];

@@ -109,6 +109,8 @@ export default defineConfig({
         'packages/app/src/app/sessions/\\[bookingId\\]/session-screen.tsx',
         'packages/app/src/app/mentors/mentors-directory.tsx',
         'packages/app/src/app/admin/layout.tsx',
+        'packages/app/src/app/admin/settings/page.tsx',
+        'packages/app/src/app/admin/settings/settings-client.tsx',
         'packages/app/src/app/admin/page.tsx',
         'packages/app/src/app/admin/run-payouts.tsx',
         'packages/app/src/app/admin/session-metrics.tsx',
