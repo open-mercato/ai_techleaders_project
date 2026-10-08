@@ -25,7 +25,7 @@
 
 ## API smoke (built app, `npm run start`, integration env, mock identity/log mailer)
 
-28/28 checks pass — `final-gate-artifacts/api-smoke-output.txt`, script `api-smoke.ts`: open batch 1, create (case-normalised), duplicate/already-mentor 409, 422 field errors, report, 400/404, CSRF 403, mentor 403 on all four routes + page redirect, anonymous 401, 20-seat cap with revoked rows keeping seats, open batch 2, D18 stop engages and refuses create + open, `resumed_at` lifts it. Route logs carry ids only (no `/invitation/` link). The first smoke run found the `openBatch` empty-`where` defect → `1.2-review-fix`.
+30/30 checks pass (after `1.3-review-fix`; first run 28/28) — `final-gate-artifacts/api-smoke-output.txt`, script `api-smoke.ts.txt`: open batch 1, create (case-normalised), duplicate/already-mentor 409, 422 field errors, report, 400/404, CSRF 403, mentor 403 on all four routes + page redirect, anonymous 401, 20-seat cap with revoked rows keeping seats, open batch 2, D18 stop engages and refuses create + open, `resumed_at` lifts it. Route logs carry ids only (no `/invitation/` link). The first smoke run found the `openBatch` empty-`where` defect → `1.2-review-fix`.
 
 ## Integration suite (browser)
 

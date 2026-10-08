@@ -22,6 +22,8 @@ async function call(method: string, path: string, cookie: string, body?: unknown
   r = await call('POST', '/api/operator/invitation-batches', op);
   check('open batch 1', r.status === 200 && r.json.data.number === 1, r.json);
   const b1 = r.json.data.id;
+  { const again = await call('POST', '/api/operator/invitation-batches', op);
+    check('open refused while batch 1 has seats', again.status === 409 && /still has free places/.test(again.json.error.message), again.json); }
   r = await call('POST', '/api/operator/invitations', op, { batchId: b1, email: 'Smoke@DevMentor.Test', stackTags: ['React'] });
   check('create invitation', r.status === 200 && r.json.data.emailSent === true && /\/invitation\//.test(r.json.data.link) && r.json.data.email === 'smoke@devmentor.test', r.json);
   r = await call('POST', '/api/operator/invitations', op, { batchId: b1, email: 'smoke@devmentor.test', stackTags: ['React'] });
@@ -60,6 +62,8 @@ async function call(method: string, path: string, cookie: string, body?: unknown
   r = await call('POST', '/api/operator/invitation-batches', op);
   check('open batch 2', r.status === 200 && r.json.data.number === 2, r.json);
   const b2 = r.json.data.id;
+  r = await call('POST', '/api/operator/invitations', op, { batchId: b1, email: 'older@devmentor.test', stackTags: ['React'] });
+  check('create into an older batch refused', r.status === 409 && /newest batch, Batch 2/.test(r.json.error.message), r.json);
   // Decide batch 1 with zero publishers: every unrevoked row expires.
   await db.query("update invitations set expires_at = now() - interval '1 day' where batch_id = $1", [b1]);
   r = await call('GET', '/api/operator/invitation-batches', op);
