@@ -202,19 +202,22 @@ export class MentorProfileService {
     void session.catch(() => undefined);
   }
 
-  private settings(): PlatformSettings {
+  private async settings(): Promise<PlatformSettings> {
     if (this.platformSettingsService === undefined) {
       throw new ServiceUnavailableError(PLATFORM_SETTINGS_UNAVAILABLE_MESSAGE);
     }
     return this.platformSettingsService.get();
   }
 
-  private ownerDto(profile: IMentorProfile): MentorProfileOwnerDto {
-    return toOwnerDto(profile, this.platformSettingsService?.get());
+  private async ownerDto(profile: IMentorProfile): Promise<MentorProfileOwnerDto> {
+    return toOwnerDto(profile, await this.platformSettingsService?.get());
   }
 
-  private publicDto(profile: IMentorProfile, slots: SlotPublicDto[]): MentorProfilePublicDto {
-    return toPublicDto(profile, slots, this.platformSettingsService?.get());
+  private async publicDto(
+    profile: IMentorProfile,
+    slots: SlotPublicDto[],
+  ): Promise<MentorProfilePublicDto> {
+    return toPublicDto(profile, slots, await this.platformSettingsService?.get());
   }
 
   private async mentorSession(): Promise<Session> {
@@ -261,13 +264,13 @@ export class MentorProfileService {
         });
       }
       await tx.flush();
-      return this.ownerDto(profile);
+      return await this.ownerDto(profile);
     });
   }
 
   async updatePrices(input: MentorPricesUpdateInput): Promise<MentorProfileOwnerDto> {
     const session = await this.mentorSession();
-    const settings = this.settings();
+    const settings = await this.settings();
     const parsed = {
       price25: parseMajorAmount(input.price25),
       price50: parseMajorAmount(input.price50),
@@ -306,7 +309,9 @@ export class MentorProfileService {
         const outcome = await this.em.transactional(
           async (tx) => {
             const profile = await this.ownerProfile(tx, session.userId, true);
-            if (profile.publishedAt !== null) return { dto: this.ownerDto(profile), published: false };
+            if (profile.publishedAt !== null) {
+              return { dto: await this.ownerDto(profile), published: false };
+            }
 
             mentorPagePublishable.assert({
               publicWorkUrl: profile.publicWorkUrl ?? null,
@@ -316,7 +321,7 @@ export class MentorProfileService {
             if (profile.slug === null) profile.slug = uniqueSlug(profile.user.displayName, attempt);
             profile.publishedAt = this.clock.now();
             await tx.flush();
-            return { dto: this.ownerDto(profile), published: true };
+            return { dto: await this.ownerDto(profile), published: true };
           },
           { clear: true },
         );
@@ -341,7 +346,7 @@ export class MentorProfileService {
       const profile = await this.ownerProfile(tx, session.userId, true);
       profile.publishedAt = null;
       await tx.flush();
-      return this.ownerDto(profile);
+      return await this.ownerDto(profile);
     });
   }
 
@@ -364,7 +369,7 @@ export class MentorProfileService {
    */
   async listPublished(tag?: StackTag | null): Promise<MentorListingDto[]> {
     const now = this.clock.now();
-    const settings = this.settings();
+    const settings = await this.settings();
 
     const profiles = await this.em.find(
       MentorProfile,

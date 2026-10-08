@@ -186,6 +186,7 @@ export default defineConfig({
         'packages/core/src/validators/auth/fields.ts',
         'packages/core/src/validators/auth/login.schema.ts',
         'packages/core/src/validators/auth/register.schema.ts',
+        'packages/core/src/validators/operator/platform-settings-update.schema.ts',
         'packages/core/src/validators/mentors/mentor-profile-update.schema.ts',
         'packages/core/src/validators/mentors/mentor-prices-update.schema.ts',
         'packages/core/src/validators/availability/slot-create.schema.ts',

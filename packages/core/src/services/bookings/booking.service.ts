@@ -284,11 +284,11 @@ export class BookingService {
     return session;
   }
 
-  private currency(): string {
+  private async currency(): Promise<string> {
     if (this.platformSettingsService === undefined) {
       throw new ServiceUnavailableError(PLATFORM_SETTINGS_UNAVAILABLE_MESSAGE);
     }
-    return this.platformSettingsService.get().currency;
+    return (await this.platformSettingsService.get()).currency;
   }
 
   /**
@@ -318,7 +318,7 @@ export class BookingService {
   async start(input: BookingCreateInput): Promise<BookingDto> {
     const session = await this.menteeSession();
     const now = this.clock.now();
-    const currency = this.currency();
+    const currency = await this.currency();
     const length = String(input.lengthMinutes) as SessionLength;
 
     try {

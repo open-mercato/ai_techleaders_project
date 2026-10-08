@@ -272,8 +272,8 @@ describe('PaymentService.handleWebhookEvent', () => {
       paymentGateway: new MockPaymentGateway(),
       session: Promise.resolve(null),
       platformSettingsService: withoutSettings ? undefined : {
-        get: () => ({ ...SETTINGS, feePercent }),
-        splitFor: (priceCents: number) => {
+        get: async () => ({ ...SETTINGS, feePercent }),
+        splitFor: async (priceCents: number) => {
           const platformFeeCents = Math.round((priceCents * feePercent) / 100);
           return { platformFeeCents, mentorShareCents: priceCents - platformFeeCents };
         },

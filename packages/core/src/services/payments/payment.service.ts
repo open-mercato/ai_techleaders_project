@@ -222,8 +222,8 @@ export class PaymentService {
         if (settings === undefined) {
           throw new ServiceUnavailableError(PLATFORM_SETTINGS_UNAVAILABLE_MESSAGE);
         }
-        const split = settings.splitFor(booking.priceCents);
-        booking.feePercentApplied = settings.get().feePercent;
+        const split = await settings.splitFor(booking.priceCents);
+        booking.feePercentApplied = (await settings.get()).feePercent;
         booking.platformFeeCents = split.platformFeeCents;
         booking.mentorShareCents = split.mentorShareCents;
 

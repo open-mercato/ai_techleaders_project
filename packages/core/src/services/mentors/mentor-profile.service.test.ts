@@ -94,7 +94,7 @@ function makeHarness(
   };
   const eventBus = { emit: vi.fn(async () => undefined) };
   const slotService = { listPublic: vi.fn(async (): Promise<SlotPublicDto[]> => []) };
-  const platformSettingsService = { get: vi.fn(() => SETTINGS) };
+  const platformSettingsService = { get: vi.fn(async () => SETTINGS) };
   const service = new MentorProfileService({
     em: em as unknown as EntityManager,
     clock: { now: () => NOW },
@@ -364,7 +364,7 @@ describe('MentorProfileService owner operations', () => {
 
     const h = makeHarness(undefined, stored);
     const unavailable = new Error('policy unavailable');
-    h.platformSettingsService.get.mockImplementationOnce(() => { throw unavailable; });
+    h.platformSettingsService.get.mockRejectedValueOnce(unavailable);
     await expect(h.service.updatePrices({ price25: '90.00', price50: '180.00' })).rejects.toBe(unavailable);
     expect(stored).toMatchObject({ price25Cents: 10_000, price50Cents: 20_000 });
     expect(h.em.transactional).not.toHaveBeenCalled();
@@ -507,7 +507,7 @@ describe('public mentor list', () => {
       eventBus: { emit: vi.fn(async () => undefined) } as never,
       session: Promise.resolve(null),
       slotService: { listPublic: vi.fn(async () => []) } as never,
-      platformSettingsService: { get: vi.fn(() => SETTINGS) },
+      platformSettingsService: { get: vi.fn(async () => SETTINGS) },
     });
     return { service, em };
   }

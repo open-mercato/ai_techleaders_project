@@ -167,19 +167,14 @@ describe('getContainer', () => {
     expect(first).toBe(second);
   });
 
-  it('shares one configuration-backed platformSettingsService across scopes', async () => {
+  it('gives each request scope its own row-backed platformSettingsService (E05-S02)', async () => {
+    // Scoped, not shared: it reads the `platform_settings` row through the scope's forked
+    // EntityManager and memoises that read for one request only, so an operator's change is
+    // seen by the very next request rather than never.
     const first = await withScope((cradle) => cradle.platformSettingsService);
     const second = await withScope((cradle) => cradle.platformSettingsService);
 
-    expect(first).toBe(second);
-    expect(first.get()).toEqual({
-      currency: 'PLN',
-      priceBounds: {
-        p25: { minCents: 9_000, maxCents: 60_000 },
-        p50: { minCents: 18_000, maxCents: 120_000 },
-      },
-      feePercent: 20,
-    });
+    expect(first).not.toBe(second);
   });
 
   it('shares one passwordService across request scopes, because its gate counts hashes', async () => {
