@@ -7,6 +7,11 @@ when and how to add entries.
 Format: `- YYYY-MM-DD — one-line summary [(details)](lessons/slug.md)`
 Omit the link for lessons short enough to state inline.
 
+- 2026-10-08 — When the user asks for a spec for an *epic* but links one story, spec the
+  epic: the one-capability-per-spec default narrowed "EPIC-05" to the linked #30 and the
+  user corrected it — the named scope wins over the linked artifact; raise the split as a
+  question only when the wording itself is ambiguous.
+
 <!-- Add new entries below this line, most recent first. -->
 
 - 2026-10-05 — **`findBy*` proves a node exists, not that an effect has run.** `CrudForm` moves focus to an error from a passive `useEffect`; `await screen.findByText(...)` resolves from a MutationObserver as soon as the alert is committed, so a synchronous `expect(document.activeElement)` after it raced the effect and failed about once in three CI runs (#72). After any awaited request, assert focus (or any effect-driven state) inside `await waitFor(...)`; synchronous `fireEvent`/`act` paths are flushed and need no wait. To prove such a fix locally, delay the effect by one macrotask (`setTimeout`) to reproduce it deterministically. On an 18-core machine, 8 busy loops were not enough to reproduce it; 24 were.
