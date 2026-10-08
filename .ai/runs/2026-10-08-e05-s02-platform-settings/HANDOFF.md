@@ -1,16 +1,16 @@
 # Handoff — 2026-10-08-e05-s02-platform-settings
 
-**Last updated:** 2026-10-08T12:57:35Z
+**Last updated:** 2026-10-08T13:05:52Z
 **Branch:** feat/e05-s02-platform-settings
-**PR:** not yet opened
-**Current phase/step:** Phase 1 Step 1.1
-**Last commit:** — (run folder only)
+**PR:** https://github.com/open-mercato/ai_techleaders_project/pull/93 (draft)
+**Current phase/step:** Phase 2 Step 2.1
+**Last commit:** 6dceb3b — feat(mentors): list mentors priced outside the platform bounds
 
 ## What just happened
-- Plan drafted for story E05-S02 of `.ai/specs/2026-10-06-operator.md`.
+- Phase 1 landed (entity + seeded migration, row-backed service, listOutOfBounds); checkpoint 1 green.
 
 ## Next concrete action
-- Step 1.1: `PlatformSettings` entity and seeded migration.
+- Step 2.1: GET/PUT /api/operator/settings.
 
 ## Blockers / open questions
 - none

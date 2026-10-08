@@ -10,9 +10,9 @@
 
 | Phase | Step | Title | Exec | Status | Commit |
 |-------|------|-------|------|--------|--------|
-| 1 | 1.1 | `PlatformSettings` single-row entity and seeded migration `platform-settings` | inline | done | faa5b59 |
-| 1 | 1.2 | Row-backed async `PlatformSettingsService` (`get`, `update`, `details`) + update schema + every consumer awaited | inline | done | af60b4a |
-| 1 | 1.3 | `MentorProfileService.listOutOfBounds` | inline | done | d14ff06 |
+| 1 | 1.1 | `PlatformSettings` single-row entity and seeded migration `platform-settings` | inline | done | 2c37e01 |
+| 1 | 1.2 | Row-backed async `PlatformSettingsService` (`get`, `update`, `details`) + update schema + every consumer awaited | inline | done | 1645c0a |
+| 1 | 1.3 | `MentorProfileService.listOutOfBounds` | inline | done | 6dceb3b |
 | 2 | 2.1 | `GET`/`PUT /api/operator/settings` | inline | todo | — |
 | 2 | 2.2 | `/admin/settings` page + client, nav link `Settings` | inline | todo | — |
 | 2 | 2.3 | Integration scenario + migration integration check | inline | todo | — |

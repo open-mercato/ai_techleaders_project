@@ -6,3 +6,7 @@
 - Brief: implement story E05-S02 (#31) of `.ai/specs/2026-10-06-operator.md`; second of three PRs (S01 is #91).
 - External skill URLs: none
 - Decision: bounds are entered as whole PLN amounts (integers, stored as cents) — the spec says "integer fields"; whole PLN is what an operator types and the defaults are whole PLN.
+
+## 2026-10-08T13:05:52Z — checkpoint 1 (Steps 1.1–1.3)
+- Gate green (2675 tests); migration and CHECKs proven on embedded PostgreSQL 17; drift check clean.
+- Decision: `platformSettingsService` is now `scoped` (it reads through the scope's EntityManager); every consumer was already scoped.
