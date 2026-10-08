@@ -18,6 +18,8 @@ import type { TokenService } from '../auth/token.service';
 import type { UserService } from '../auth/user.service';
 import {
   BATCH_FULL_MESSAGE,
+  BATCH_ZERO_CLOSED_MESSAGE,
+  TEST_BATCH_RESEND_MESSAGE,
   D18_REQUIRED_PUBLISHERS,
   INVITATION_BATCH_SIZE,
   INVITATIONS_STOPPED_MESSAGE,
@@ -138,6 +140,7 @@ function makeService(world: World, session: Session | null = OPERATOR) {
       }
       if (entity === User) return world.users.find((u) => u.email === where.email) ?? null;
       if (entity === Invitation) {
+        if ('id' in where) return world.rows.find((r) => r.id === where.id) ?? null;
         return (
           world.rows.find(
             (r) => r.email === where.email && r.acceptedAt == null && r.revokedAt == null,
@@ -229,8 +232,9 @@ describe('InvitationService.openBatch', () => {
     await expect(backfilled.service.openBatch(NOW)).resolves.toMatchObject({ number: 1 });
   });
 
-  it('opens max + 1 and returns its id', async () => {
-    const { service, em } = makeService(world({ batches: [batch(2), batch(1)] }));
+  it('opens max + 1 once the newest batch is full, and returns its id', async () => {
+    const full = Array.from({ length: INVITATION_BATCH_SIZE }, () => row('batch-2'));
+    const { service, em } = makeService(world({ batches: [batch(2), batch(1)], rows: full }));
     const opened = await service.openBatch(NOW);
     expect(opened.number).toBe(3);
     expect(opened.id).toMatch(/^created-/);
@@ -240,6 +244,15 @@ describe('InvitationService.openBatch', () => {
       {},
       { orderBy: { number: 'desc' }, limit: 1 },
     );
+  });
+
+  it('refuses while the newest in-product batch still has a free seat (batches fill in order)', async () => {
+    const rows = Array.from({ length: INVITATION_BATCH_SIZE - 1 }, () => row('batch-1'));
+    const { service, em } = makeService(world({ batches: [batch(1)], rows }));
+    await expect(service.openBatch(NOW)).rejects.toThrow(
+      'Batch 1 still has free places. Fill it before opening the next batch.',
+    );
+    expect(em.create).not.toHaveBeenCalled();
   });
 
   it('refuses while the D18 stop holds, because opening is preparing more invitations', async () => {
@@ -274,6 +287,22 @@ describe('InvitationService.createInBatch', () => {
     );
     expect(anonymous.em.transactional).not.toHaveBeenCalled();
     expect(mentor.em.transactional).not.toHaveBeenCalled();
+  });
+
+  it('refuses the backfilled batch 0, so by-hand rows can never be topped up into the test batch', async () => {
+    const { service, em } = makeService(world({ batches: [batch(0)], rows: [row('batch-0')] }));
+    await expect(service.createInBatch('batch-0', input, NOW)).rejects.toThrow(
+      BATCH_ZERO_CLOSED_MESSAGE,
+    );
+    expect(em.create).not.toHaveBeenCalled();
+  });
+
+  it('refuses any batch but the newest, so an older batch cannot take over the D18 test', async () => {
+    const { service, em } = makeService(world({ batches: [batch(1), batch(2)] }));
+    await expect(service.createInBatch('batch-1', input, NOW)).rejects.toThrow(
+      'Invite into the newest batch, Batch 2.',
+    );
+    expect(em.create).not.toHaveBeenCalled();
   });
 
   it('refuses an unknown batch', async () => {
@@ -539,6 +568,17 @@ describe('InvitationService.invitationsStopped (D18)', () => {
     expect(after).toMatchObject({ stopped: true, batchNumber: 1, publishers: 4 });
   });
 
+  it('does not count a slot published before this acceptance (a re-invited former mentor)', async () => {
+    const full = decidedBatch('batch-1', 4);
+    full.rows[19] = accepted('batch-1', 'returning', -1);
+    // `accepted()` puts acceptance 20 days ago; this slot is from an earlier mentorship.
+    full.slots.push({ userId: 'returning', createdAt: new Date(NOW.getTime() - 30 * DAY) });
+    await expect(stop(world({ batches: [batch(1)], ...full }))).resolves.toMatchObject({
+      stopped: true,
+      publishers: 4,
+    });
+  });
+
   it('accepts a relation given as a bare key for the accepted user', async () => {
     const full = decidedBatch('batch-1', 4);
     full.rows[19] = { ...accepted('batch-1', 'bare', -1), acceptedBy: 'bare' } as unknown as IInvitation;
@@ -672,5 +712,28 @@ describe('InvitationService.listBatches', () => {
       batches: [],
       stop: { stopped: false, required: D18_REQUIRED_PUBLISHERS },
     });
+  });
+});
+
+describe('InvitationService.resend inside batches', () => {
+  it('refuses an expired invitation of the D18 test batch: its result is recorded', async () => {
+    const full = decidedBatch('batch-1', 0);
+    const target = full.rows[19]!;
+    const w = world({ batches: [batch(1)], ...full });
+    const { service } = makeService(w);
+    await expect(service.resend(target.id, NOW)).rejects.toThrow(TEST_BATCH_RESEND_MESSAGE);
+    expect(target.tokenHash).toBe('a'.repeat(64));
+  });
+
+  it('still resends an unexpired row of the test batch, and an expired row of another batch', async () => {
+    const full = decidedBatch('batch-1', 0);
+    const live = row('batch-1');
+    full.rows[19] = live;
+    const other = expired('batch-2');
+    const { service } = makeService(
+      world({ batches: [batch(1), batch(2)], rows: [...full.rows, other], slots: full.slots }),
+    );
+    await expect(service.resend(live.id, NOW)).resolves.toMatchObject({ id: live.id });
+    await expect(service.resend(other.id, NOW)).resolves.toMatchObject({ id: other.id });
   });
 });

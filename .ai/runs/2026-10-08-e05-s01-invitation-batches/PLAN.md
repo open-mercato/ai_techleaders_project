@@ -19,6 +19,7 @@
 | 1 | 1.2-review-fix | `openBatch` reads the newest batch with `find` + `limit` (MikroORM refuses an empty-`where` `findOne`) | inline | done | 8db5470 |
 | 3 | 3.3 | Docs: README script line, `BACKWARD_COMPATIBILITY.md` notes | inline | done | bd7d6e5 |
 | 3 | 3.1-review-fix | `workspace-shell.test.tsx` expects the `Invitations` link | inline | done | 1bb82a5 |
+| 1 | 1.3-review-fix | Review: batch 0 closed, newest-batch-only creates, open only when full, no resend of a recorded test-batch row, slots counted from acceptance | inline | done | 822f25e |
 
 ## Goal
 
@@ -74,6 +75,8 @@ transport, S02 platform settings, S03 disputes.
   empty-`where` `findOne` too.
 - **3.1-review-fix `workspace-shell.test.tsx` expects the `Invitations` link** — the
   final gate found the second nav expectation Step 3.1 missed.
+- **1.3-review-fix Review: batch 0 closed, newest-batch-only creates, open only when full, no resend of a recorded test-batch row, slots counted from acceptance** —
+  the `om-auto-review-pr` majors (D18 designation could be moved or undone) and minors 3/6.
 - **3.3 Docs** — README script description, `BACKWARD_COMPATIBILITY.md` breaking notes.
 
 ## Risks

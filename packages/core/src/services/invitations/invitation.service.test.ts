@@ -76,6 +76,9 @@ function profile(overrides: Partial<IMentorProfile> = {}): IMentorProfile {
 function makeHarness(session: Session | null = { userId: USER_ID, roles: ['mentee'] }) {
   const tx = {
     findOne: vi.fn(),
+    // No batch reaches 20 here, so no row is in a D18 test batch.
+    find: vi.fn().mockResolvedValue([]),
+    count: vi.fn().mockResolvedValue(0),
     create: vi.fn((entity: unknown, data: Record<string, unknown>) => {
       if (entity === Invitation) return invitation(data as Partial<IInvitation>);
       if (entity === MentorProfile) return profile(data as Partial<IMentorProfile>);

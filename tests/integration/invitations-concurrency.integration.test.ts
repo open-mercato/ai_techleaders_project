@@ -29,9 +29,9 @@ const NOW = new Date('2026-09-10T12:00:00.000Z');
 const PUBLISH_DUE_AT = new Date('2026-09-24T12:00:00.000Z');
 const BATCH = `invitation-concurrency-${process.pid}`;
 const EMAIL_PREFIX = `${BATCH}-`;
-const INSERT_GATE_KEY = 2_026_091_001;
 /** This file's own batch (E05-S01: every invitation has one), out of any operator's reach. */
-const BATCH_NUMBER = 800_000 + (process.pid % 100_000) * 3;
+// High enough to be the newest batch while this file runs: only the newest takes invitations.
+const BATCH_NUMBER = 2_000_000_000 + (process.pid % 100_000);
 
 const env = {
   APP_URL: 'https://devmentor.test',
@@ -111,9 +111,7 @@ function assertOneWinner(results: PromiseSettledResult<unknown>[], loserCode: st
 
 describe('invitation service PostgreSQL concurrency', () => {
   let orm: MikroORM;
-  /** Three batches of this file's own: seeded rows, and one per side of the email race. */
   let batchId: string;
-  let raceBatchIds: [string, string];
 
   async function cleanOwnedRows(): Promise<void> {
     const em = orm.em.fork();
@@ -195,14 +193,10 @@ describe('invitation service PostgreSQL concurrency', () => {
     await orm.connect();
     const em = orm.em.fork();
     await cleanOwnedRows();
-    const numbers = [BATCH_NUMBER, BATCH_NUMBER + 1, BATCH_NUMBER + 2];
-    await em.nativeDelete(InvitationBatch, { number: { $in: numbers } });
-    const [own, left, right] = numbers.map((number) =>
-      em.create(InvitationBatch, { number, openedBy: null }),
-    );
-    await em.persist([own!, left!, right!]).flush();
-    batchId = own!.id;
-    raceBatchIds = [left!.id, right!.id];
+    await em.nativeDelete(InvitationBatch, { number: BATCH_NUMBER });
+    const own = em.create(InvitationBatch, { number: BATCH_NUMBER, openedBy: null });
+    await em.persist(own).flush();
+    batchId = own.id;
   });
 
   beforeEach(async () => {
@@ -212,12 +206,8 @@ describe('invitation service PostgreSQL concurrency', () => {
   afterAll(async () => {
     if (orm) {
       const em = orm.em.fork();
-      await em.execute('drop trigger if exists test_hold_invitation_insert on invitations');
-      await em.execute('drop function if exists test_hold_invitation_insert()');
       await cleanOwnedRows();
-      await em.nativeDelete(InvitationBatch, {
-        number: { $in: [BATCH_NUMBER, BATCH_NUMBER + 1, BATCH_NUMBER + 2] },
-      });
+      await em.nativeDelete(InvitationBatch, { number: BATCH_NUMBER });
       await orm.close(true);
     }
   });
@@ -262,38 +252,23 @@ describe('invitation service PostgreSQL concurrency', () => {
     expect(invitation.publishDueAt).toEqual(PUBLISH_DUE_AT);
   });
 
-  it('uses the partial unique index to arbitrate concurrent normalized-email creation', async () => {
-    // Two *different* batches: in one batch the batch-row lock would serialize the pair
-    // before either reached the insert, and this test is about the index, not that lock.
-    const control = orm.em.fork();
-    await control.execute(`
-      create or replace function test_hold_invitation_insert() returns trigger
-      language plpgsql as $$
-      begin
-        perform pg_advisory_xact_lock(${INSERT_GATE_KEY});
-        return new;
-      end
-      $$
-    `);
-    await control.execute(`
-      create trigger test_hold_invitation_insert
-      before insert on invitations
-      for each row execute function test_hold_invitation_insert()
-    `);
-
+  it('serializes concurrent normalized-email creation through the batch-row lock', async () => {
+    // Only the newest batch takes invitations, so every create queues on that batch's row:
+    // the second one finds the first one's pending row and is refused. The partial unique
+    // index stays the backstop and is proven on its own in migrations.integration.test.ts.
     const gate = orm.em.fork();
     await gate.begin();
-    await gate.execute(`select pg_advisory_xact_lock(${INSERT_GATE_KEY})`);
+    await gate.findOneOrFail(InvitationBatch, { id: batchId }, { lockMode: LockMode.PESSIMISTIC_WRITE });
     const first = serviceFor(orm.em.fork(), null, OPERATOR_SESSION);
     const second = serviceFor(orm.em.fork(), null, OPERATOR_SESSION);
     const settled = Promise.allSettled([
       first.createInBatch(
-        raceBatchIds[0],
+        batchId,
         { email: `  ${EMAIL_PREFIX}Normalized@DevMentor.Test  `, stackTags: ['TypeScript'] },
         NOW,
       ),
       second.createInBatch(
-        raceBatchIds[1],
+        batchId,
         { email: `${EMAIL_PREFIX}normalized@devmentor.test`, stackTags: ['React'] },
         NOW,
       ),
@@ -301,15 +276,13 @@ describe('invitation service PostgreSQL concurrency', () => {
 
     let waitFailure: unknown;
     try {
-      await waitForBlockedQueries('insert into "invitations"', 2);
+      await waitForBlockedQueries('from "invitation_batches"', 2);
     } catch (error) {
       waitFailure = error;
     } finally {
       await gate.commit();
     }
     const results = await settled;
-    await control.execute('drop trigger test_hold_invitation_insert on invitations');
-    await control.execute('drop function test_hold_invitation_insert()');
     if (waitFailure !== undefined) throw waitFailure;
 
     assertOneWinner(results, 'conflict');
@@ -329,6 +302,8 @@ describe('invitation service PostgreSQL concurrency', () => {
         tokenHash: tokenService.hashToken(`token-${BATCH}-seat-${index}`),
         stackTags: ['Python'],
         expiresAt: new Date('2026-09-24T12:00:00.000Z'),
+        // A few revoked rows: a revoke never frees a seat (R17), so they still count.
+        revokedAt: index <= 3 ? NOW : null,
         batch: batchId,
       });
     }

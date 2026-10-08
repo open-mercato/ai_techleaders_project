@@ -214,7 +214,8 @@ export function InvitationsClient() {
 
   return <ResourcePanel resource={overview} loadingMessage="Loading invitation batches…">
     {({ batches, stop }) => {
-      const newest = batches[0];
+      // Batch 0 holds the by-hand invitations from before batches and takes no new ones.
+      const newest = batches[0]?.number === 0 ? undefined : batches[0];
       const next = Math.max(0, ...batches.map((batch) => batch.number)) + 1;
       return <div className="flex flex-col gap-6">
         {stop.stopped
@@ -237,7 +238,7 @@ export function InvitationsClient() {
               />
             : newest === undefined
               ? <EmptyState
-                  title="No invitation batches yet"
+                  title={batches.length === 0 ? 'No invitation batches yet' : 'No batch is open'}
                   description="Open batch 1 to start inviting mentors, up to 20 per batch."
                   action={<OpenBatch next={next} onOpened={changed} />}
                 />

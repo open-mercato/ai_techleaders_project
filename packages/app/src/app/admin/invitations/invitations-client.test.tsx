@@ -138,6 +138,18 @@ describe('InvitationsClient', () => {
     );
   });
 
+  it('treats backfilled batch 0 as closed and offers batch 1 instead of a form for it', () => {
+    setOverview({
+      batches: [summary({ id: 'b0', number: 0, openedBy: null, counts: { sent: 5, accepted: 1, published: 0 } })],
+      stop: { stopped: false, required: 5 },
+    });
+    render(<InvitationsClient />);
+    expect(screen.getByText('No batch is open')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Open batch 1' })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Create invitation' })).toBeNull();
+    expect(screen.getByRole('heading', { name: 'Batch 0' })).toBeTruthy();
+  });
+
   it('shows each batch with its heading, count line and report rows', () => {
     render(<InvitationsClient />);
 

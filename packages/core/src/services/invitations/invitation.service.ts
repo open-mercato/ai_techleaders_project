@@ -39,6 +39,12 @@ export const INVITATION_BATCH_SIZE = 20;
 export const D18_REQUIRED_PUBLISHERS = 5;
 
 export const BATCH_FULL_MESSAGE = 'This batch is full; open a new batch.';
+/** Batch 0 holds the invitations created by hand before batches existed (the backfill). */
+const BACKFILL_BATCH_NUMBER = 0;
+export const BATCH_ZERO_CLOSED_MESSAGE =
+  'Batch 0 holds the invitations sent before batches existed and takes no new ones. Open a batch.';
+export const TEST_BATCH_RESEND_MESSAGE =
+  'This invitation expired in the batch D18 is measured on; its result is recorded and it cannot be resent.';
 export const INVITATIONS_STOPPED_MESSAGE =
   'Invitations are stopped: fewer than 5 of the first 20 published within two weeks; ' +
   'interview the decliners first.';
@@ -187,18 +193,21 @@ function stateOf(invitation: IInvitation, now: Date): InvitationState {
 export type PublishVerdict = 'yes' | 'no' | 'pending';
 
 /**
- * Did the accepted mentor publish in time? `firstSlotAt` is their earliest slot ever
- * created — removed slots included, because D18 measures the act of publishing. A slot
- * created exactly at `publishDueAt` counts.
+ * Did the accepted mentor publish in time? `slotTimes` are the creation instants of every
+ * slot they ever published, oldest first — removed slots included, because D18 measures the
+ * act of publishing. Only a slot created inside this invitation's window counts: from
+ * acceptance to `publishDueAt`, both ends inclusive. A slot from an earlier mentorship (a
+ * re-invited former mentor keeps their profile) proves nothing about this one.
  */
 function publishVerdict(
   invitation: IInvitation,
-  firstSlotAt: Date | undefined,
+  slotTimes: readonly Date[] | undefined,
   now: Date,
 ): PublishVerdict | null {
   if (invitation.acceptedAt == null || invitation.publishDueAt == null) return null;
+  const from = invitation.acceptedAt.getTime();
   const due = invitation.publishDueAt.getTime();
-  if (firstSlotAt !== undefined && firstSlotAt.getTime() <= due) return 'yes';
+  if (slotTimes?.some((at) => at.getTime() >= from && at.getTime() <= due)) return 'yes';
   return now.getTime() < due ? 'pending' : 'no';
 }
 
@@ -285,7 +294,9 @@ export class InvitationService {
   /**
    * Open the next batch (R17) — a deliberate operator act, never implied by a 21st create.
    * Refused while the D18 stop holds, because opening a batch *is* preparing more
-   * invitations. Two operators opening at once race on the unique `number`; the loser is
+   * invitations, and while the newest in-product batch still has a free seat: batches fill
+   * in order, so the first batch to reach 20 — the D18 test batch — is always the one the
+   * operator was filling, never an older one topped up later. Two operators opening at once race on the unique `number`; the loser is
    * told to reload rather than silently given the same batch.
    */
   async openBatch(now = this.clock.now()): Promise<OpenedBatch> {
@@ -295,12 +306,16 @@ export class InvitationService {
         if ((await this.invitationsStopped(now, tx)).stopped) {
           throw new ConflictError(INVITATIONS_STOPPED_MESSAGE);
         }
-        // `find` with a limit, not `findOne`: MikroORM refuses `findOne` with an empty `where`.
-        const [newest] = await tx.find(
-          InvitationBatch,
-          {},
-          { orderBy: { number: 'desc' }, limit: 1 },
-        );
+        const newest = await this.newestBatch(tx);
+        if (
+          newest !== undefined &&
+          newest.number !== BACKFILL_BATCH_NUMBER &&
+          (await tx.count(Invitation, { batch: newest.id })) < INVITATION_BATCH_SIZE
+        ) {
+          throw new ConflictError(
+            `Batch ${newest.number} still has free places. Fill it before opening the next batch.`,
+          );
+        }
         const batch = tx.create(InvitationBatch, {
           number: (newest?.number ?? 0) + 1,
           openedBy: session.userId,
@@ -317,9 +332,21 @@ export class InvitationService {
     }
   }
 
+  /** The highest-numbered batch. `find` + `limit`: MikroORM refuses an empty-`where` `findOne`. */
+  private async newestBatch(em: EntityManager): Promise<IInvitationBatch | undefined> {
+    const [newest] = await em.find(
+      InvitationBatch,
+      {},
+      { orderBy: { number: 'desc' }, limit: 1 },
+    );
+    return newest;
+  }
+
   /**
    * Create one invitation inside a batch (R16, R17, D18).
    *
+   * Only the newest batch takes invitations, and never the backfilled batch 0: otherwise an
+   * older batch could be topped up to 20 and take over the D18 test-batch designation (Q2).
    * The batch row is locked first (`PESSIMISTIC_WRITE`), which is what makes two creates
    * racing at 19/20 serialize: the second one counts 20 and is refused. The stop is checked
    * under the same lock. The per-person rules are the E02-S01 ones, unchanged. The mail is
@@ -349,6 +376,13 @@ export class InvitationService {
         }
         if ((await this.invitationsStopped(now, tx)).stopped) {
           throw new ConflictError(INVITATIONS_STOPPED_MESSAGE);
+        }
+        if (batch.number === BACKFILL_BATCH_NUMBER) {
+          throw new ConflictError(BATCH_ZERO_CLOSED_MESSAGE);
+        }
+        const newest = await this.newestBatch(tx);
+        if (newest?.id !== batch.id) {
+          throw new ConflictError(`Invite into the newest batch, Batch ${newest?.number}.`);
         }
         if ((await tx.count(Invitation, { batch: batch.id })) >= INVITATION_BATCH_SIZE) {
           throw new ConflictError(BATCH_FULL_MESSAGE);
@@ -434,14 +468,7 @@ export class InvitationService {
    */
   async invitationsStopped(now = this.clock.now(), em: EntityManager = this.em): Promise<InvitationsStop> {
     const notStopped: InvitationsStop = { stopped: false, required: D18_REQUIRED_PUBLISHERS };
-    const batches = await em.find(InvitationBatch, {}, { orderBy: { number: 'asc' } });
-    let testBatch: IInvitationBatch | undefined;
-    for (const batch of batches) {
-      if ((await em.count(Invitation, { batch: batch.id })) >= INVITATION_BATCH_SIZE) {
-        testBatch = batch;
-        break;
-      }
-    }
+    const testBatch = await this.testBatch(em);
     if (testBatch === undefined) return notStopped;
 
     const { rows, verdicts } = await this.verdictsFor(em, testBatch.id, now);
@@ -511,33 +538,44 @@ export class InvitationService {
     now: Date,
   ): Promise<{ rows: IInvitation[]; verdicts: (PublishVerdict | null)[] }> {
     const rows = await em.find(Invitation, { batch: batchId }, { orderBy: { createdAt: 'asc' } });
-    const firstSlots = await this.firstSlotTimes(em, rows);
+    const slotTimes = await this.slotTimes(em, rows);
     const verdicts = rows.map((row) =>
-      publishVerdict(row, firstSlots.get(relationId(row.acceptedBy) ?? ''), now),
+      publishVerdict(row, slotTimes.get(relationId(row.acceptedBy) ?? ''), now),
     );
     return { rows, verdicts };
   }
 
-  /** Each accepted user's earliest slot ever created (removed slots included), in one query. */
-  private async firstSlotTimes(
+  /** The D18 test batch: the lowest-numbered batch holding at least 20 invitations (Q2). */
+  private async testBatch(em: EntityManager): Promise<IInvitationBatch | undefined> {
+    const batches = await em.find(InvitationBatch, {}, { orderBy: { number: 'asc' } });
+    for (const batch of batches) {
+      if ((await em.count(Invitation, { batch: batch.id })) >= INVITATION_BATCH_SIZE) {
+        return batch;
+      }
+    }
+    return undefined;
+  }
+
+  /** Every slot creation instant per accepted user, oldest first, in one query. */
+  private async slotTimes(
     em: EntityManager,
     rows: readonly IInvitation[],
-  ): Promise<Map<string, Date>> {
+  ): Promise<Map<string, Date[]>> {
     const userIds = [
       ...new Set(rows.map((row) => relationId(row.acceptedBy)).filter((id) => id !== null)),
     ];
-    const first = new Map<string, Date>();
-    if (userIds.length === 0) return first;
+    const times = new Map<string, Date[]>();
+    if (userIds.length === 0) return times;
     const slots = await em.find(
       Slot,
       { mentorProfile: { user: { $in: userIds } } },
       { populate: ['mentorProfile'], orderBy: { createdAt: 'asc' } },
     );
     for (const slot of slots) {
-      const userId = relationId(slot.mentorProfile.user);
-      if (userId !== null && !first.has(userId)) first.set(userId, slot.createdAt);
+      const userId = relationId(slot.mentorProfile.user) as string;
+      times.set(userId, [...(times.get(userId) ?? []), slot.createdAt]);
     }
-    return first;
+    return times;
   }
 
   async lookup(token: string, now = this.clock.now()): Promise<InvitationPublicDto> {
@@ -688,6 +726,14 @@ export class InvitationService {
       }
       if (!isPending(pending)) {
         throw new ConflictError('Only a pending invitation can be resent.');
+      }
+      if (pending.expiresAt.getTime() <= now.getTime()) {
+        // An expired row of the D18 test batch is a recorded non-publisher; resending it
+        // would turn a decided batch undecided again and lift the stop (E05-S01 review).
+        const testBatch = await this.testBatch(tx);
+        if (testBatch !== undefined && relationId(pending.batch) === testBatch.id) {
+          throw new ConflictError(TEST_BATCH_RESEND_MESSAGE);
+        }
       }
       pending.tokenHash = pair.tokenHash;
       pending.expiresAt = expiresAt;
