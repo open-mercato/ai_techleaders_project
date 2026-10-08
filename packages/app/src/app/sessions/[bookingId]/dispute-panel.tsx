@@ -2,7 +2,9 @@
 
 import type { DisputeDto, SessionWindowState } from '@devmentor/core';
 import { disputeCreateSchema } from '@devmentor/core/validators/disputes/dispute-create.schema';
+import { Button } from '@devmentor/ui';
 import { CrudForm, ErrorMessage, LoadingMessage, useApiResource } from '@devmentor/ui/backend';
+import { useState } from 'react';
 
 export const DISPUTE_OUTCOME_LABELS: Record<NonNullable<DisputeDto['outcome']>, string> = {
   no_refund: 'No refund',
@@ -24,25 +26,37 @@ function dateLabel(value: string, timeZone: string): string {
   }).format(new Date(value));
 }
 
+/**
+ * Collapsed by default: a session screen is the parties' private exchange, and the mentee's
+ * view of it deliberately has no editable field of its own (the integration suite asserts
+ * that). The form appears only when a party chooses to raise a dispute.
+ */
 function RaiseForm({ bookingId, onRaised }: { bookingId: string; onRaised: () => void }) {
+  const [open, setOpen] = useState(false);
   return <section className="dm-product-panel" aria-label="Raise a dispute">
-    <h3 className="dm-product-title">Raise a dispute</h3>
+    <h3 className="dm-product-title">Something went wrong?</h3>
     <p className="dm-product-muted">
       If the session did not deliver what you booked, tell the DevMentor team. They read the
       transcript and record an outcome you will both see here. Nothing is refunded automatically.
     </p>
-    <CrudForm
+    {!open
+      ? <div className="flex justify-end">
+          <Button type="button" variant="outline" aria-expanded={false} onClick={() => setOpen(true)}>
+            Raise a dispute
+          </Button>
+        </div>
+      : <CrudForm
       schema={disputeCreateSchema}
       fields={[{ name: 'reason', label: 'What went wrong?', type: 'textarea', required: true }]}
       fixedValues={{ bookingId }}
       endpoint="/api/disputes"
-      submitLabel="Raise a dispute"
+      submitLabel="Send the dispute"
       onSuccess={onRaised}
       // The other party may have raised one first; show it rather than a dead form.
       onError={(error) => {
         if (error.code === 'conflict') onRaised();
       }}
-    />
+    />}
   </section>;
 }
 

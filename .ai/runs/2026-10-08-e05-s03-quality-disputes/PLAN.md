@@ -18,6 +18,7 @@
 | 2 | 2.4 | Integration scenario | inline | done | f5003a7 |
 | 2 | 2.5 | Docs: `BACKWARD_COMPATIBILITY.md` (§1, §3, §6, operator transcript read) | inline | done | 56a1582 |
 | 2 | 2.3-review-fix | Review: unrendered-key errors shown, reload after a 409, operator dispute history, reason shown to parties, doc comments | inline | done | e4be67b |
+| 2 | 2.2-review-fix | CI: raise form collapsed behind a button (session screens assert no textbox), scenario opens the detail by address | inline | done | 48c0aa4 |
 
 ## Goal
 
@@ -45,6 +46,7 @@ Automatic refunds or any gateway call (R09); pausing payouts (Q5); ratings; corr
 - **2.3** operator screens; `DisputeDetail` from the DS; outcome panel copy "recorded; refunds, if any, are done by hand in Stripe."
 - **2.4** mentee raises on a started session; operator sees transcript and resolves; both parties see the outcome; non-party refused; mentor refused to resolve.
 - **2.5** docs.
+- **2.2-review-fix CI: raise form collapsed behind a button (session screens assert no textbox), scenario opens the detail by address** — four existing scenarios failed on the always-visible textarea.
 - **2.3-review-fix Review: unrendered-key errors shown, reload after a 409, operator dispute history, reason shown to parties, doc comments** — `om-auto-review-pr` minors 1–5 and nits (approve verdict).
 
 ## Risks

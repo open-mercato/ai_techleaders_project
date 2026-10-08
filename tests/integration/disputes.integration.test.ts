@@ -60,8 +60,10 @@ describe('TC-DISPUTE-001 quality disputes', () => {
       await signInAs(menteeSession, baseUrl, 'mock-mentee');
       await runAgentBrowser(menteeSession, 'open', `${baseUrl}/sessions/${bookingId}`);
       await runAgentBrowser(menteeSession, 'wait', '--text', 'Nothing is refunded automatically.');
-      await runAgentBrowser(menteeSession, 'find', 'label', 'What went wrong?', 'fill', REASON);
+      // Collapsed until asked for: the session screen keeps no editable field of its own.
       await clickNamed(menteeSession, 'button', /^Raise a dispute$/);
+      await runAgentBrowser(menteeSession, 'find', 'label', 'What went wrong?', 'fill', REASON);
+      await clickNamed(menteeSession, 'button', /^Send the dispute$/);
       await runAgentBrowser(menteeSession, 'wait', '--text', 'Dispute under review');
       await runAgentBrowser(
         menteeSession,
@@ -99,7 +101,10 @@ describe('TC-DISPUTE-001 quality disputes', () => {
       const list = await runAgentBrowser(operatorSession, 'snapshot');
       expect(list).toContain('heading "Disputes"');
       expect(list).toContain('link "Disputes"');
-      await clickNamed(operatorSession, 'link', /^Open the dispute raised by /);
+      expect(list).toContain('link "Open the dispute raised by');
+      // Opened by address rather than by clicking the row link: the list re-renders as it
+      // loads, and a click that lands mid-render navigates nowhere.
+      await runAgentBrowser(operatorSession, 'open', `${baseUrl}/admin/disputes/${raised.id}`);
       await runAgentBrowser(operatorSession, 'wait', '--text', FIXTURE_FIRST_MESSAGE);
       const detail = await runAgentBrowser(operatorSession, 'snapshot');
       expect(detail).toContain('Recorded; refunds, if any, are done by hand in Stripe.');

@@ -74,9 +74,12 @@ describe('DisputePanel', () => {
     vi.stubGlobal('fetch', fetch);
     panel('open');
     expect(screen.getByRole('region', { name: 'Raise a dispute' }).textContent).toContain('Nothing is refunded automatically.');
+    // Collapsed: the session screen carries no editable field until a party asks for one.
+    expect(screen.queryByRole('textbox')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Raise a dispute' }));
 
     fireEvent.change(screen.getByLabelText(/What went wrong\?/), { target: { value: 'It ended early.' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Raise a dispute' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Send the dispute' }));
 
     await waitFor(() => expect(reload).toHaveBeenCalledOnce());
     expect(fetch).toHaveBeenCalledWith('/api/disputes', expect.objectContaining({ method: 'POST' }));
@@ -112,11 +115,12 @@ describe('DisputePanel', () => {
       .mockResolvedValueOnce(new Response(JSON.stringify({ ok: false, error: { code: 'forbidden', message: 'Not yours.' } }), { status: 403, headers: { 'content-type': 'application/json' } }));
     vi.stubGlobal('fetch', fetch);
     panel('ended');
-    fireEvent.change(screen.getByLabelText(/What went wrong\?/), { target: { value: 'It ended early.' } });
     fireEvent.click(screen.getByRole('button', { name: 'Raise a dispute' }));
+    fireEvent.change(screen.getByLabelText(/What went wrong\?/), { target: { value: 'It ended early.' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Send the dispute' }));
     await waitFor(() => expect(reload).toHaveBeenCalledOnce());
 
-    fireEvent.click(screen.getByRole('button', { name: 'Raise a dispute' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Send the dispute' }));
     expect(await screen.findByText('Not yours.')).toBeTruthy();
     expect(reload).toHaveBeenCalledOnce();
   });
