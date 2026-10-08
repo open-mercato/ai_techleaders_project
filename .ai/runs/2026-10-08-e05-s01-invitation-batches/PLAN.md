@@ -15,7 +15,7 @@
 | 1 | 1.3 | `report` and `invitationsStopped` (D18 rule) | inline | done | 561129e |
 | 2 | 2.1 | `invitation-create.schema.ts` + operator invitation routes | inline | done | aef2602 |
 | 3 | 3.1 | `/admin/invitations` page + client panel, nav link `Invitations` | inline | done | 678c41f |
-| 3 | 3.2 | Integration scenario + integration fixture updates | inline | todo | — |
+| 3 | 3.2 | Integration scenario + integration fixture updates | inline | done | ef7d914 |
 | 3 | 3.3 | Docs: README script line, `BACKWARD_COMPATIBILITY.md` notes | inline | todo | — |
 
 ## Goal
