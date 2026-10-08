@@ -17,7 +17,7 @@
 | 3 | 3.1 | `/admin/invitations` page + client panel, nav link `Invitations` | inline | done | 678c41f |
 | 3 | 3.2 | Integration scenario + integration fixture updates | inline | done | ef7d914 |
 | 1 | 1.2-review-fix | `openBatch` reads the newest batch with `find` + `limit` (MikroORM refuses an empty-`where` `findOne`) | inline | done | 8db5470 |
-| 3 | 3.3 | Docs: README script line, `BACKWARD_COMPATIBILITY.md` notes | inline | todo | — |
+| 3 | 3.3 | Docs: README script line, `BACKWARD_COMPATIBILITY.md` notes | inline | done | bd7d6e5 |
 
 ## Goal
 
