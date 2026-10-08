@@ -17,3 +17,6 @@ export const disputeCreateSchema = z.object({
 });
 
 export type DisputeCreateInput = z.infer<typeof disputeCreateSchema>;
+
+/** `GET /api/disputes?booking=<id>`: the session whose dispute either party asks about. */
+export const disputeBookingQuerySchema = z.object({ booking: z.uuid() });

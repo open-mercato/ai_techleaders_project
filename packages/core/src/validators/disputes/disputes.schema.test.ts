@@ -1,6 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { DISPUTE_OUTCOMES } from '@devmentor/db';
-import { disputeCreateSchema, MAX_DISPUTE_TEXT_LENGTH } from './dispute-create.schema';
+import {
+  disputeBookingQuerySchema,
+  disputeCreateSchema,
+  MAX_DISPUTE_TEXT_LENGTH,
+} from './dispute-create.schema';
 import { DISPUTE_OUTCOME_VALUES, disputeResolveSchema } from './dispute-resolve.schema';
 
 const BOOKING_ID = '50000000-0000-4000-8000-000000000001';
@@ -43,5 +47,13 @@ describe('disputeResolveSchema', () => {
     expect(fail({ outcome: 'no_refund', outcomeNote: 'x'.repeat(MAX_DISPUTE_TEXT_LENGTH + 1) })).toEqual([
       `Keep it under ${MAX_DISPUTE_TEXT_LENGTH} characters.`,
     ]);
+  });
+});
+
+describe('disputeBookingQuerySchema', () => {
+  it('accepts a uuid booking and refuses a missing or malformed one', () => {
+    expect(disputeBookingQuerySchema.safeParse({ booking: BOOKING_ID }).success).toBe(true);
+    expect(disputeBookingQuerySchema.safeParse({ booking: null }).success).toBe(false);
+    expect(disputeBookingQuerySchema.safeParse({ booking: 'b-1' }).success).toBe(false);
   });
 });

@@ -262,6 +262,7 @@ export {
   type OperatorDisputeSummaryDto,
 } from './services/disputes/dispute.service';
 export {
+  disputeBookingQuerySchema,
   disputeCreateSchema,
   MAX_DISPUTE_TEXT_LENGTH,
   type DisputeCreateInput,
