@@ -10,3 +10,6 @@
 
 ## 2026-10-08T13:34:15Z — checkpoint 1 (Steps 1.1–2.3)
 - Gate green (2730 tests); migration/constraints and drift on embedded PostgreSQL 17; API smoke 26/26 incl. zero money movement. Browser checks deferred to CI (no Chrome).
+
+## 2026-10-08T13:38:15Z — final gate
+- Full gate green (2730 tests, build). Browser suite deferred to CI.

@@ -15,8 +15,8 @@
 | 2 | 2.1 | Routes: `/api/disputes` and `/api/operator/disputes[/[id][/resolve]]` | inline | done | c9cf62b |
 | 2 | 2.2 | `CrudForm` `fixedValues` + dispute panel on `/sessions/[bookingId]` | inline | done | c73e448 |
 | 2 | 2.3 | `/admin/disputes` list, detail with transcript and resolve form, nav link, notification copy | inline | done | 615095e |
-| 2 | 2.4 | Integration scenario | inline | done | a925521 |
-| 2 | 2.5 | Docs: `BACKWARD_COMPATIBILITY.md` (§1, §3, §6, operator transcript read) | inline | done | 337e231 |
+| 2 | 2.4 | Integration scenario | inline | done | f5003a7 |
+| 2 | 2.5 | Docs: `BACKWARD_COMPATIBILITY.md` (§1, §3, §6, operator transcript read) | inline | done | 56a1582 |
 
 ## Goal
 
