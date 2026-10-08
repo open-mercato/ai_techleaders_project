@@ -36,6 +36,7 @@ const OPEN: OperatorDisputeDetailDto = {
     ],
     answer: null,
   },
+  history: [],
 };
 
 function loaded(data: OperatorDisputeDetailDto | undefined, overrides = {}) {
@@ -98,6 +99,38 @@ describe('DisputeDetailClient', () => {
       outcome: 'manual_refund',
       outcomeNote: 'Refunded in Stripe.',
     });
+  });
+
+  it('lists the session\'s other disputes with their outcomes', () => {
+    loaded({
+      ...OPEN,
+      history: [
+        { id: 'h1', status: 'resolved', reason: 'Earlier concern.', raisedAt: '2026-10-08T10:40:00.000Z', outcome: 'no_refund', outcomeNote: 'Covered.', resolvedAt: '2026-10-08T10:45:00.000Z' },
+        { id: 'h2', status: 'resolved', reason: 'Noteless.', raisedAt: '2026-10-08T10:41:00.000Z', outcome: 'manual_refund', outcomeNote: null, resolvedAt: '2026-10-08T10:46:00.000Z' },
+        { id: 'h3', status: 'open', reason: 'Still waiting.', raisedAt: '2026-10-08T10:42:00.000Z', outcome: null, outcomeNote: null, resolvedAt: null },
+      ],
+    });
+    render(<DisputeDetailClient disputeId={OPEN.id} />);
+    expect(screen.getByRole('region', { name: 'Other disputes about this session' })).toBeTruthy();
+    expect(screen.getByText('No refund. Covered.')).toBeTruthy();
+    expect(screen.getByText('Still open.')).toBeTruthy();
+    expect(screen.getByText('Noteless.')).toBeTruthy();
+  });
+
+  it('re-reads the dispute when another operator resolved it first, and only then', async () => {
+    const fetch = vi.fn()
+      .mockResolvedValueOnce(new Response(JSON.stringify({ ok: false, error: { code: 'conflict', message: 'Already resolved.' } }), { status: 409, headers: { 'content-type': 'application/json' } }))
+      .mockResolvedValueOnce(new Response(JSON.stringify({ ok: false, error: { code: 'forbidden', message: 'No.' } }), { status: 403, headers: { 'content-type': 'application/json' } }));
+    vi.stubGlobal('fetch', fetch);
+    render(<DisputeDetailClient disputeId={OPEN.id} />);
+    fireEvent.change(screen.getByLabelText(/^Outcome/), { target: { value: 'no_refund' } });
+    fireEvent.change(screen.getByLabelText(/Note for both parties/), { target: { value: 'Covered.' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Record outcome' }));
+    await waitFor(() => expect(reload).toHaveBeenCalledOnce());
+
+    fireEvent.click(screen.getByRole('button', { name: 'Record outcome' }));
+    expect(await screen.findByText('No.')).toBeTruthy();
+    expect(reload).toHaveBeenCalledOnce();
   });
 
   it('shows a recorded outcome without any way to change it', () => {

@@ -270,7 +270,6 @@ export class NotificationService {
     });
   }
 
-  /** Write the durable record, then try the email. Order is the point. */
   /**
    * Tell both parties the operator resolved a dispute about their session (E05-S03). The mail
    * links to the session, where the outcome and its note are shown behind the party check;
@@ -291,6 +290,7 @@ export class NotificationService {
     }
   }
 
+  /** Write the durable record, then try the email. Order is the point. */
   private async tell(
     booking: IBooking,
     kind: NotificationKind,

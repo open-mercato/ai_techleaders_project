@@ -58,6 +58,17 @@ export interface OperatorDisputeSummaryDto {
   sessionStartsAt: string;
 }
 
+/** An earlier (or later) dispute about the same session, for the operator's history. */
+export interface DisputeHistoryEntryDto {
+  id: string;
+  status: DisputeStatus;
+  reason: string;
+  raisedAt: string;
+  outcome: DisputeOutcome | null;
+  outcomeNote: string | null;
+  resolvedAt: string | null;
+}
+
 /** The operator's detail: the dispute, its session, and the transcript to judge it by. */
 export interface OperatorDisputeDetailDto extends OperatorDisputeSummaryDto {
   status: DisputeStatus;
@@ -65,6 +76,8 @@ export interface OperatorDisputeDetailDto extends OperatorDisputeSummaryDto {
   outcomeNote: string | null;
   resolvedAt: string | null;
   transcript: OperatorTranscriptDto;
+  /** The session's other disputes, newest first — a resolved one may be followed by another. */
+  history: DisputeHistoryEntryDto[];
 }
 
 function constraintName(error: unknown): string | null {
@@ -234,6 +247,11 @@ export class DisputeService {
     await this.operator();
     const dispute = await this.em.findOne(Dispute, { id }, { populate: [...OPERATOR_POPULATE] });
     if (dispute === null) throw new NotFoundError(DISPUTE_NOT_FOUND_MESSAGE);
+    const others = await this.em.find(
+      Dispute,
+      { booking: dispute.booking.id, id: { $ne: dispute.id } },
+      { orderBy: { createdAt: 'desc', id: 'desc' } },
+    );
     return {
       ...toSummary(dispute),
       status: dispute.status,
@@ -241,6 +259,15 @@ export class DisputeService {
       outcomeNote: dispute.outcomeNote ?? null,
       resolvedAt: dispute.resolvedAt?.toISOString() ?? null,
       transcript: await this.textSessionService.getForOperator(dispute.booking.id),
+      history: others.map((other) => ({
+        id: other.id,
+        status: other.status,
+        reason: other.reason,
+        raisedAt: other.createdAt.toISOString(),
+        outcome: other.outcome ?? null,
+        outcomeNote: other.outcomeNote ?? null,
+        resolvedAt: other.resolvedAt?.toISOString() ?? null,
+      })),
     };
   }
 

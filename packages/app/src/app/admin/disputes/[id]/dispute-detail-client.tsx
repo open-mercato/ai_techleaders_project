@@ -50,6 +50,19 @@ function Evidence({ detail }: { detail: OperatorDisputeDetailDto }) {
       <h3 className="dm-product-title">Written answer</h3>
       <p>{answer === null ? 'The mentor has not posted a written answer.' : answer.body}</p>
     </section>
+    {detail.history.length === 0 ? null : <section className="dm-product-prose" aria-label="Other disputes about this session">
+      <h3 className="dm-product-title">Other disputes about this session</h3>
+      <ul className="flex flex-col gap-2">
+        {detail.history.map((entry) => <li key={entry.id}>
+          <p>{entry.reason}</p>
+          <p className="dm-product-muted">
+            {entry.outcome === null
+              ? 'Still open.'
+              : `${OUTCOME_LABELS[entry.outcome]}. ${entry.outcomeNote ?? ''}`}
+          </p>
+        </li>)}
+      </ul>
+    </section>}
   </div>;
 }
 
@@ -100,6 +113,10 @@ export function DisputeDetailClient({ disputeId }: { disputeId: string }) {
               endpoint={`/api/operator/disputes/${encodeURIComponent(detail.id)}/resolve`}
               submitLabel="Record outcome"
               onSuccess={resource.reload}
+              // Another operator may have recorded an outcome first; show theirs.
+              onError={(error) => {
+                if (error.code === 'conflict') resource.reload();
+              }}
             />
           </div>
         : <div className="flex flex-col gap-2">

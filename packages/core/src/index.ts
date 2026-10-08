@@ -258,6 +258,7 @@ export {
   DISPUTE_NOT_STARTED_MESSAGE,
   DisputeService,
   type DisputeDto,
+  type DisputeHistoryEntryDto,
   type OperatorDisputeDetailDto,
   type OperatorDisputeSummaryDto,
 } from './services/disputes/dispute.service';

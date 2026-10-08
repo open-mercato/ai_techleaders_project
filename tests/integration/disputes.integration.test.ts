@@ -22,7 +22,10 @@ import { FIXTURE_FIRST_MESSAGE, resetTextSessions, seedTextSessions } from './fi
 const REASON = 'The mentor never answered the question I booked the session for.';
 const NOTE = 'We refunded this session by hand in Stripe.';
 
-/** Choose an option of the select the accessibility tree names, by value. */
+/**
+ * Choose an option of the select the accessibility tree names, by value. Same `snapshot -i
+ * --json` ref lookup `clickNamed` uses, then agent-browser's `select <ref> <value>`.
+ */
 async function selectNamed(session: string, name: RegExp, value: string): Promise<void> {
   const payload = JSON.parse(await runAgentBrowser(session, 'snapshot', '-i', '--json')) as {
     data: { refs: Record<string, { role: string; name: string }> };
@@ -131,10 +134,20 @@ describe('TC-DISPUTE-001 quality disputes', () => {
     } finally {
       await closeAgentBrowser(mentorSession);
     }
-    const { data: seenByMentee } = (await (
-      await fetch(`${baseUrl}/api/disputes?booking=${bookingId}`, { headers: { cookie: mentee } })
-    ).json()) as { data: { outcome: string; outcomeNote: string } };
-    expect(seenByMentee).toMatchObject({ outcome: 'manual_refund', outcomeNote: NOTE });
+    try {
+      await signInAs(menteeSession, baseUrl, 'mock-mentee');
+      await runAgentBrowser(menteeSession, 'open', `${baseUrl}/sessions/${bookingId}`);
+      await runAgentBrowser(menteeSession, 'wait', '--text', 'Dispute resolved');
+      const seenByMentee = await runAgentBrowser(menteeSession, 'snapshot');
+      expect(seenByMentee).toContain('Outcome: Refunded by hand by the DevMentor team');
+      expect(seenByMentee).toContain(NOTE);
+      expect(seenByMentee).toContain(`Reason given: ${REASON}`);
+    } catch (error) {
+      await captureBrowserFailure(menteeSession, 'disputes-mentee-outcome');
+      throw error;
+    } finally {
+      await closeAgentBrowser(menteeSession);
+    }
 
     await withOrm(databaseUrl, async (orm) => {
       const em = orm.em.fork();

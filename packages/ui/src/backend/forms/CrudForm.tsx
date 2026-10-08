@@ -70,6 +70,11 @@ export interface CrudFormProps<T> {
    * schema as the fields; a field of the same name wins.
    */
   fixedValues?: Record<string, unknown>;
+  /**
+   * Called with the envelope's error when the request is refused, after the form has shown
+   * it — e.g. to re-read a resource another user changed first (a 409).
+   */
+  onError?: (error: { code: string; message: string; fieldErrors?: FieldErrors }) => void;
 }
 
 function flattenZodError(error: z.ZodError): FieldErrors {
@@ -79,6 +84,21 @@ function flattenZodError(error: z.ZodError): FieldErrors {
     (fieldErrors[key] ??= []).push(issue.message);
   }
   return fieldErrors;
+}
+
+/**
+ * Errors keyed to something the form does not render (a `fixedValues` key, or any path whose
+ * first segment is not a field) would otherwise be invisible; they join the form-level alert.
+ */
+function withUnrenderedAtRoot(errors: FieldErrors, fields: CrudField[]): FieldErrors {
+  const names = new Set(fields.map((field) => field.name));
+  const routed: FieldErrors = {};
+  for (const [key, messages] of Object.entries(errors)) {
+    const rendered = names.has(key) || names.has(key.split('.')[0] as string);
+    const target = key === '_root' || rendered ? key : '_root';
+    (routed[target] ??= []).push(...messages);
+  }
+  return routed;
 }
 
 function defaultValueFor(field: CrudField): unknown {
@@ -191,6 +211,7 @@ export function CrudForm<T>({
   onSubmittingChange,
   externalFieldErrors,
   fixedValues,
+  onError,
 }: CrudFormProps<T>) {
   const formId = useId();
   const formRef = useRef<HTMLFormElement>(null);
@@ -253,7 +274,7 @@ export function CrudForm<T>({
     const parsed = schema.safeParse(candidate);
     if (!parsed.success) {
       focusError.current = true;
-      setFieldErrors(flattenZodError(parsed.error));
+      setFieldErrors(withUnrenderedAtRoot(flattenZodError(parsed.error), fields));
       return;
     }
     setFieldErrors({});
@@ -266,10 +287,12 @@ export function CrudForm<T>({
         onSuccess?.(result.data);
       } else if (result.error.fieldErrors) {
         focusError.current = true;
-        setFieldErrors(result.error.fieldErrors);
+        setFieldErrors(withUnrenderedAtRoot(result.error.fieldErrors, fields));
+        onError?.(result.error);
       } else {
         focusError.current = true;
         setFormError(result.error.message);
+        onError?.(result.error);
       }
     } catch {
       focusError.current = true;
@@ -279,7 +302,7 @@ export function CrudForm<T>({
       setSubmitting(false);
       onSubmittingChange?.(false);
     }
-  }, [endpoint, fields, fixedValues, method, onSuccess, onSubmittingChange, schema, values]);
+  }, [endpoint, fields, fixedValues, method, onError, onSuccess, onSubmittingChange, schema, values]);
 
   const onKeyDown = useCallback(
     (event: KeyboardEvent<HTMLFormElement>) => {

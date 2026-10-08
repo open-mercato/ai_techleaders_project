@@ -91,15 +91,6 @@ export interface SessionViewDto {
 }
 
 /**
- * The window, from the booking and a clock — nothing else can answer it (R01, D01).
- *
- * Both boundaries are the same decision twice: **the named instant belongs to the state it
- * opens.** At exactly `startsAt` the session is `open`, because that is the minute the mentee
- * paid for and a screen that still said "not started" at the time printed on it would be
- * wrong about the product's own promise. At exactly `endsAt` it is `ended`, because 25 minutes
- * must not mean 25 minutes and a tick.
- */
-/**
  * The transcript as the operator reads it to resolve a dispute (E05-S03). Names both parties
  * rather than "you" and a counterpart, because the reader is neither.
  */
@@ -113,6 +104,15 @@ export interface OperatorTranscriptDto {
   answer: SessionAnswerDto | null;
 }
 
+/**
+ * The window, from the booking and a clock — nothing else can answer it (R01, D01).
+ *
+ * Both boundaries are the same decision twice: **the named instant belongs to the state it
+ * opens.** At exactly `startsAt` the session is `open`, because that is the minute the mentee
+ * paid for and a screen that still said "not started" at the time printed on it would be
+ * wrong about the product's own promise. At exactly `endsAt` it is `ended`, because 25 minutes
+ * must not mean 25 minutes and a tick.
+ */
 export function sessionWindow(booking: IBooking, now: Date): SessionWindow {
   const startsAt = booking.startsAt.getTime();
   const endsAt = startsAt + booking.lengthMinutes * 60_000;
@@ -258,15 +258,6 @@ export class TextSessionService {
   }
 
   /**
-   * Post — or replace — the written answer (#27). Only the booking's mentor may, and not
-   * before the window opens.
-   *
-   * Allowed while the session is still open: the answer is the deliverable, not a post-session
-   * ceremony. Replacing overwrites the body and leaves `writtenAnswerAt` at the first posting,
-   * so the mentee is told when the answer first arrived. The clock is read here rather than
-   * trusted from the read that drew the screen, so `409` is decided by the server.
-   */
-  /**
    * The operator's read of a **disputed** session's transcript (E05-S03) — the one deliberate
    * exception to "a session is readable only by its two parties" (R02), documented in
    * `BACKWARD_COMPATIBILITY.md`. It exists for dispute resolution alone, so it refuses with
@@ -300,6 +291,15 @@ export class TextSessionService {
     };
   }
 
+  /**
+   * Post — or replace — the written answer (#27). Only the booking's mentor may, and not
+   * before the window opens.
+   *
+   * Allowed while the session is still open: the answer is the deliverable, not a post-session
+   * ceremony. Replacing overwrites the body and leaves `writtenAnswerAt` at the first posting,
+   * so the mentee is told when the answer first arrived. The clock is read here rather than
+   * trusted from the read that drew the screen, so `409` is decided by the server.
+   */
   async postAnswer(bookingId: string, input: AnswerUpdateInput): Promise<SessionAnswerDto> {
     const { session, booking } = await this.party(bookingId);
     // A party but not the mentor (the mentee) gets the session's own wording, not the generic one.

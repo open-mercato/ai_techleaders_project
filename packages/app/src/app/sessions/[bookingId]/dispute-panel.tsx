@@ -38,6 +38,10 @@ function RaiseForm({ bookingId, onRaised }: { bookingId: string; onRaised: () =>
       endpoint="/api/disputes"
       submitLabel="Raise a dispute"
       onSuccess={onRaised}
+      // The other party may have raised one first; show it rather than a dead form.
+      onError={(error) => {
+        if (error.code === 'conflict') onRaised();
+      }}
     />
   </section>;
 }
@@ -68,11 +72,13 @@ export function DisputePanel({ bookingId, windowState, timeZone }: DisputePanelP
       <p className="dm-product-callout">
         {`A dispute about this session was raised on ${dateLabel(dispute.raisedAt, timeZone)}. The DevMentor team is reviewing the transcript and will record an outcome here.`}
       </p>
+      <p>{`Reason given: ${dispute.reason}`}</p>
     </section>;
   }
   return <>
     <section className="dm-product-panel" aria-label="Dispute outcome">
       <h3 className="dm-product-title">Dispute resolved</h3>
+      <p className="dm-product-muted">{`Reason given: ${dispute.reason}`}</p>
       <p className="dm-product-callout">
         {`Outcome: ${DISPUTE_OUTCOME_LABELS[dispute.outcome as NonNullable<DisputeDto['outcome']>]}`}
       </p>

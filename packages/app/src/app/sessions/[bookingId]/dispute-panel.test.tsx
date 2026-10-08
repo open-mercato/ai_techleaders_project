@@ -91,6 +91,7 @@ describe('DisputePanel', () => {
     panel();
     expect(screen.getByRole('heading', { name: 'Dispute under review' })).toBeTruthy();
     expect(screen.getByText(/raised on 8 October 2026/)).toBeTruthy();
+    expect(screen.getByText('Reason given: It ended early.')).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Raise a dispute' })).toBeNull();
   });
 
@@ -101,7 +102,23 @@ describe('DisputePanel', () => {
     expect(screen.getByText('Outcome: Refunded by hand by the DevMentor team')).toBeTruthy();
     expect(screen.getByText('We refunded the session by hand.')).toBeTruthy();
     expect(screen.getByText('Recorded on 9 October 2026.')).toBeTruthy();
+    expect(screen.getByText('Reason given: It ended early.')).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Raise a dispute' })).toBeTruthy();
+  });
+
+  it('re-reads the dispute when the other party raised one first, and only then', async () => {
+    const fetch = vi.fn()
+      .mockResolvedValueOnce(new Response(JSON.stringify({ ok: false, error: { code: 'conflict', message: 'Already open.' } }), { status: 409, headers: { 'content-type': 'application/json' } }))
+      .mockResolvedValueOnce(new Response(JSON.stringify({ ok: false, error: { code: 'forbidden', message: 'Not yours.' } }), { status: 403, headers: { 'content-type': 'application/json' } }));
+    vi.stubGlobal('fetch', fetch);
+    panel('ended');
+    fireEvent.change(screen.getByLabelText(/What went wrong\?/), { target: { value: 'It ended early.' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Raise a dispute' }));
+    await waitFor(() => expect(reload).toHaveBeenCalledOnce());
+
+    fireEvent.click(screen.getByRole('button', { name: 'Raise a dispute' }));
+    expect(await screen.findByText('Not yours.')).toBeTruthy();
+    expect(reload).toHaveBeenCalledOnce();
   });
 
   it('labels a no-refund outcome', () => {

@@ -95,7 +95,9 @@ function harness({
       if (entity === Dispute) return disputes.find((row) => row.id === where.id) ?? null;
       throw new Error('unexpected findOne');
     }),
-    find: vi.fn(async () => disputes),
+    find: vi.fn(async (_entity: unknown, where: { id?: { $ne: string } }) =>
+      where.id === undefined ? disputes : disputes.filter((row) => row.id !== where.id!.$ne),
+    ),
     create: vi.fn((_entity: unknown, data: Record<string, unknown>) => ({
       id: 'created-dispute',
       createdAt: RAISED_AT,
@@ -262,8 +264,40 @@ describe('DisputeService operator reads', () => {
       outcomeNote: null,
       resolvedAt: null,
       transcript: TRANSCRIPT,
+      history: [],
     });
     expect(textSessionService.getForOperator).toHaveBeenCalledExactlyOnceWith(BOOKING_ID);
+  });
+
+  it('shows the operator the session\'s other disputes, newest first, with their outcomes', async () => {
+    const earlier = dispute({
+      id: 'dispute-0',
+      status: 'resolved',
+      outcome: 'no_refund',
+      outcomeNote: 'Covered.',
+      resolvedAt: STARTS_AT,
+      createdAt: new Date('2026-10-08T10:40:00.000Z'),
+    });
+    const pending = dispute({ id: 'dispute-x', reason: 'Another view.', createdAt: RAISED_AT });
+    const { service, em } = harness({ session: asOperator, disputes: [dispute(), earlier, pending] });
+    const detail = await service.getForOperator('dispute-1');
+    expect(detail.history).toEqual([
+      {
+        id: 'dispute-0',
+        status: 'resolved',
+        reason: earlier.reason,
+        raisedAt: '2026-10-08T10:40:00.000Z',
+        outcome: 'no_refund',
+        outcomeNote: 'Covered.',
+        resolvedAt: STARTS_AT.toISOString(),
+      },
+      expect.objectContaining({ id: 'dispute-x', outcome: null, outcomeNote: null, resolvedAt: null }),
+    ]);
+    expect(em.find).toHaveBeenCalledWith(
+      Dispute,
+      { booking: BOOKING_ID, id: { $ne: 'dispute-1' } },
+      { orderBy: { createdAt: 'desc', id: 'desc' } },
+    );
   });
 
   it('404s an unknown dispute without reading any transcript', async () => {
