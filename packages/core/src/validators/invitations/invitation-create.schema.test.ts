@@ -1,5 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { invitationCreateSchema, invitationReportQuerySchema } from './invitation-create.schema';
+import {
+  INVITATION_STACK_TAG_OPTIONS,
+  invitationCreateSchema,
+  invitationReportQuerySchema,
+} from './invitation-create.schema';
 
 const valid = {
   batchId: '40000000-0000-4000-8000-000000000001',
@@ -24,6 +28,10 @@ describe('invitationCreateSchema', () => {
         stackTags: ['TypeScript', 'React', 'Python', 'AI agents'],
       }).stackTags,
     ).toHaveLength(4);
+  });
+
+  it('offers exactly the four R16 technologies', () => {
+    expect(INVITATION_STACK_TAG_OPTIONS).toEqual(['TypeScript', 'React', 'Python', 'AI agents']);
   });
 
   it('requires a batch id', () => {

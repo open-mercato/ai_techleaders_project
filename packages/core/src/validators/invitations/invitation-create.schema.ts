@@ -11,6 +11,9 @@ import { emailSchema } from '../auth/fields';
  * address is validated here and normalised by the service, which owns what counts as the
  * same person.
  */
+/** The four R16 technologies, for the form's choice list (browser-safe: no `db` import). */
+export const INVITATION_STACK_TAG_OPTIONS = StackTags.values;
+
 export const invitationCreateSchema = z.object({
   batchId: z.uuid('Choose the batch to invite into.'),
   email: emailSchema,
