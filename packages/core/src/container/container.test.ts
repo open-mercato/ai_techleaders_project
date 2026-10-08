@@ -375,6 +375,15 @@ describe('getContainer', () => {
     expect(logger.info).toHaveBeenCalledWith(payload, 'notes.note.declined');
   });
 
+  it('logs the default disputes.dispute.resolved subscriber, without the reason or the note', async () => {
+    const container = await getContainer();
+    const payload = { disputeId: 'dispute-1', bookingId: 'booking-1', outcome: 'no_refund' as const };
+
+    await container.cradle.eventBus.emit('disputes.dispute.resolved', payload);
+
+    expect(logger.info).toHaveBeenCalledWith(payload, 'disputes.dispute.resolved');
+  });
+
   it('logs the default bookings.booking.confirmed subscriber', async () => {
     const container = await getContainer();
     const payload = {
@@ -407,9 +416,10 @@ describe('withScope', () => {
       cradle.mentorProfileService,
       cradle.slotService,
       cradle.platformSettingsService,
+      cradle.disputeService,
     ]);
 
-    expect(services).toHaveLength(5);
+    expect(services).toHaveLength(6);
     expect(services.every(Boolean)).toBe(true);
   });
 

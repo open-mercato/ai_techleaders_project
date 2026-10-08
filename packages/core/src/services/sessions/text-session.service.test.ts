@@ -560,3 +560,56 @@ describe('TextSessionService.postAnswer', () => {
     ).rejects.toBeInstanceOf(UnauthorizedError);
   });
 });
+
+describe('TextSessionService.getForOperator (E05-S03 scoping exception)', () => {
+  const OPERATOR: Session = { userId: 'operator-1', roles: ['operator'] };
+
+  it('is operator-only', async () => {
+    await expect(makeHarness({ session: null }).service.getForOperator(BOOKING_ID)).rejects.toBeInstanceOf(
+      UnauthorizedError,
+    );
+    // A party of the session is still not the operator.
+    await expect(makeHarness().service.getForOperator(BOOKING_ID)).rejects.toBeInstanceOf(ForbiddenError);
+  });
+
+  it('refuses a booking that does not exist or was never disputed: no general transcript browser', async () => {
+    await expect(
+      makeHarness({ session: OPERATOR, stored: null }).service.getForOperator(BOOKING_ID),
+    ).rejects.toThrow(SESSION_NOT_FOUND_MESSAGE);
+    const undisputed = makeHarness({ session: OPERATOR, count: 0 });
+    await expect(undisputed.service.getForOperator(BOOKING_ID)).rejects.toBeInstanceOf(NotFoundError);
+    expect(undisputed.em.find).not.toHaveBeenCalled();
+  });
+
+  it('returns both parties by name, the whole transcript in order, and the answer', async () => {
+    const h = makeHarness({
+      session: OPERATOR,
+      count: 1,
+      stored: booking({ writtenAnswer: 'Validate at the edge.', writtenAnswerAt: ENDS_AT }),
+      now: new Date('2026-09-15T10:00:00.000Z'),
+    });
+
+    await expect(h.service.getForOperator(BOOKING_ID)).resolves.toEqual({
+      bookingId: BOOKING_ID,
+      menteeName: 'Jamie Chen',
+      mentorName: 'Alex Laurent',
+      lengthMinutes: 50,
+      window: { state: 'ended', startsAt: STARTS_AT.toISOString(), endsAt: ENDS_AT.toISOString() },
+      messages: [
+        {
+          id: 'm1',
+          authorId: MENTEE_ID,
+          authorName: 'Jamie Chen',
+          body: 'Where should I validate it?',
+          createdAt: '2026-09-14T16:01:00.000Z',
+        },
+      ],
+      answer: { body: 'Validate at the edge.', postedAt: ENDS_AT.toISOString() },
+    });
+    expect(h.em.find).toHaveBeenCalledWith(
+      SessionMessage,
+      { booking: BOOKING_ID },
+      { populate: ['author'], orderBy: { createdAt: 'asc', id: 'asc' } },
+    );
+  });
+});

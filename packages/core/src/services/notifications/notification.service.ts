@@ -271,6 +271,26 @@ export class NotificationService {
   }
 
   /** Write the durable record, then try the email. Order is the point. */
+  /**
+   * Tell both parties the operator resolved a dispute about their session (E05-S03). The mail
+   * links to the session, where the outcome and its note are shown behind the party check;
+   * neither the reason nor the note is in the message.
+   */
+  async onDisputeResolved(bookingId: string): Promise<void> {
+    const booking = await this.sessionBooking(bookingId, 'booking vanished before the dispute notification');
+    if (booking === null) return;
+
+    const link = `${this.env.APP_URL}/sessions/${booking.id}`;
+    for (const recipient of [booking.mentee, booking.mentorProfile.user]) {
+      await this.tell(booking, 'dispute_resolved', recipient, {
+        subject: 'A dispute about your session was resolved',
+        text:
+          'The DevMentor team recorded an outcome for the dispute about your text session.\n'
+          + `Read the outcome and its note in the session: ${link}\n`,
+      });
+    }
+  }
+
   private async tell(
     booking: IBooking,
     kind: NotificationKind,

@@ -120,6 +120,18 @@ export interface EventMap {
     menteeId: string;
     postedAt: string;
   };
+  /**
+   * The operator recorded the outcome of a quality dispute (E05-S03, D10/R09).
+   *
+   * Emitted **after** the resolution commits; the subscriber tells both parties. The payload
+   * carries ids and the outcome, never the reason or the note. No money moves on this event:
+   * a `manual_refund` outcome records a refund the operator made by hand.
+   */
+  'disputes.dispute.resolved': {
+    disputeId: string;
+    bookingId: string;
+    outcome: 'no_refund' | 'manual_refund';
+  };
 }
 
 export type EventId = keyof EventMap;

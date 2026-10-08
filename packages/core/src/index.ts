@@ -141,6 +141,7 @@ export {
   type SessionAnswerDto,
   type SessionMessageDto,
   type SessionViewDto,
+  type OperatorTranscriptDto,
   type SessionWindow,
   type SessionWindowState,
 } from './services/sessions/text-session.service';
@@ -249,6 +250,27 @@ export {
   type Cents,
   type PriceBounds,
 } from './money/money';
+export {
+  DISPUTE_ALREADY_OPEN_MESSAGE,
+  DISPUTE_ALREADY_RESOLVED_MESSAGE,
+  DISPUTE_NOT_A_PARTY_MESSAGE,
+  DISPUTE_NOT_CONFIRMED_MESSAGE,
+  DISPUTE_NOT_STARTED_MESSAGE,
+  DisputeService,
+  type DisputeDto,
+  type OperatorDisputeDetailDto,
+  type OperatorDisputeSummaryDto,
+} from './services/disputes/dispute.service';
+export {
+  disputeCreateSchema,
+  MAX_DISPUTE_TEXT_LENGTH,
+  type DisputeCreateInput,
+} from './validators/disputes/dispute-create.schema';
+export {
+  DISPUTE_OUTCOME_VALUES,
+  disputeResolveSchema,
+  type DisputeResolveInput,
+} from './validators/disputes/dispute-resolve.schema';
 export {
   PlatformSettingsService,
   PLATFORM_SETTINGS_UNAVAILABLE_MESSAGE,
