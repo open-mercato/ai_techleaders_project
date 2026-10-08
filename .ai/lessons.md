@@ -7,6 +7,11 @@ when and how to add entries.
 Format: `- YYYY-MM-DD — one-line summary [(details)](lessons/slug.md)`
 Omit the link for lessons short enough to state inline.
 
+- 2026-10-08 — When the user asks for a spec for an *epic* but links one story, spec the
+  epic: the one-capability-per-spec default narrowed "EPIC-05" to the linked #30 and the
+  user corrected it — the named scope wins over the linked artifact; raise the split as a
+  question only when the wording itself is ambiguous.
+
 <!-- Add new entries below this line, most recent first. -->
 
 - 2026-10-06 — **Demo controls must read their state from the model, not mirror it in React state.** The operator "fail next request" checkbox kept a local `useState` copy and reset it on every `devmentor:operator-result` event, so a scenario switch unticked the box while the model still held the armed failure. Render `operatorDemo.getFailure()` and redraw on the event instead, as the session controls already do with `sessionDemo.getFailure`. The same rule caught a shared "Draft saved" string leaking between the answer and note editors: key UI status by the thing it describes.
