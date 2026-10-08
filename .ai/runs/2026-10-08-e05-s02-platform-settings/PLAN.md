@@ -17,7 +17,7 @@
 | 2 | 2.2 | `/admin/settings` page + client, nav link `Settings` | inline | done | 0a2bfc5 |
 | 2 | 2.3 | Integration scenario + migration integration check | inline | done | 2e1f171 |
 | 2 | 2.4 | Docs: `BACKWARD_COMPATIBILITY.md` §3/§4, `docs/DEVELOPMENT.md` | inline | done | cc78e90 |
-| 2 | 2.2-review-fix | Review: webhook reads the policy before its transaction, BC §2 describes the async scoped API, stale "saved" retracted | inline | done | bec03f7 |
+| 2 | 2.2-review-fix | Review: webhook reads the policy before its transaction, BC §2 describes the async scoped API, stale "saved" retracted | inline | done | b85a3b8 |
 
 ## Goal
 

@@ -13,3 +13,7 @@
 
 ## 2026-10-08T13:12:53Z — final gate
 - Full gate green; API smoke 15/15 on the built app against embedded PostgreSQL 17, including a real webhook confirmation at the new fee. Browser suite deferred to CI.
+
+## 2026-10-08T13:19:07Z — review and run end
+- Independent review: APPROVE with 3 minors (webhook policy read inside tx, stale BC §2 text, stale "saved") → fixed in `2.2-review-fix`; nits recorded in the review comment.
+- Run complete; PR #93 flipped to ready.
