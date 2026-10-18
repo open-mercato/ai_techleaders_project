@@ -50,6 +50,7 @@ jobs:
           cache: npm
       - run: npm ci --include=optional
       - run: npm run lint
+      - run: npm run check:agents
 
   unit:
     name: Unit tests
