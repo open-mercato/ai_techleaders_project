@@ -25,6 +25,9 @@ const INVITATIONS_MIGRATION = 'Migration20260910130526_invitations';
 const MENTOR_PAGE_MIGRATION = 'Migration20260910163000_mentor_page';
 const AVAILABILITY_MIGRATION = 'Migration20260910170021_availability_slots';
 const MENTOR_PRICES_MIGRATION = 'Migration20260910185543_mentor_prices';
+const NOTE_DECISION_NOTIFICATIONS_MIGRATION =
+  'Migration20261005094000_note_decision_notifications';
+const INVITATION_BATCHES_MIGRATION = 'Migration20261008120000_invitation_batches';
 
 /** A row created before `auth-identity` — the population the backfill exists for. */
 const LEGACY_EMAIL = 'legacy@devmentor.test';
@@ -1053,6 +1056,59 @@ describe('TC-DB-001 the auth-identity and auth-password migrations', () => {
     expect(await mentorPriceColumns()).toHaveLength(2);
     expect(await mentorPriceConstraints()).toHaveLength(2);
     expect(await appliedMigrations()).toContain(MENTOR_PRICES_MIGRATION);
+  });
+
+  it('backfills pre-batch invitations into batch 0, reverts, and opens no batch 0 for an empty table', async () => {
+    // To the migration *before* invitation-batches by name, so this keeps testing it when
+    // later migrations land.
+    await rollbackTo(NOTE_DECISION_NOTIFICATIONS_MIGRATION);
+    await query(`delete from invitations`);
+    await query(`
+      insert into invitations
+        (id, created_at, updated_at, email, token_hash, stack_tags, expires_at, batch)
+      values
+        (gen_random_uuid(), '2026-09-01T10:00:00Z', now(), 'early@devmentor.test', repeat('e', 64),
+         '{TypeScript}', now() + interval '14 days', 'pilot-1'),
+        (gen_random_uuid(), '2026-09-02T10:00:00Z', now(), 'later@devmentor.test', repeat('f', 64),
+         '{React}', now() + interval '14 days', null)
+    `);
+
+    await migrate();
+    expect(await appliedMigrations()).toContain(INVITATION_BATCHES_MIGRATION);
+    const batches = await query<{ number: number; opened_by_id: string | null; created_at: Date }>(
+      `select number, opened_by_id, created_at from invitation_batches`,
+    );
+    expect(batches).toHaveLength(1);
+    expect(batches[0]?.number).toBe(0);
+    expect(batches[0]?.opened_by_id).toBeNull();
+    expect(new Date(batches[0]!.created_at).toISOString()).toBe('2026-09-01T10:00:00.000Z');
+    expect(
+      await query(`
+        select 1 from invitations i join invitation_batches b on b.id = i.batch_id
+        where b.number = 0
+      `),
+    ).toHaveLength(2);
+    expect(
+      await query(`
+        select column_name from information_schema.columns
+        where table_name = 'invitations' and column_name = 'batch'
+      `),
+    ).toHaveLength(0);
+    expect(
+      await constraintFrom(() => query(`delete from invitation_batches where number = 0`)),
+    ).toBe('invitations_batch_id_foreign');
+
+    // Down restores the label column, empty: the old labels are a recorded one-way loss.
+    await rollbackTo(NOTE_DECISION_NOTIFICATIONS_MIGRATION);
+    expect(
+      await query(`select table_name from information_schema.tables where table_name = 'invitation_batches'`),
+    ).toHaveLength(0);
+    expect(await query(`select 1 from invitations where batch is null`)).toHaveLength(2);
+
+    // With no invitations at all, nothing is backfilled and no batch 0 exists.
+    await query(`delete from invitations`);
+    await migrate();
+    expect(await query(`select 1 from invitation_batches`)).toHaveLength(0);
   });
 
   it('matches the complete entity model after all migrations', async () => {

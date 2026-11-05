@@ -1,26 +1,28 @@
-import { StackTags, withScope, type InvitationService, type StackTag } from '@devmentor/core';
+import { withScope, type InvitationService } from '@devmentor/core';
 import { closeOrm } from '@devmentor/db';
 
-type InviteService = Pick<InvitationService, 'create' | 'revoke' | 'resend'>;
+type InviteService = Pick<InvitationService, 'revoke' | 'resend'>;
 
 export interface InviteEffects {
   invitationService: InviteService;
   writeLine(value: string): void;
 }
 
-type ParsedCommand =
-  | {
-      action: 'create';
-      target: string;
-      operator: string;
-      stackTags: StackTag[];
-      batch?: string;
-    }
-  | { action: 'revoke' | 'resend'; target: string; operator: string };
+type ParsedCommand = { action: 'revoke' | 'resend'; target: string; operator: string };
 
-const USAGE =
-  'Usage: npm run invite -- <create|revoke|resend> <email-or-id> --operator <label> ' +
-  '[--tags TypeScript,React] [--batch label]';
+const USAGE = 'Usage: npm run invite -- <revoke|resend> <invitation-id> --operator <label>';
+
+/**
+ * Why `create` is gone (E05-S01, Q3 of `.ai/specs/2026-10-06-operator.md`): an invitation now
+ * belongs to a batch of 20, and the batch cap and the D18 stop rule live in
+ * `InvitationService.createInBatch`, which only an operator session can call. A script that
+ * created invitations would be the one path around both, so it refuses and says where
+ * creation lives. `revoke` and `resend` threaten neither rule and keep working here until
+ * their UI lands.
+ */
+export const CREATE_MOVED_MESSAGE =
+  'Invitations are now created on /admin/invitations (batches of 20, with the D18 stop rule). ' +
+  'This script only revokes and resends.';
 
 function option(args: string[], name: string): string | undefined {
   const index = args.indexOf(name);
@@ -34,7 +36,10 @@ function option(args: string[], name: string): string | undefined {
 
 function parseCommand(args: string[]): ParsedCommand {
   const [action, target] = args;
-  if (action !== 'create' && action !== 'revoke' && action !== 'resend') {
+  if (action === 'create') {
+    throw new Error(CREATE_MOVED_MESSAGE);
+  }
+  if (action !== 'revoke' && action !== 'resend') {
     throw new Error(USAGE);
   }
   if (target === undefined || target.trim() === '') {
@@ -44,52 +49,11 @@ function parseCommand(args: string[]): ParsedCommand {
   if (!operator) {
     throw new Error(`--operator is required for the shared audit note. ${USAGE}`);
   }
-
-  if (action !== 'create') {
-    return { action, target: target.trim(), operator };
-  }
-
-  const tags = option(args, '--tags');
-  if (!tags) {
-    throw new Error(`--tags is required when creating an invitation. ${USAGE}`);
-  }
-  const stackTags = tags.split(',').map((tag) => tag.trim());
-  if (stackTags.length > 4) {
-    throw new Error('An invitation may include at most four stack tags.');
-  }
-  const parsedTags = StackTags.schema.array().safeParse(stackTags);
-  if (!parsedTags.success) {
-    throw new Error(`Stack tags must be one of: ${StackTags.values.join(', ')}.`);
-  }
-  const normalizedEmail = target.trim().toLowerCase();
-  if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(normalizedEmail)) {
-    throw new Error('Create requires a valid email address.');
-  }
-  const batch = option(args, '--batch');
-  return {
-    action,
-    target: normalizedEmail,
-    operator,
-    stackTags: parsedTags.data,
-    ...(batch ? { batch } : {}),
-  };
+  return { action, target: target.trim(), operator };
 }
 
 export async function runInvite(args: string[], effects: InviteEffects): Promise<void> {
   const command = parseCommand(args);
-  if (command.action === 'create') {
-    const result = await effects.invitationService.create({
-      email: command.target,
-      stackTags: command.stackTags,
-      ...(command.batch ? { batch: command.batch } : {}),
-    });
-    effects.writeLine(
-      `operator=${command.operator} action=create invitation=${result.id} email=${result.email}`,
-    );
-    effects.writeLine(result.link);
-    return;
-  }
-
   if (command.action === 'revoke') {
     const result = await effects.invitationService.revoke(command.target);
     effects.writeLine(
@@ -105,7 +69,7 @@ export async function runInvite(args: string[], effects: InviteEffects): Promise
 
 /**
  * `tsx -e` has no script filename in `process.argv`: its first user argument is at
- * index 1. Keep that wrapper-specific shift explicit so `npm run invite -- create …`
+ * index 1. Keep that wrapper-specific shift explicit so `npm run invite -- revoke …`
  * does not silently discard the subcommand.
  */
 export function evalArguments(argv: readonly string[]): string[] {
