@@ -13,8 +13,8 @@ const profile = {
   stackTags: ['TypeScript', 'AI agents'],
   prices: { price25Cents: 9_001, price50Cents: 18_090, currency: 'PLN' },
   slots: [
-    { id: 'boundary', startsAt: '2026-09-10T18:00:00.000Z', meetsLeadTime: true },
-    { id: 'late', startsAt: '2026-09-10T18:30:00.000Z', meetsLeadTime: false },
+    { id: 'boundary', startsAt: '2026-09-10T18:00:00.000Z', meetsLeadTime: true, viableLengths: [25, 50] },
+    { id: 'late', startsAt: '2026-09-10T18:30:00.000Z', meetsLeadTime: false, viableLengths: [25, 50] },
   ],
 };
 
@@ -53,4 +53,18 @@ it.each([null, undefined])('shows an unpriced state without hiding availability 
 it('renders supplied preview actions in a distinct footer', () => {
   const { container } = render(<MentorPageView profile={profile} actions={<a href="/mentor/profile">Back to editing</a>} />);
   expect(container.querySelector('footer')?.contains(screen.getByRole('link', { name: 'Back to editing' }))).toBe(true);
+});
+
+it('does not call a booked time available, but keeps a partly booked one available (#74)', () => {
+  render(<MentorPageView profile={{
+    ...profile,
+    slots: [
+      { id: 'taken', startsAt: '2026-09-10T18:00:00.000Z', meetsLeadTime: true, viableLengths: [] },
+      { id: 'short', startsAt: '2026-09-10T19:00:00.000Z', meetsLeadTime: true, viableLengths: [25] },
+    ],
+  }} />);
+  expect(screen.getAllByRole('status').map((status) => status.textContent)).toEqual([
+    'Unavailable because this time is already booked.',
+    'Available',
+  ]);
 });

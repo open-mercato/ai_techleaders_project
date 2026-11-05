@@ -3,7 +3,14 @@ export interface BookableSlot {
   startsAt: string;
   /** Computed by the server against its own clock — the browser's is not authoritative. */
   meetsLeadTime: boolean;
+  /**
+   * The lengths the server will still sell at this time — those that run into none of the
+   * mentor's bookings (#74). Empty when the time is taken.
+   */
+  viableLengths: SessionMinutes[];
 }
+
+export type SessionMinutes = 25 | 50;
 
 export interface SlotChoice {
   id: string;
@@ -19,6 +26,29 @@ export interface SlotDay {
 }
 
 export const LEAD_TIME_REASON = 'Starts in less than two hours.';
+export const BOOKED_REASON = 'Already booked.';
+export const LENGTH_TAKEN_REASON = 'Runs into a session that is already booked.';
+
+/**
+ * Why a slot cannot be chosen, if it cannot. The lead time is reported first: a time inside
+ * the two-hour window is unavailable whatever is booked around it.
+ */
+function slotBlockedReason(slot: BookableSlot): string | undefined {
+  if (!slot.meetsLeadTime) return LEAD_TIME_REASON;
+  if (slot.viableLengths.length === 0) return BOOKED_REASON;
+  return undefined;
+}
+
+/**
+ * Why a length cannot be booked at the chosen time, if it cannot. With no time chosen yet
+ * every length is open, because the answer depends on the time.
+ */
+export function lengthUnavailableReason(
+  slot: BookableSlot | null,
+  minutes: SessionMinutes,
+): string | undefined {
+  return slot === null || slot.viableLengths.includes(minutes) ? undefined : LENGTH_TAKEN_REASON;
+}
 
 /**
  * Group published times into the day-by-day shape `AvailabilityPicker` renders.
@@ -28,9 +58,9 @@ export const LEAD_TIME_REASON = 'Starts in less than two hours.';
  * `LocalTime` uses, and for the same reason: a label computed from the server's zone and
  * then re-computed from the browser's is a hydration mismatch.
  *
- * The lead-time refusal is presentation of a **server** decision. `meetsLeadTime` arrives
- * on the slot; nothing here re-derives it from the browser's clock, which a mentee can set
- * to whatever they like.
+ * The lead-time and booked refusals are presentation of **server** decisions.
+ * `meetsLeadTime` and `viableLengths` arrive on the slot; nothing here re-derives them from
+ * the browser's clock, which a mentee can set to whatever they like.
  */
 export function groupSlotsByDay(slots: BookableSlot[], timeZone: string): SlotDay[] {
   const dayKey = new Intl.DateTimeFormat('en-CA', {
@@ -56,20 +86,21 @@ export function groupSlotsByDay(slots: BookableSlot[], timeZone: string): SlotDa
     const at = new Date(slot.startsAt);
     const date = dayKey.format(at);
     const day = days.get(date) ?? { date, label: dayLabel.format(at), slots: [] };
+    const blockedReason = slotBlockedReason(slot);
     day.slots.push({
       id: slot.id,
       start: slot.startsAt,
       label: timeLabel.format(at),
-      ...(slot.meetsLeadTime ? {} : { blockedReason: LEAD_TIME_REASON }),
+      ...(blockedReason === undefined ? {} : { blockedReason }),
     });
     days.set(date, day);
   }
   return [...days.values()];
 }
 
-/** The slot a caller may act on: present, and not refused by the lead-time rule. */
+/** The slot a caller may act on: present, outside the lead time, and not fully booked. */
 export function bookableSlot(slots: BookableSlot[], slotId: string | null): BookableSlot | null {
   if (slotId === null) return null;
   const found = slots.find((slot) => slot.id === slotId);
-  return found !== undefined && found.meetsLeadTime ? found : null;
+  return found !== undefined && slotBlockedReason(found) === undefined ? found : null;
 }

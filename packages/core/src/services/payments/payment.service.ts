@@ -184,6 +184,13 @@ export class PaymentService {
     let confirmed: IBooking | null = null;
     let outcome: WebhookOutcome;
 
+    // Warm the per-request policy memo **before** the transaction (E05-S02). The policy is
+    // read through the scope's EntityManager, not `tx`, so reading it inside would hold the
+    // transaction's connection while waiting for a second one — a pool exhaustion under a
+    // burst of webhooks. A failure here is swallowed: it is not memoised, so a confirmation
+    // inside still reads (and fails closed with the 503) exactly as before.
+    await this.platformSettingsService?.get().catch(() => undefined);
+
     try {
       outcome = await this.em.transactional(async (tx) => {
         tx.persist(tx.create(ProcessedWebhookEvent, {
@@ -222,8 +229,8 @@ export class PaymentService {
         if (settings === undefined) {
           throw new ServiceUnavailableError(PLATFORM_SETTINGS_UNAVAILABLE_MESSAGE);
         }
-        const split = settings.splitFor(booking.priceCents);
-        booking.feePercentApplied = settings.get().feePercent;
+        const split = await settings.splitFor(booking.priceCents);
+        booking.feePercentApplied = (await settings.get()).feePercent;
         booking.platformFeeCents = split.platformFeeCents;
         booking.mentorShareCents = split.mentorShareCents;
 

@@ -25,6 +25,7 @@ import type { SlotPublicDto, SlotService } from '../availability/slot.service';
 import {
   PLATFORM_SETTINGS_UNAVAILABLE_MESSAGE,
   type PlatformSettings,
+  type PlatformSettingsDetails,
   type PlatformSettingsService,
 } from '../operator/platform-settings.service';
 import { mentorOfferReady, mentorPagePublishable } from './readiness';
@@ -40,6 +41,24 @@ export const MAX_SLUG_ATTEMPTS = 100;
  * this screen. Raising it is not the fix; adding search or pagination is.
  */
 export const MAX_LISTED_MENTORS = 100;
+
+/** A mentor whose current price sits outside the policy (E05-S02) — flagged, never changed. */
+export interface OutOfBoundsMentorDto {
+  id: string;
+  /** `null` until the page has been published once. */
+  slug: string | null;
+  displayName: string;
+  price25Cents: number | null;
+  price50Cents: number | null;
+  /** Which of the two prices is outside its bounds. */
+  outOfBounds: ('25' | '50')[];
+}
+
+/** The operator settings screen's view: the policy, its last change, and who is outside it. */
+export interface OperatorSettingsDto {
+  settings: PlatformSettingsDetails;
+  outOfBounds: OutOfBoundsMentorDto[];
+}
 
 export interface MentorPricesDto {
   price25Cents: number;
@@ -202,19 +221,22 @@ export class MentorProfileService {
     void session.catch(() => undefined);
   }
 
-  private settings(): PlatformSettings {
+  private async settings(): Promise<PlatformSettings> {
     if (this.platformSettingsService === undefined) {
       throw new ServiceUnavailableError(PLATFORM_SETTINGS_UNAVAILABLE_MESSAGE);
     }
     return this.platformSettingsService.get();
   }
 
-  private ownerDto(profile: IMentorProfile): MentorProfileOwnerDto {
-    return toOwnerDto(profile, this.platformSettingsService?.get());
+  private async ownerDto(profile: IMentorProfile): Promise<MentorProfileOwnerDto> {
+    return toOwnerDto(profile, await this.platformSettingsService?.get());
   }
 
-  private publicDto(profile: IMentorProfile, slots: SlotPublicDto[]): MentorProfilePublicDto {
-    return toPublicDto(profile, slots, this.platformSettingsService?.get());
+  private async publicDto(
+    profile: IMentorProfile,
+    slots: SlotPublicDto[],
+  ): Promise<MentorProfilePublicDto> {
+    return toPublicDto(profile, slots, await this.platformSettingsService?.get());
   }
 
   private async mentorSession(): Promise<Session> {
@@ -261,13 +283,13 @@ export class MentorProfileService {
         });
       }
       await tx.flush();
-      return this.ownerDto(profile);
+      return await this.ownerDto(profile);
     });
   }
 
   async updatePrices(input: MentorPricesUpdateInput): Promise<MentorProfileOwnerDto> {
     const session = await this.mentorSession();
-    const settings = this.settings();
+    const settings = await this.settings();
     const parsed = {
       price25: parseMajorAmount(input.price25),
       price50: parseMajorAmount(input.price50),
@@ -306,7 +328,9 @@ export class MentorProfileService {
         const outcome = await this.em.transactional(
           async (tx) => {
             const profile = await this.ownerProfile(tx, session.userId, true);
-            if (profile.publishedAt !== null) return { dto: this.ownerDto(profile), published: false };
+            if (profile.publishedAt !== null) {
+              return { dto: await this.ownerDto(profile), published: false };
+            }
 
             mentorPagePublishable.assert({
               publicWorkUrl: profile.publicWorkUrl ?? null,
@@ -316,7 +340,7 @@ export class MentorProfileService {
             if (profile.slug === null) profile.slug = uniqueSlug(profile.user.displayName, attempt);
             profile.publishedAt = this.clock.now();
             await tx.flush();
-            return { dto: this.ownerDto(profile), published: true };
+            return { dto: await this.ownerDto(profile), published: true };
           },
           { clear: true },
         );
@@ -341,7 +365,7 @@ export class MentorProfileService {
       const profile = await this.ownerProfile(tx, session.userId, true);
       profile.publishedAt = null;
       await tx.flush();
-      return this.ownerDto(profile);
+      return await this.ownerDto(profile);
     });
   }
 
@@ -364,7 +388,7 @@ export class MentorProfileService {
    */
   async listPublished(tag?: StackTag | null): Promise<MentorListingDto[]> {
     const now = this.clock.now();
-    const settings = this.settings();
+    const settings = await this.settings();
 
     const profiles = await this.em.find(
       MentorProfile,
@@ -411,6 +435,44 @@ export class MentorProfileService {
         nextAvailableAt: nextAvailableAt.toISOString(),
       }];
     });
+  }
+
+  /**
+   * Mentors whose current 25- or 50-minute price falls outside `settings` (E05-S02, R08) —
+   * shown on the operator's settings screen and **never changed**: a mentor is held to the
+   * bounds on their next price save (`updatePrices`). An unset price is not out of bounds.
+   * Operator-only and read-only.
+   */
+  async listOutOfBounds(settings: PlatformSettings): Promise<OutOfBoundsMentorDto[]> {
+    const session = await this.session;
+    if (session === null) throw new UnauthorizedError();
+    requireRole(session, 'operator');
+    const { p25, p50 } = settings.priceBounds;
+    const profiles = await this.em.find(
+      MentorProfile,
+      {
+        $or: [
+          { price25Cents: { $lt: p25.minCents } },
+          { price25Cents: { $gt: p25.maxCents } },
+          { price50Cents: { $lt: p50.minCents } },
+          { price50Cents: { $gt: p50.maxCents } },
+        ],
+      },
+      { populate: ['user'], orderBy: { id: 'asc' } },
+    );
+    const outside = (cents: number | null | undefined, bounds: PriceBounds) =>
+      cents != null && !withinBounds(cents, bounds.minCents, bounds.maxCents);
+    return profiles.map((profile) => ({
+      id: profile.id,
+      slug: profile.slug ?? null,
+      displayName: profile.user.displayName,
+      price25Cents: profile.price25Cents ?? null,
+      price50Cents: profile.price50Cents ?? null,
+      outOfBounds: [
+        ...(outside(profile.price25Cents, p25) ? (['25'] as const) : []),
+        ...(outside(profile.price50Cents, p50) ? (['50'] as const) : []),
+      ],
+    }));
   }
 
   async getPublicBySlug(slug: string): Promise<MentorProfilePublicDto> {

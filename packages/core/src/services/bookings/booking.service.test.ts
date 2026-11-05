@@ -162,7 +162,7 @@ function makeHarness({
     session: session instanceof Promise ? session : Promise.resolve(session),
     platformSettingsService: withoutSettings
       ? undefined
-      : { get: (): PlatformSettings => SETTINGS },
+      : { get: async (): Promise<PlatformSettings> => SETTINGS },
   });
   return {
     service,
@@ -620,7 +620,7 @@ describe('BookingService session lists', () => {
       logger: { error: vi.fn() } as never,
       paymentGateway: new MockPaymentGateway(),
       session: Promise.resolve(session),
-      platformSettingsService: { get: (): PlatformSettings => SETTINGS },
+      platformSettingsService: { get: async (): Promise<PlatformSettings> => SETTINGS },
     });
     return { service, em };
   }
@@ -782,7 +782,7 @@ describe('BookingService.cancelByMentee', () => {
       logger: logger as never,
       paymentGateway: gateway,
       session: Promise.resolve(session),
-      platformSettingsService: { get: (): PlatformSettings => SETTINGS },
+      platformSettingsService: { get: async (): Promise<PlatformSettings> => SETTINGS },
     });
     return { service, em, eventBus, logger, gateway, stored };
   }
@@ -995,7 +995,7 @@ describe('booking metrics', () => {
       logger: { error: vi.fn() } as never,
       paymentGateway: new MockPaymentGateway(),
       session: Promise.resolve(session),
-      platformSettingsService: { get: (): PlatformSettings => SETTINGS },
+      platformSettingsService: { get: async (): Promise<PlatformSettings> => SETTINGS },
     });
     return { service, em };
   }

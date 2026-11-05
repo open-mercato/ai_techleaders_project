@@ -1,0 +1,37 @@
+import { signInCookieHeader } from '<worktree>/tests/integration/agent-browser';
+import { bookAndPay, readBooking, clearBookingData } from '<worktree>/tests/integration/fixtures/booking';
+import { seedOfferReadyMentor, seedFutureMentorSlot, resetPublishedMentorProfile } from '<worktree>/tests/integration/fixtures/mentor';
+const base = 'http://127.0.0.1:3917'; const db = process.env.DATABASE_URL!;
+const csrf = { 'content-type': 'application/json', 'x-devmentor-request': '1' };
+const out: string[] = [];
+const check = (n: string, ok: boolean, d: unknown = '') => out.push(`${ok ? 'PASS' : 'FAIL'} ${n} ${ok ? '' : JSON.stringify(d)}`);
+async function call(method: string, path: string, cookie: string, body?: unknown) {
+  const r = await fetch(base + path, { method, redirect: 'manual', headers: { ...(method === 'GET' ? {} : csrf), cookie }, body: body === undefined ? undefined : JSON.stringify(body) });
+  const text = await r.text(); let json: any = null; try { json = JSON.parse(text); } catch {}
+  return { status: r.status, json, text, location: r.headers.get('location') };
+}
+(async () => {
+  for (let i = 0; i < 60; i++) { try { await fetch(base + '/api/health'); break; } catch { await new Promise(r => setTimeout(r, 1000)); } }
+  const op = await signInCookieHeader(base, 'mock-operator'); const mentorCookie = await signInCookieHeader(base, 'mock-mentor');
+  const mentor = await seedOfferReadyMentor(db); const slot = await seedFutureMentorSlot(db, mentor.profileId);
+  let r = await call('GET', '/api/operator/settings', op);
+  check('defaults', r.status === 200 && r.json.data.settings.feePercent === 20 && r.json.data.settings.priceBounds.p25.minCents === 9000 && r.json.data.settings.updatedBy === null && r.json.data.outOfBounds.length === 0, r.json);
+  r = await call('GET', '/admin/settings', op); check('page renders', r.status === 200 && r.text.includes('Settings'), r.status);
+  r = await call('GET', '/mentor/prices', mentorCookie); check('mentor prices page still renders', r.status === 200, r.status);
+  r = await call('GET', '/api/mentors/me', mentorCookie); check('mentor sees bounds from the row', r.status === 200 && r.json.data.priceBounds.p25.minCents === 9000, r.json);
+  r = await call('PUT', '/api/operator/settings', op, { min25: 100, max25: 600, min50: 180, max50: 1200, feePercent: 15 });
+  check('update', r.status === 200 && r.json.data.settings.feePercent === 15 && r.json.data.settings.updatedBy === 'Mock Operator' && r.json.data.outOfBounds.some((m: any) => m.displayName === 'Mock Mentor' && m.outOfBounds.join() === '25'), r.json);
+  r = await call('GET', '/api/mentors/me', mentorCookie); check('next request sees new bounds', r.json.data.priceBounds.p25.minCents === 10000 && r.json.data.prices.price25Cents === 9000, r.json.data);
+  r = await call('PUT', '/api/mentors/me/prices', mentorCookie, { price25: '90.00', price50: '180.00' }); check('mentor next save held to new bounds', r.status === 422 && !!r.json.error.fieldErrors.price25, r.json);
+  const b = await bookAndPay(base, db, slot.slotId, { eventId: 'evt_smoke_s02' }); const c = await readBooking(db, b.id);
+  check('booking uses new fee', c.feePercentApplied === 15 && c.platformFeeCents === 1350 && c.mentorShareCents === 7650, { f: c.feePercentApplied, p: c.platformFeeCents });
+  r = await call('PUT', '/api/operator/settings', op, { min25: 700, max25: 600, min50: 180, max50: 1200, feePercent: 101 }); check('422 field errors', r.status === 422 && r.json.error.fieldErrors.min25 && r.json.error.fieldErrors.feePercent, r.json);
+  r = await call('GET', '/api/operator/settings', mentorCookie); check('mentor GET 403', r.status === 403, r.status);
+  r = await call('PUT', '/api/operator/settings', mentorCookie, { min25: 1, max25: 2, min50: 1, max50: 2, feePercent: 0 }); check('mentor PUT 403', r.status === 403, r.status);
+  r = await call('GET', '/admin/settings', mentorCookie); check('mentor page redirected', r.status >= 300 && r.status < 400, r.status);
+  r = await call('GET', '/api/operator/settings', ''); check('anonymous 401', r.status === 401, r.status);
+  const noCsrf = await fetch(base + '/api/operator/settings', { method: 'PUT', headers: { cookie: op, 'content-type': 'application/json' }, body: '{}' }); check('PUT without CSRF 403', noCsrf.status === 403, noCsrf.status);
+  r = await call('PUT', '/api/operator/settings', op, { min25: 90, max25: 600, min50: 180, max50: 1200, feePercent: 20 }); check('restore', r.status === 200 && r.json.data.outOfBounds.length === 0, r.json);
+  await clearBookingData(db); await resetPublishedMentorProfile(db);
+  console.log(out.join('\n')); if (out.some(l => l.startsWith('FAIL'))) process.exit(1);
+})().catch(e => { console.error(e); process.exit(1); });

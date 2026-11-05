@@ -1,0 +1,40 @@
+flowchart LR
+  subgraph internet [Untrusted: internet]
+    Visitor[Anonymous visitor]
+    Member[Mentee or mentor]
+    Attacker[Attacker: anonymous or own account]
+  end
+  subgraph edge [Semi-trusted: deployment edge]
+    Proxy(Reverse proxy, Dokploy)
+  end
+  subgraph app [Trusted: DevMentor app container]
+    API(Pages and API routes via apiHandler)
+    Core(core services: auth, bookings, sessions, notes, payments, payouts)
+  end
+  subgraph ops [Trusted: operator shell]
+    CLI(invite, payouts-run, seeders)
+  end
+  subgraph data [Trusted: data]
+    DB[(PostgreSQL: users, bookings, messages, notes, payouts, webhook events)]
+  end
+  subgraph ext [Semi-trusted: providers]
+    Stripe[Stripe Checkout, refunds, transfers]
+    GitHub[GitHub OAuth]
+    Mail[Resend mail API]
+    Inbox[User mailbox]
+  end
+  Visitor -->|"register, sign-in (T-01, T-08, T-09, T-10)"| Proxy
+  Attacker -->|"victim email, foreign booking IDs, cross-site requests (T-01, T-04, T-05, T-07)"| Proxy
+  Member -->|"session cookie, bookings, messages, notes (T-06, T-19, T-20)"| Proxy
+  Proxy -->|"x-forwarded-for, request (T-09, T-11, T-12)"| API
+  API -->|"session, validated input (T-03, T-05, T-16)"| Core
+  Core -->|"party-scoped queries (T-04)"| DB
+  CLI -->|"invitations, payout runs, seeded accounts (T-13, T-15, T-21)"| DB
+  Core -->|"checkout, refund, transfer (T-16, T-21)"| Stripe
+  Stripe -->|"signed webhook: payment completed, refunded (T-17, T-18)"| API
+  Core -->|"verification and booking emails with display names (T-08, T-22)"| Mail
+  Mail -->|"reusable verification link (T-02)"| Inbox
+  Inbox -->|"GET verify-email issues session (T-01, T-02)"| API
+  API <-->|"OAuth code, state, verified email (T-14)"| GitHub
+  classDef boundary stroke-dasharray: 5 5
+  class internet,edge,app,ops,data,ext boundary

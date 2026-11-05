@@ -14,17 +14,11 @@ vi.mock('@devmentor/db', async (importOriginal) => ({
   closeOrm: harness.closeOrm,
 }));
 
-const { evalArguments, main, runInvite } = await import('./invite');
+const { CREATE_MOVED_MESSAGE, evalArguments, main, runInvite } = await import('./invite');
 
 function effects() {
   return {
     invitationService: {
-      create: vi.fn().mockResolvedValue({
-        id: 'inv-1',
-        email: 'ada@example.com',
-        link: 'https://devmentor.test/invitation/SECRET',
-        expiresAt: '2026-09-24T12:00:00.000Z',
-      }),
       revoke: vi.fn().mockResolvedValue({ id: 'inv-1' }),
       resend: vi.fn().mockResolvedValue({
         id: 'inv-1',
@@ -43,43 +37,15 @@ beforeEach(() => {
 });
 
 describe('runInvite', () => {
-  it('creates a normalized, tagged invitation and prints a separate audit line and link', async () => {
+  it('refuses to create, pointing at the operator screen, and touches no service', async () => {
     const io = effects();
-    await runInvite(
-      [
-        'create',
-        ' Ada@Example.COM ',
-        '--operator',
-        'founder-a',
-        '--tags',
-        'TypeScript, React',
-        '--batch',
-        'pilot-1',
-      ],
-      io,
-    );
-    expect(io.invitationService.create).toHaveBeenCalledWith({
-      email: 'ada@example.com',
-      stackTags: ['TypeScript', 'React'],
-      batch: 'pilot-1',
-    });
-    expect(io.writeLine.mock.calls).toEqual([
-      ['operator=founder-a action=create invitation=inv-1 email=ada@example.com'],
-      ['https://devmentor.test/invitation/SECRET'],
-    ]);
-    expect(io.writeLine.mock.calls[0]?.[0]).not.toContain('SECRET');
-  });
-
-  it('creates without an optional batch', async () => {
-    const io = effects();
-    await runInvite(
-      ['create', 'ada@example.com', '--operator', 'A', '--tags', 'Python'],
-      io,
-    );
-    expect(io.invitationService.create).toHaveBeenCalledWith({
-      email: 'ada@example.com',
-      stackTags: ['Python'],
-    });
+    await expect(
+      runInvite(['create', 'ada@example.com', '--operator', 'A', '--tags', 'React'], io),
+    ).rejects.toThrow(CREATE_MOVED_MESSAGE);
+    expect(CREATE_MOVED_MESSAGE).toContain('/admin/invitations');
+    expect(io.invitationService.revoke).not.toHaveBeenCalled();
+    expect(io.invitationService.resend).not.toHaveBeenCalled();
+    expect(io.writeLine).not.toHaveBeenCalled();
   });
 
   it('revokes without ever printing a raw link', async () => {
@@ -109,18 +75,7 @@ describe('runInvite', () => {
     [['revoke', 'inv-1'], '--operator'],
     [['revoke', 'inv-1', '--operator'], 'requires a value'],
     [['revoke', 'inv-1', '--operator', '  '], '--operator'],
-    [['create', 'ada@example.com', '--operator', 'A'], '--tags'],
-    [['create', 'ada@example.com', '--operator', 'A', '--tags'], 'requires a value'],
-    [
-      ['create', 'ada@example.com', '--operator', 'A', '--tags', 'React,Python,TypeScript,AI agents,React'],
-      'at most four',
-    ],
-    [['create', 'ada@example.com', '--operator', 'A', '--tags', 'Rust'], 'must be one of'],
-    [['create', 'not-an-email', '--operator', 'A', '--tags', 'React'], 'valid email'],
-    [
-      ['create', 'ada@example.com', '--operator', 'A', '--tags', 'React', '--batch'],
-      'requires a value',
-    ],
+    [['create'], 'admin/invitations'],
   ])('rejects invalid arguments %#', async (args, message) => {
     await expect(runInvite(args as string[], effects())).rejects.toThrow(message as string);
   });

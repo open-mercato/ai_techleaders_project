@@ -86,16 +86,29 @@ error does not carry them — they are never emitted as `null`.
   depth, because a caller can reach a service by another route (E01 spec, edge case 21).
 - `GET` and `POST /api/availability/slots` list and publish the signed-in mentor's active
   start times; `DELETE /api/availability/slots/[id]` soft-removes only a slot owned by that
-  mentor. The mutating verbs inherit the standard CSRF check. A duplicate active start answers
+  mentor, and answers 409 `conflict` instead when a booking still holds the slot (a
+  `confirmed` one, or a `pending` hold that has not lapsed). The message names the session's
+  length and its start in UTC (#74). The mutating verbs inherit the standard CSRF check. A duplicate active start answers
   the existing 409 `conflict` envelope, and owner responses are explicit `{ id, startsAt }`
   DTOs rather than entities. The owner DTO additively exposes optional `isFuture`, populated on
-  every live response from one server-clock snapshot with an inclusive `startsAt >= now` rule;
-  the exact public slot allowlist remains `{ id, startsAt, meetsLeadTime }`. A mentor may retain up to 500 active slots; publication at the
+  every live response from one server-clock snapshot with an inclusive `startsAt >= now` rule,
+  and optional `booking` (`{ id, lengthMinutes, status }` or `null`), the active booking on
+  that slot (#74); the exact public slot allowlist is `{ id, startsAt, meetsLeadTime,
+  viableLengths }`. A mentor may retain up to 500 active slots; publication at the
   cap answers 422 and asks the mentor to remove an existing time. Owner and public reads use
   that same explicit upper bound.
 - `GET /api/mentors/[slug]` additively includes `slots`, ordered by start time, with
-  `{ id, startsAt, meetsLeadTime }`. `meetsLeadTime` is true through the exact two-hour
-  boundary. Source-level `MentorProfilePublicDto.slots` remains optional for Slice 2 callers,
+  `{ id, startsAt, meetsLeadTime, viableLengths }`. `meetsLeadTime` is true through the exact
+  two-hour boundary. `viableLengths` (#74) lists the session lengths whose half-open interval
+  hits no booking of that mentor that still holds its time. It is empty for a taken time and
+  is computed with the same predicate `BookingService.start` enforces. It is **required** on
+  the source-level `SlotPublicDto`, which is a deliberate exception to the optional-field
+  rule. `SlotService.listPublic` is its only producer, and a default would mean "offer every
+  length", which is exactly the defect #74 fixed. A caller that builds the DTO by hand must
+  now say what it offers. The presentational mirror of that shape, `MentorPageProfile.slots[]`
+  in `@devmentor/ui`, requires the key for the same reason: the only default it could take is
+  "nothing is booked", which is what made the page label a sold time `Available`. Source-level
+  `MentorProfilePublicDto.slots` remains optional for Slice 2 callers,
   while the HTTP projection always supplies the array.
 - Mentor profile projections add integer-cent pricing without changing the existing keys.
   The live owner projection includes `prices`, `priceCurrency`, `priceBounds` and `offerReadiness`; the live
@@ -226,10 +239,12 @@ API between packages. `npm run typecheck` is the consumer check.
 
   `PlatformSettingsService` with `PlatformSettings` and
   `PLATFORM_SETTINGS_UNAVAILABLE_MESSAGE` is additive on both `.` and `./services`.
-  `get()` returns the resolved PLN policy and `boundsFor('25' | '50')` returns the
-  matching inclusive integer-cent bounds. Its `platformSettingsService` cradle key is
-  process-singleton and fails closed with the standard 503 code if resolved policy is
-  missing, unsupported, malformed or internally inconsistent.
+  Since E05-S02 `get()`, `boundsFor('25' | '50')` and `splitFor()` are **async** (they read the
+  `platform_settings` row), the constructor takes `{ em, session }` instead of `{ env }`, and the
+  `platformSettingsService` cradle key is **request-scoped** with a per-scope memo; every
+  in-repo consumer was updated in the same PR. It adds operator-only `details()` and
+  `update()`, `PlatformSettingsDetails`, and `platformSettingsUpdateSchema`. It still fails
+  closed with the standard 503 code when the row is missing, unreadable, or inconsistent.
 
   `MentorProfileService.updatePrices` and `MentorPricesDto`, `mentorOfferReady`,
   `mentorPricesUpdateSchema` with `MentorPricesUpdateInput`, and `exactMajorDecimalString`
@@ -463,6 +478,22 @@ the change spans several concepts; note it in the PR body.
   breaking change to the harness: `packages/core/src/services/auth/seed-password.guard.test.ts`
   verifies the hash with the real `PasswordService` and fails when the two come apart.
 
+- Invitation batches (E05-S01): `invitation_batches` (`id`, timestamps, `number` int unique
+  and `>= 0`, `opened_by_id` nullable and **restricting** `users`, `resumed_at` timestamptz
+  nullable) and a required `invitations.batch_id` restricting `invitation_batches`, indexed by
+  `invitations_batch_index`. It replaced the free-text `invitations.batch varchar(64)` in one
+  migration (`invitation-batches`): pre-existing rows are backfilled into batch `0`, and the old
+  labels are not carried over — `down` restores the column empty, a recorded one-way loss.
+  The 20-invitation cap and the D18 stop are counted rules in `InvitationService`, not columns;
+  `resumed_at` is the only thing that lifts the stop and is set by hand under R18.
+- Platform settings (E05-S02): `platform_settings` holds **exactly one row** (`id` int = 1,
+  enforced by `platform_settings_single_row`), with `min_price_25_cents`, `max_price_25_cents`,
+  `min_price_50_cents`, `max_price_50_cents` (CHECK `> 0` and `min <= max` per length),
+  `fee_percent` (CHECK 0–100), `currency` (`PLN` only), timestamps, and `updated_by_id`
+  nullable and **restricting** `users`. The migration inserts the row from the compiled-in
+  defaults; code must never insert or delete another. Every price and fee consumer reads it
+  through `PlatformSettingsService`, which is request-scoped and answers 503 when the row is
+  missing.
 - Disputes (E05-S03): `disputes` (`id`, timestamps, `booking_id`, `raised_by_id` and the
   nullable `resolved_by_id`, all **restricting**; `reason` text, `status` `open | resolved`
   default `open`, `outcome` `no_refund | manual_refund`, `outcome_note`, `resolved_at`). The
@@ -509,6 +540,12 @@ Variables, as listed in `.env.example` and documented in `README.md`'s Configura
   that gives sessions away. `PLATFORM_FEE_PERCENT` (whole percent, 0–100, default 20) is DevMentor's share
   of a paid session (D11/R10); the fee **in force at confirmation** is snapshotted onto the
   booking, so changing it never rewrites what an earlier session owed.
+  **Since E05-S02 the app no longer reads `PLATFORM_CURRENCY`, `PLATFORM_PRICE_BOUNDS` or
+  `PLATFORM_FEE_PERCENT`**: the policy is the `platform_settings` row (§3), edited on
+  `/admin/settings`. The three are still parsed and documented as the seed values; removing
+  them follows this section's path (both zod schemas, `.env.example`, `docs/DEVELOPMENT.md`,
+  CI, the integration harness) in a later PR. A deployment that had customised them must
+  re-enter its values once on `/admin/settings` — the migration seeds the compiled-in defaults.
 - Test doubles: `AUTH_IDENTITY_ADAPTER`, `INTEGRATION_TEST_RUN`.
 
 Two zod schemas describe them: `packages/core/src/config/env.ts` for the app and
@@ -553,6 +590,10 @@ what the branch ruleset requires. CI itself invokes `build`, `typecheck`,
 `typecheck:storybook`, `typecheck:prototype`, `build-storybook`, `lint`, `test:unit:coverage`,
 `test:prototype`, `test:browser:install:ci` and `test:integration`, so those ten names are
 load-bearing even though `README.md`'s table does not list all of them.
+
+`npm run invite` keeps only `revoke` and `resend`: its `create` subcommand was removed by
+E05-S01 (it now exits non-zero pointing at `/admin/invitations`), because creation must go
+through the batch cap and the D18 stop that only the operator service enforces.
 
 **Breaking:** renaming or removing a script; renaming a CI job.
 

@@ -25,3 +25,15 @@ it('explains why a slot beyond the cutoff is unavailable', () => {
   expect(screen.getByRole('status').textContent)
     .toBe('Unavailable because this time starts in less than two hours.');
 });
+
+it('says a booked time is unavailable instead of calling it available (#74)', () => {
+  render(<SlotTime startsAt={startsAt} meetsLeadTime booked />);
+  expect(screen.getByRole('status').textContent)
+    .toBe('Unavailable because this time is already booked.');
+});
+
+it('gives the lead-time reason first when a time is both too soon and booked', () => {
+  render(<SlotTime startsAt={startsAt} meetsLeadTime={false} booked />);
+  expect(screen.getByRole('status').textContent)
+    .toBe('Unavailable because this time starts in less than two hours.');
+});

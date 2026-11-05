@@ -1,0 +1,24 @@
+{
+  "runId": "20261005-213116-pr83",
+  "mode": "pr",
+  "target": { "prNumber": 83, "title": "fix(availability): stop offering booked slots and refuse removing them (#74)", "branch": "fix/issue-74-stop-offering-booked-slots", "headSha": "4d7da7c87a9511bc4dcee13f998ab96bcaa8dff8" },
+  "verdict": "PASS",
+  "environment": { "baseUrl": "http://127.0.0.1:53284", "role": "anonymous visitor (/m/<slug>), mock-mentor (/mentor/slots), mock-mentee (booking fixture)", "startedByThisRepo": true, "browserProvider": "agent-browser" },
+  "scenario": [
+    { "step": 1, "priority": "P1", "action": "Desktop 1440px: open /m/mock-mentor-12150 with a paid 25-min booking at 12:00 Europe/Warsaw", "expected": "12:00 button disabled with 'Already booked.'", "observed": "12:00 button disabled; 'Already booked.' rendered under it; 11:30, 14:00, 23:30 enabled", "result": "PASS", "screenshot": "step-01-mentor-page-booked-slot-desktop.png" },
+    { "step": 2, "priority": "P1", "action": "Choose 11:30 (30 min before the booking)", "expected": "25 minutes enabled; 50 minutes disabled with 'Runs into a session that is already booked.'", "observed": "25 enabled, 50 disabled, reason text shown", "result": "PASS", "screenshot": "step-02-earlier-slot-50min-blocked-desktop.png" },
+    { "step": 3, "priority": "P1", "action": "Regression: choose 14:00 (no neighbouring booking)", "expected": "Both lengths enabled, no reason text", "observed": "25 and 50 enabled; reason text gone", "result": "PASS", "screenshot": "step-03-unaffected-slot-both-lengths-desktop.png" },
+    { "step": 4, "priority": "P1", "action": "Mobile 375px: open the same page", "expected": "12:00 disabled with 'Already booked.'; no horizontal overflow", "observed": "Same as desktop; document scrollWidth 375", "result": "PASS", "screenshot": "step-04-mentor-page-booked-slot-mobile.png" },
+    { "step": 5, "priority": "P1", "action": "Mobile 375px: choose 11:30", "expected": "50 minutes disabled with reason", "observed": "50 disabled, 'Runs into a session that is already booked.' shown", "result": "PASS", "screenshot": "step-05-earlier-slot-50min-blocked-mobile.png" },
+    { "step": 6, "priority": "P1", "action": "Desktop: sign in as mock-mentor, open /mentor/slots", "expected": "Booked row 'Booked for 25 minutes' with no 'Remove time'; unbooked rows 'Not booked' with 'Remove time'", "observed": "12:00 row: 'Booked for 25 minutes', empty Actions cell; 23:30, 11:30, 14:00 rows: 'Not booked' + 'Remove time' button", "result": "PASS", "screenshot": "step-06-mentor-slots-booked-row-desktop.png" },
+    { "step": 7, "priority": "P1", "action": "Mobile 375px: /mentor/slots", "expected": "Same row states; table usable", "observed": "Same states in accessibility tree; table scrolls horizontally inside its region, so Actions column and part of the booked chip sit off-screen until scrolled", "result": "PASS", "screenshot": "step-07-mentor-slots-booked-row-mobile.png" },
+    { "step": 8, "priority": "P1", "action": "Negative (API): DELETE /api/availability/slots/<booked id> as mock-mentor with CSRF header", "expected": "Refused, message names the session", "observed": "409 conflict: 'This time is booked for a 25-minute session on Wednesday 7 October 2026 at 10:00 UTC. A booked time cannot be removed.'", "result": "PASS", "screenshot": null }
+  ],
+  "hasUiTest": true,
+  "notes": [
+    "Finding outside the diff: the read-only 'Available times' list on /m/<slug> (SlotTime in @devmentor/ui) still labels the booked 12:00 as 'Available' (green), contradicting the booking panel below it. Visible in step-01/02 screenshots.",
+    "mentor-booking.integration.test.ts asserts the public-page texts; no browser test asserts the /mentor/slots 'Booked for' row or the missing Remove button.",
+    "Env script repaired: .ai/scripts/test-env-up.sh now kickstarts the launchd job (macOS 26 'launchctl submit' leaves it not running).",
+    "Dev server issues the session cookie without Secure, so the fixtures' signInCookieHeader assertion was bypassed with an equivalent fetch sign-in for seeding only."
+  ]
+}

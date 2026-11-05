@@ -1,7 +1,7 @@
 'use client';
 
 import { slotCreateSchema } from '@devmentor/core/validators/availability/slot-create.schema';
-import { Button, Card, Checkbox, SlotTime } from '@devmentor/ui';
+import { Badge, Button, Card, Checkbox, SlotTime } from '@devmentor/ui';
 import {
   apiCall,
   CrudForm,
@@ -15,6 +15,25 @@ import { useId, useState } from 'react';
 export interface MentorSlotResource {
   id: string;
   startsAt: string;
+  /** The booking holding this time, if a mentee has booked it (#74). */
+  booking?: { id: string; lengthMinutes: number; status: 'pending' | 'confirmed' } | null;
+}
+
+/**
+ * What the mentor is told about who holds a time. A badge never wraps, so it carries
+ * only the one-word state; the detail goes underneath, where it can wrap on a phone.
+ */
+function BookingState({ booking }: Pick<MentorSlotResource, 'booking'>) {
+  if (!booking) {
+    return <span className="dm-product-muted">Not booked</span>;
+  }
+  const confirmed = booking.status === 'confirmed';
+  return <div className="flex flex-col items-start gap-1">
+    <Badge variant={confirmed ? 'success' : 'warning'}>{confirmed ? 'Booked' : 'On hold'}</Badge>
+    <span className="dm-product-muted">
+      {confirmed ? `${booking.lengthMinutes} minutes` : 'Waiting for payment'}
+    </span>
+  </div>;
 }
 
 export function visibleMentorSlots(
@@ -27,6 +46,7 @@ export function visibleMentorSlots(
 
 const columns: Column<MentorSlotResource>[] = [
   { key: 'startsAt', header: 'Start time', render: (slot) => <SlotTime startsAt={slot.startsAt} /> },
+  { key: 'booking', header: 'Booking', render: (slot) => <BookingState booking={slot.booking} /> },
 ];
 
 export function MentorSlotsClient() {
@@ -80,7 +100,7 @@ export function MentorSlotsClient() {
     <Card className="dm-product-panel">
       <div>
         <h2 className="dm-product-heading">Published times</h2>
-        <p className="dm-product-muted">Remove a time when you can no longer offer it.</p>
+        <p className="dm-product-muted">Remove a time when you can no longer offer it. A booked time stays.</p>
       </div>
       <label htmlFor={toggleId} className="flex min-h-11 w-fit cursor-pointer items-center gap-2 text-sm font-medium">
         <Checkbox id={toggleId} checked={showPast} onCheckedChange={(checked) => setShowPast(checked === true)} />
@@ -96,7 +116,8 @@ export function MentorSlotsClient() {
         onRetry={resource.reload}
         emptyMessage={showPast ? 'No times published' : 'No upcoming times'}
         emptyDescription="Add a start time when you can offer a text mentoring session."
-        rowActions={(slot) => <Button
+        // A booked time is not offered for removal; the server refuses it as well (#74).
+        rowActions={(slot) => slot.booking ? null : <Button
           type="button"
           intent="error"
           appearance="ghost"

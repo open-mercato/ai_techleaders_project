@@ -8,8 +8,10 @@ import { SessionNote } from './notes/session-note.entity';
 import { SessionMessage } from './sessions/session-message.entity';
 import { Payout } from './payments/payout.entity';
 import { Invitation } from './invitations/invitation.entity';
+import { InvitationBatch } from './invitations/invitation-batch.entity';
 import { MentorProfile } from './mentors/mentor-profile.entity';
 import { Dispute } from './disputes/dispute.entity';
+import { PlatformSettings } from './operator/platform-settings.entity';
 
 export { User, type IUser } from './auth/user.entity';
 export { AuthRateLimit, type IAuthRateLimit } from './auth/rate-limit.entity';
@@ -59,6 +61,10 @@ export {
 } from './notifications/notification-kind';
 export { ROLES, type Role } from './auth/roles';
 export { Invitation, type IInvitation } from './invitations/invitation.entity';
+export {
+  InvitationBatch,
+  type IInvitationBatch,
+} from './invitations/invitation-batch.entity';
 export { MentorProfile, type IMentorProfile } from './mentors/mentor-profile.entity';
 export {
   DISPUTE_OUTCOMES,
@@ -68,6 +74,10 @@ export {
   type DisputeStatus,
   type IDispute,
 } from './disputes/dispute.entity';
+  PLATFORM_SETTINGS_ID,
+  PlatformSettings,
+  type IPlatformSettings,
+} from './operator/platform-settings.entity';
 export { baseProperties } from './base.entity';
 
 /** Every entity the ORM should discover. Keep this in sync when adding entities. */
@@ -75,6 +85,7 @@ export const entities = [
   User,
   AuthRateLimit,
   MentorProfile,
+  InvitationBatch,
   Invitation,
   Slot,
   Booking,
@@ -84,4 +95,5 @@ export const entities = [
   SessionMessage,
   SessionNote,
   Dispute,
+  PlatformSettings,
 ];

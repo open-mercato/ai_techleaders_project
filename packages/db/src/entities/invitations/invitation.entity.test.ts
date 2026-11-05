@@ -2,6 +2,7 @@ import type { EntityProperty } from '@mikro-orm/core';
 import { describe, expect, it } from 'vitest';
 import { User } from '../auth/user.entity';
 import { Invitation } from './invitation.entity';
+import { InvitationBatch } from './invitation-batch.entity';
 
 function typeName(property: EntityProperty): string {
   const { type } = property as unknown as { type: string | { name: string } };
@@ -64,9 +65,13 @@ describe('Invitation entity', () => {
     expect(User.meta.className).toBe('User');
   });
 
-  it('keeps the operator batch label optional and bounded', () => {
-    expect(properties.batch.length).toBe(64);
-    expect(properties.batch.nullable).toBe(true);
+  it('counts every invitation in a required batch that cannot be deleted from under it', () => {
+    expect(properties.batch.kind).toBe('m:1');
+    expect(properties.batch.nullable).toBeFalsy();
+    expect(properties.batch.deleteRule).toBe('restrict');
+    expect(properties.batch.entity).toBeDefined();
+    expect(InvitationBatch.meta.className).toBe('InvitationBatch');
+    expect(meta.indexes).toEqual([{ name: 'invitations_batch_index', properties: ['batch'] }]);
   });
 
   it('declares the pending-address uniqueness and complete-acceptance invariants', () => {

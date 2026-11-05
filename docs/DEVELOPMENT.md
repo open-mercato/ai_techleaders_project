@@ -154,9 +154,9 @@ MikroORM CLI. Nothing under `packages/` reads `process.env` directly.
 | `TRUSTED_PROXY_HOPS` | `0` | How many reverse proxies sit in front of the app. The rate limiter takes the client IP this many hops from the right of `x-forwarded-for`; `0` trusts no forwarded header, so per-IP limiting is off and only the per-email limits apply (a warning says so once per process). Counting from the right is deliberate: a proxy appends to the header, so a value a client forged always sits to the left of the one infrastructure wrote. |
 | `INVITATION_TTL_DAYS` | `14` | Days a newly created mentor invitation remains valid. Snapshotted when the invitation is created. |
 | `MENTOR_PUBLISH_WINDOW_DAYS` | `14` | Days an accepted mentor has to publish a bookable session. Snapshotted at acceptance. |
-| `PLATFORM_CURRENCY` | `PLN` | Fixed platform currency for mentor prices. The first release rejects every other currency. |
-| `PLATFORM_PRICE_BOUNDS` | `{"25":{"minCents":9000,"maxCents":60000},"50":{"minCents":18000,"maxCents":120000}}` | Integer-cent inclusive bounds for 25- and 50-minute sessions. Must be valid JSON in the exact documented shape and no longer than 256 characters. |
-| `PLATFORM_FEE_PERCENT` | `20` | DevMentor's share of a paid session, in whole percent (0-100). The fee **in force when a payment is confirmed** is snapshotted onto that booking, so changing this affects later sessions only. |
+| `PLATFORM_CURRENCY` | `PLN` | **Not read since E05-S02** — the price policy lives in the `platform_settings` row and is edited on `/admin/settings`; these three are still parsed until a later PR removes them. Fixed platform currency for mentor prices. The first release rejects every other currency. |
+| `PLATFORM_PRICE_BOUNDS` | `{"25":{"minCents":9000,"maxCents":60000},"50":{"minCents":18000,"maxCents":120000}}` | **Not read since E05-S02** (see above); the migration seeded these values. Integer-cent inclusive bounds for 25- and 50-minute sessions. Must be valid JSON in the exact documented shape and no longer than 256 characters. |
+| `PLATFORM_FEE_PERCENT` | `20` | **Not read since E05-S02** (see above); the migration seeded 20. DevMentor's share of a paid session, in whole percent (0-100). The fee **in force when a payment is confirmed** is snapshotted onto that booking, so changing this affects later sessions only. |
 
 ### Database
 
@@ -424,7 +424,7 @@ for Next, the ORM, and request headroom, or deliberately lower the concurrency s
 | `npm run test:browser:install` | Install agent-browser's Chrome runtime locally |
 | `npm run test:integration` | Test an ephemeral PostgreSQL + production app with agent-browser. Set `AGENT_BROWSER_CDP=<port or ws:// url>` to attach to a Chrome you started yourself, for a machine that cannot launch the bundled one. |
 | `npm run payouts:run` | Pay every mentor whose session has finished. Safe to run twice - one payout per session is enforced by a unique index - and the same action the operator dashboard offers. |
-| `npm run invite -- create <email> --operator <label> --tags TypeScript,React [--batch <label>]` | Create a single-use mentor invitation. The audit line is token-free; the link is printed separately once. |
+| `npm run invite -- create …` | **Removed** (E05-S01): invitations are created on `/admin/invitations`, in batches of 20 under the D18 stop rule. The subcommand now exits non-zero with that pointer. |
 | `npm run invite -- revoke <id> --operator <label>` | Revoke a pending mentor invitation. |
 | `npm run invite -- resend <id> --operator <label>` | Rotate a pending invitation token and expiry, then print the new link separately. |
 | `npm run db:up` / `npm run db:down` | Start / stop local Postgres (Docker) |

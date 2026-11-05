@@ -113,3 +113,24 @@ it('shows an API refusal, clears it for a retry and reports an unexpected failur
   await waitFor(() => expect(screen.getByText('We could not remove this time. Try again.')).toBeTruthy());
   expect(screen.queryByText('This time was already removed.')).toBeNull();
 });
+
+it('marks the times a mentee has booked and does not offer to remove them (#74)', () => {
+  const sold = { ...future, booking: { id: 'b1', lengthMinutes: 50, status: 'confirmed' as const } };
+  const held = {
+    id: 'held',
+    startsAt: '2026-09-10T19:00:00.000Z',
+    booking: { id: 'b2', lengthMinutes: 25, status: 'pending' as const },
+  };
+  const open = { id: 'open', startsAt: '2026-09-10T20:00:00.000Z', booking: null };
+  harness.useApiResource.mockReturnValue(resource([sold, held, open]));
+  render(<MentorSlotsClient />);
+
+  expect(screen.getByRole('columnheader', { name: 'Booking' })).toBeTruthy();
+  expect(screen.getByText('Booked')).toBeTruthy();
+  expect(screen.getByText('50 minutes')).toBeTruthy();
+  expect(screen.getByText('On hold')).toBeTruthy();
+  expect(screen.getByText('Waiting for payment')).toBeTruthy();
+  expect(screen.getByText('Not booked')).toBeTruthy();
+  // Only the open time can be removed.
+  expect(screen.getAllByRole('button', { name: 'Remove time' })).toHaveLength(1);
+});

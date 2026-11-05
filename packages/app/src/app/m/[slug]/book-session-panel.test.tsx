@@ -15,6 +15,7 @@ vi.mock('@devmentor/ui/backend', async (importOriginal) => ({
 const { BookSessionPanel, bookingReturnTo, leaveForCheckout } = await import(
   './book-session-panel'
 );
+type BookableSlot = import('./booking-slots').BookableSlot;
 
 const realResolvedOptions = Intl.DateTimeFormat.prototype.resolvedOptions;
 
@@ -45,9 +46,9 @@ function chooseAndSubmit(length: RegExp = /25 minutes/) {
   fireEvent.click(screen.getByRole('button', { name: 'Continue to payment' }));
 }
 
-const slots = [
-  { id: 'ok', startsAt: '2026-09-20T09:00:00.000Z', meetsLeadTime: true },
-  { id: 'soon', startsAt: '2026-09-20T10:00:00.000Z', meetsLeadTime: false },
+const slots: BookableSlot[] = [
+  { id: 'ok', startsAt: '2026-09-20T09:00:00.000Z', meetsLeadTime: true, viableLengths: [25, 50] },
+  { id: 'soon', startsAt: '2026-09-20T10:00:00.000Z', meetsLeadTime: false, viableLengths: [25, 50] },
 ];
 const prices = { price25Cents: 12_000, price50Cents: 22_000, currency: 'PLN' };
 
@@ -99,6 +100,34 @@ describe('BookSessionPanel', () => {
     const blocked = screen.getByRole('button', { name: '10:00' });
     expect(blocked.hasAttribute('disabled')).toBe(true);
     expect(screen.getByText('Starts in less than two hours.')).toBeTruthy();
+  });
+
+  it('disables a booked time and says why instead of letting it 409 on submit (#74)', () => {
+    render(panel({
+      slots: [{ id: 'taken', startsAt: '2026-09-20T09:00:00.000Z', meetsLeadTime: true, viableLengths: [] }],
+    }));
+
+    expect(screen.getByRole('button', { name: '09:00' }).hasAttribute('disabled')).toBe(true);
+    expect(screen.getByText('Already booked.')).toBeTruthy();
+  });
+
+  it('offers only the lengths that fit before the next booked session', () => {
+    render(panel({
+      slots: [{ id: 'short', startsAt: '2026-09-20T09:00:00.000Z', meetsLeadTime: true, viableLengths: [25] }],
+    }));
+
+    // Choosing 50 minutes first, then the time it does not fit, drops the choice.
+    fireEvent.click(screen.getByRole('button', { name: /50 minutes/ }));
+    fireEvent.click(screen.getByRole('button', { name: '09:00' }));
+
+    const fifty = screen.getByRole('button', { name: /50 minutes/ });
+    expect(fifty.hasAttribute('disabled')).toBe(true);
+    expect(fifty.getAttribute('aria-pressed')).toBe('false');
+    expect(screen.getByText('Runs into a session that is already booked.')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Continue to payment' })).toBeNull();
+
+    fireEvent.click(screen.getByRole('button', { name: /25 minutes/ }));
+    expect(screen.getByRole('button', { name: 'Continue to payment' })).toBeTruthy();
   });
 
   it('shows the price for the chosen length before anything is charged', () => {

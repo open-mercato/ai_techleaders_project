@@ -30,6 +30,7 @@ import {
 } from '../operator/platform-settings.service';
 import { mentorOfferReady } from '../mentors/readiness';
 import { sessionWindow } from '../sessions/text-session.service';
+import { occupiesTime } from './booking-occupancy';
 
 const ACTIVE_SLOT_CONSTRAINT = 'bookings_active_slot_unique';
 
@@ -284,11 +285,11 @@ export class BookingService {
     return session;
   }
 
-  private currency(): string {
+  private async currency(): Promise<string> {
     if (this.platformSettingsService === undefined) {
       throw new ServiceUnavailableError(PLATFORM_SETTINGS_UNAVAILABLE_MESSAGE);
     }
-    return this.platformSettingsService.get().currency;
+    return (await this.platformSettingsService.get()).currency;
   }
 
   /**
@@ -318,7 +319,7 @@ export class BookingService {
   async start(input: BookingCreateInput): Promise<BookingDto> {
     const session = await this.menteeSession();
     const now = this.clock.now();
-    const currency = this.currency();
+    const currency = await this.currency();
     const length = String(input.lengthMinutes) as SessionLength;
 
     try {
@@ -437,10 +438,7 @@ export class BookingService {
 
     const lapsed: IBooking[] = [];
     for (const held of overlapping) {
-      const heldUntil = held.expiresAt ?? null;
-      if (held.status === 'confirmed' || heldUntil === null || heldUntil > now) {
-        throw new ConflictError(SLOT_TAKEN_MESSAGE);
-      }
+      if (occupiesTime(held, now)) throw new ConflictError(SLOT_TAKEN_MESSAGE);
       lapsed.push(held);
     }
     if (lapsed.length === 0) return;

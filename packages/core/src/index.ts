@@ -59,10 +59,26 @@ export {
   type UserDto,
 } from './services/auth/user.service';
 export {
+  BATCH_FULL_MESSAGE,
+  BATCH_ZERO_CLOSED_MESSAGE,
+  TEST_BATCH_RESEND_MESSAGE,
+  D18_REQUIRED_PUBLISHERS,
+  INVITATION_BATCH_SIZE,
+  INVITATIONS_STOPPED_MESSAGE,
   InvitationService,
   INVALID_INVITATION_MESSAGE,
   type AcceptedInvitation,
+  type BatchCounts,
+  type BatchOverview,
+  type BatchReport,
+  type BatchSummary,
+  type CreatedBatchInvitation,
   type CreatedInvitation,
+  type InvitationReportRow,
+  type InvitationState,
+  type InvitationsStop,
+  type OpenedBatch,
+  type PublishVerdict,
   type InvitationCreateInput,
   type InvitationPublicDto,
   type InvitationViewer,
@@ -76,11 +92,14 @@ export {
   toPublicDto,
   type MentorListingDto,
   type MentorProfileOwnerDto,
+  type OperatorSettingsDto,
+  type OutOfBoundsMentorDto,
   type MentorProfilePublicDto,
   type MentorPricesDto,
 } from './services/mentors/mentor-profile.service';
 export {
   SlotService,
+  type SlotOwnerBookingDto,
   type SlotOwnerDto,
   type SlotPublicDto,
 } from './services/availability/slot.service';
@@ -167,6 +186,11 @@ export {
   notificationReadSchema,
   type NotificationReadInput,
 } from './validators/notifications/notification-read.schema';
+export {
+  invitationCreateSchema,
+  invitationReportQuerySchema,
+  type InvitationCreateBody,
+} from './validators/invitations/invitation-create.schema';
 export { noteDraftSchema, type NoteDraftInput } from './validators/notes/note-draft.schema';
 export {
   noteDeclineSchema,
@@ -278,7 +302,12 @@ export {
   PLATFORM_SETTINGS_UNAVAILABLE_MESSAGE,
   type FeeSplit,
   type PlatformSettings,
+  type PlatformSettingsDetails,
 } from './services/operator/platform-settings.service';
+export {
+  platformSettingsUpdateSchema,
+  type PlatformSettingsUpdateInput,
+} from './validators/operator/platform-settings-update.schema';
 
 // Reusable HTTP layer (typed errors, route wrappers, auth guards).
 export * from './http/index';
