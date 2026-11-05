@@ -251,6 +251,7 @@ describe('PaymentService.handleWebhookEvent', () => {
     onFlush?: () => void;
   } = {}) {
     const recorded: Record<string, unknown>[] = [];
+    const policyGet = vi.fn(async () => ({ ...SETTINGS, feePercent }));
     const tx = {
       create: vi.fn((_entity: unknown, data: Record<string, unknown>) => {
         recorded.push(data);
@@ -272,15 +273,30 @@ describe('PaymentService.handleWebhookEvent', () => {
       paymentGateway: new MockPaymentGateway(),
       session: Promise.resolve(null),
       platformSettingsService: withoutSettings ? undefined : {
-        get: () => ({ ...SETTINGS, feePercent }),
-        splitFor: (priceCents: number) => {
+        get: policyGet,
+        splitFor: async (priceCents: number) => {
           const platformFeeCents = Math.round((priceCents * feePercent) / 100);
           return { platformFeeCents, mentorShareCents: priceCents - platformFeeCents };
         },
       },
     });
-    return { service, tx, eventBus, stored, recorded };
+    return { service, tx, em, eventBus, stored, recorded, policyGet };
   }
+
+  it('reads the policy before opening its transaction, never on a second connection inside it', async () => {
+    const h = webhookHarness();
+    await expect(h.service.handleWebhookEvent(completed)).resolves.toBe('confirmed');
+    expect(h.policyGet.mock.invocationCallOrder[0]).toBeLessThan(
+      h.em.transactional.mock.invocationCallOrder[0]!,
+    );
+  });
+
+  it('does not fail before the transaction when the policy is unreadable; the confirmation decides', async () => {
+    const h = webhookHarness();
+    h.policyGet.mockRejectedValue(new Error('policy unavailable'));
+    await expect(h.service.handleWebhookEvent(completed)).rejects.toThrow('policy unavailable');
+    expect(h.em.transactional).toHaveBeenCalledOnce();
+  });
 
   it('confirms the booking, stamps booking-to-start, and releases the hold', async () => {
     const h = webhookHarness();

@@ -328,9 +328,9 @@ async function build(): Promise<AwilixContainer<Cradle>> {
     payoutService: asClass(PayoutService).scoped(),
     textSessionService: asClass(TextSessionService).scoped(),
     sessionNoteService: asClass(SessionNoteService).scoped(),
-    // Configuration-backed and immutable for the process lifetime. E05 may replace
-    // the backing store while preserving this service contract.
-    platformSettingsService: asClass(PlatformSettingsService).singleton(),
+    // Row-backed since E05-S02: reads `platform_settings` through the scope's EntityManager
+    // and memoises that read for one request, so it is scoped like every other DB service.
+    platformSettingsService: asClass(PlatformSettingsService).scoped(),
     // The default for a scope nobody opened for a request: no cookie, so no session. Each
     // of `withRequestScope`/`withCookieScope` overrides it on its own scope. Registering it
     // at the root keeps the key resolvable in a `strict` container, which is what lets a

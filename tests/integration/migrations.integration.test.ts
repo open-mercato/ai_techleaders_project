@@ -1111,6 +1111,32 @@ describe('TC-DB-001 the auth-identity and auth-password migrations', () => {
     expect(await query(`select 1 from invitation_batches`)).toHaveLength(0);
   });
 
+  it('seeds exactly one platform_settings row from the compiled-in defaults (E05-S02)', async () => {
+    expect(
+      await query(`
+        select id, min_price_25_cents, max_price_25_cents, min_price_50_cents,
+               max_price_50_cents, fee_percent, currency, updated_by_id
+        from platform_settings
+      `),
+    ).toEqual([
+      {
+        id: 1,
+        min_price_25_cents: 9000,
+        max_price_25_cents: 60000,
+        min_price_50_cents: 18000,
+        max_price_50_cents: 120000,
+        fee_percent: 20,
+        currency: 'PLN',
+        updated_by_id: null,
+      },
+    ]);
+    expect(
+      await constraintFrom(() =>
+        query(`insert into platform_settings values (2, now(), now(), 1, 2, 1, 2, 20, 'PLN', null)`),
+      ),
+    ).toBe('platform_settings_single_row');
+  });
+
   it('matches the complete entity model after all migrations', async () => {
 
     const verifier = await MikroORM.init({ clientUrl, entities });

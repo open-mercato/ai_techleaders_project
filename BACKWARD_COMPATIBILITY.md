@@ -213,10 +213,12 @@ API between packages. `npm run typecheck` is the consumer check.
 
   `PlatformSettingsService` with `PlatformSettings` and
   `PLATFORM_SETTINGS_UNAVAILABLE_MESSAGE` is additive on both `.` and `./services`.
-  `get()` returns the resolved PLN policy and `boundsFor('25' | '50')` returns the
-  matching inclusive integer-cent bounds. Its `platformSettingsService` cradle key is
-  process-singleton and fails closed with the standard 503 code if resolved policy is
-  missing, unsupported, malformed or internally inconsistent.
+  Since E05-S02 `get()`, `boundsFor('25' | '50')` and `splitFor()` are **async** (they read the
+  `platform_settings` row), the constructor takes `{ em, session }` instead of `{ env }`, and the
+  `platformSettingsService` cradle key is **request-scoped** with a per-scope memo; every
+  in-repo consumer was updated in the same PR. It adds operator-only `details()` and
+  `update()`, `PlatformSettingsDetails`, and `platformSettingsUpdateSchema`. It still fails
+  closed with the standard 503 code when the row is missing, unreadable, or inconsistent.
 
   `MentorProfileService.updatePrices` and `MentorPricesDto`, `mentorOfferReady`,
   `mentorPricesUpdateSchema` with `MentorPricesUpdateInput`, and `exactMajorDecimalString`
@@ -458,6 +460,14 @@ the change spans several concepts; note it in the PR body.
   labels are not carried over — `down` restores the column empty, a recorded one-way loss.
   The 20-invitation cap and the D18 stop are counted rules in `InvitationService`, not columns;
   `resumed_at` is the only thing that lifts the stop and is set by hand under R18.
+- Platform settings (E05-S02): `platform_settings` holds **exactly one row** (`id` int = 1,
+  enforced by `platform_settings_single_row`), with `min_price_25_cents`, `max_price_25_cents`,
+  `min_price_50_cents`, `max_price_50_cents` (CHECK `> 0` and `min <= max` per length),
+  `fee_percent` (CHECK 0–100), `currency` (`PLN` only), timestamps, and `updated_by_id`
+  nullable and **restricting** `users`. The migration inserts the row from the compiled-in
+  defaults; code must never insert or delete another. Every price and fee consumer reads it
+  through `PlatformSettingsService`, which is request-scoped and answers 503 when the row is
+  missing.
 
 **Breaking:** dropping or renaming a table or column; tightening a constraint that
 existing rows may violate; dropping or loosening either `roles` `CHECK`; editing an already
@@ -496,6 +506,12 @@ Variables, as listed in `.env.example` and documented in `README.md`'s Configura
   that gives sessions away. `PLATFORM_FEE_PERCENT` (whole percent, 0–100, default 20) is DevMentor's share
   of a paid session (D11/R10); the fee **in force at confirmation** is snapshotted onto the
   booking, so changing it never rewrites what an earlier session owed.
+  **Since E05-S02 the app no longer reads `PLATFORM_CURRENCY`, `PLATFORM_PRICE_BOUNDS` or
+  `PLATFORM_FEE_PERCENT`**: the policy is the `platform_settings` row (§3), edited on
+  `/admin/settings`. The three are still parsed and documented as the seed values; removing
+  them follows this section's path (both zod schemas, `.env.example`, `docs/DEVELOPMENT.md`,
+  CI, the integration harness) in a later PR. A deployment that had customised them must
+  re-enter its values once on `/admin/settings` — the migration seeds the compiled-in defaults.
 - Test doubles: `AUTH_IDENTITY_ADAPTER`, `INTEGRATION_TEST_RUN`.
 
 Two zod schemas describe them: `packages/core/src/config/env.ts` for the app and

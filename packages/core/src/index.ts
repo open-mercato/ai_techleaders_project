@@ -92,6 +92,8 @@ export {
   toPublicDto,
   type MentorListingDto,
   type MentorProfileOwnerDto,
+  type OperatorSettingsDto,
+  type OutOfBoundsMentorDto,
   type MentorProfilePublicDto,
   type MentorPricesDto,
 } from './services/mentors/mentor-profile.service';
@@ -275,7 +277,12 @@ export {
   PLATFORM_SETTINGS_UNAVAILABLE_MESSAGE,
   type FeeSplit,
   type PlatformSettings,
+  type PlatformSettingsDetails,
 } from './services/operator/platform-settings.service';
+export {
+  platformSettingsUpdateSchema,
+  type PlatformSettingsUpdateInput,
+} from './validators/operator/platform-settings-update.schema';
 
 // Reusable HTTP layer (typed errors, route wrappers, auth guards).
 export * from './http/index';
