@@ -158,6 +158,16 @@ webhook, which authenticates by verifying a signature. See `BACKWARD_COMPATIBILI
   E05-S01: invitations are created on `/admin/invitations` in batches of 20, and the
   subcommand exits non-zero with that pointer.
 
+- `npm run db:seed:mentors` — plant a catalogue of eight published mentors
+  (`*@catalog.devmentor.test`, password `SEED_PASSWORD`) with different stacks, experience,
+  prices and two weeks of slots, so `/mentors` and its stack filter have realistic content.
+  Opt-in like `db:seed:sessions`, and re-runnable: it upserts the users and profiles and only
+  adds missing slots.
+- `npm run db:seed:operator` — fill every screen the mock operator can open: a published
+  mentor profile, nine sessions with the mock mentee in every state, notes, payouts,
+  notifications, and an invitation batch with one invitation per state. Needs `db:seed`
+  first. Opt-in and re-runnable (fixture rows are deleted and recreated by their keys).
+
 ### Configuration
 
 - Copy `.env.example` to `.env`. `.env` is git-ignored; defaults match
