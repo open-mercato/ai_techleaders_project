@@ -9,7 +9,7 @@ export interface PrototypeMentor extends MentorListing {
 }
 
 /** Fictional catalogue records. The host supplies Alex's editable prices and reviews. */
-const OTHER_MENTORS: PrototypeMentor[] = [
+export const OTHER_MENTORS: PrototypeMentor[] = [
   {
     id: 'maya-patel', name: 'Maya Patel', initials: 'MP',
     headline: 'Python developer working on APIs and data imports',
@@ -98,7 +98,7 @@ const OTHER_MENTORS: PrototypeMentor[] = [
 ];
 
 export function getPrototypeMentors(prices: { 25: number; 50: number }, reviews: MentorReview[], slots: Slot[] = INITIAL_SLOTS, profile?: MentorProfile): PrototypeMentor[] {
-  const availableSlots = slots.filter(slot => !slot.blockedReason && Date.parse(slot.start) >= DEMO_NOW + 2 * 60 * 60 * 1000).map(slot => slot.start).sort();
+  const availableSlots = slots.filter(slot => !slot.blockedReason && Date.parse(slot.start) >= DEMO_NOW + 2 * 60 * 60 * 1000).map(slot => slot.start).sort((a, b) => a.localeCompare(b));
   return [{
     id: 'alex-laurent', name: 'Alex Laurent', initials: 'AL',
     headline: 'Staff engineer specialising in TypeScript & React',
@@ -125,4 +125,29 @@ export function getPrototypeMentors(prices: { 25: number; 50: number }, reviews:
       specialties: [{ title: 'Mentoring focus', description: profile.description }],
     } : {}),
   }, ...OTHER_MENTORS];
+}
+
+/** Keep directory availability, prices and review aggregates aligned with the editable demo records. */
+export function synchronizeMentors(list: PrototypeMentor[], profiles: MentorProfile[], reviews: Record<string, MentorReview[]>): PrototypeMentor[] {
+  const completeList = [...list];
+  for (const profile of profiles) {
+    if (completeList.some(mentor => (mentor.id === 'alex-laurent' ? 'alex' : mentor.id) === profile.ownerId)) continue;
+    completeList.push({id:profile.ownerId,name:profile.displayName,initials:profile.displayName.split(' ').map(word=>word[0]).slice(0,2).join(''),
+      headline:profile.stacks.join(' / '),introduction:profile.description,stacks:profile.stacks,topics:profile.stacks,
+      languages:['English'],timeZone:'UTC',price25:profile.prices[25]??0,price50:profile.prices[50]??0,
+      averageRating:0,reviewCount:0,nextAvailableAt:null,availableSlots:[],bio:[profile.description],
+      specialties:[{title:'Mentoring focus',description:profile.description}]});
+  }
+  return completeList.flatMap(mentor => {
+    const id = mentor.id === 'alex-laurent' ? 'alex' : mentor.id;
+    const profile = profiles.find(item => item.ownerId === id);
+    if (!profile || profile.prices[25] === null || profile.prices[50] === null) return [];
+    const slots = profile.slots.filter(slot => !slot.blockedReason && Date.parse(slot.start) >= DEMO_NOW + 7_200_000).map(slot => slot.start).sort((a, b) => a.localeCompare(b));
+    const feedback = reviews[id] ?? [];
+    return [{ ...mentor, name: profile.displayName, introduction: profile.description,
+      price25: profile.prices[25], price50: profile.prices[50], availableSlots: slots, nextAvailableAt: slots[0] ?? null,
+      averageRating: feedback.length ? feedback.reduce((total, review) => total + review.rating, 0) / feedback.length : 0,
+      reviewCount: feedback.length,
+    }];
+  });
 }

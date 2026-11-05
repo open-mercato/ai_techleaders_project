@@ -1,6 +1,8 @@
 import {
+  BATCH_FULL_MESSAGE,
   EmailVerificationService,
   EventBus,
+  INVITATION_BATCH_SIZE,
   InvitationService,
   PasswordService,
   RateLimiter,
@@ -13,6 +15,7 @@ import {
 } from '@devmentor/core';
 import {
   Invitation,
+  InvitationBatch,
   LockMode,
   MentorProfile,
   MikroORM,
@@ -26,7 +29,9 @@ const NOW = new Date('2026-09-10T12:00:00.000Z');
 const PUBLISH_DUE_AT = new Date('2026-09-24T12:00:00.000Z');
 const BATCH = `invitation-concurrency-${process.pid}`;
 const EMAIL_PREFIX = `${BATCH}-`;
-const INSERT_GATE_KEY = 2_026_091_001;
+/** This file's own batch (E05-S01: every invitation has one), out of any operator's reach. */
+// High enough to be the newest batch while this file runs: only the newest takes invitations.
+const BATCH_NUMBER = 2_000_000_000 + (process.pid % 100_000);
 
 const env = {
   APP_URL: 'https://devmentor.test',
@@ -37,14 +42,23 @@ const env = {
 const clock: Clock = { now: () => NOW };
 const logger = {
   info: () => undefined,
+  warn: () => undefined,
   error: () => undefined,
 } as unknown as Logger;
+/** The mail is post-commit and best-effort; it plays no part in any race below. */
+const mailer = { send: async () => undefined };
 const eventBus = new EventBus({ logger });
 const tokenService = new TokenService({ env, clock });
 
 function sessionFor(userId: string | null): Promise<Session | null> {
   return Promise.resolve(userId === null ? null : { userId, roles: ['mentee'] });
 }
+
+/** Creation is operator-only (E05-S01); the id is never dereferenced by `createInBatch`. */
+const OPERATOR_SESSION: Promise<Session | null> = Promise.resolve({
+  userId: '00000000-0000-4000-8000-0000000000aa',
+  roles: ['operator'],
+});
 
 /**
  * Build the real invitation and role services around one independent ORM fork.
@@ -53,8 +67,11 @@ function sessionFor(userId: string | null): Promise<Session | null> {
  * rate-limit and mail collaborators remain inert because reaching one of them here would
  * be a production regression, not test behaviour to emulate.
  */
-function serviceFor(em: EntityManager, userId: string | null = null): InvitationService {
-  const session = sessionFor(userId);
+function serviceFor(
+  em: EntityManager,
+  userId: string | null = null,
+  session: Promise<Session | null> = sessionFor(userId),
+): InvitationService {
   const userService = new UserService({
     em,
     logger,
@@ -73,6 +90,8 @@ function serviceFor(em: EntityManager, userId: string | null = null): Invitation
     tokenService,
     userService,
     eventBus,
+    mailer,
+    logger,
     session,
   });
 }
@@ -92,10 +111,11 @@ function assertOneWinner(results: PromiseSettledResult<unknown>[], loserCode: st
 
 describe('invitation service PostgreSQL concurrency', () => {
   let orm: MikroORM;
+  let batchId: string;
 
   async function cleanOwnedRows(): Promise<void> {
     const em = orm.em.fork();
-    await em.execute('delete from invitations where batch = ?', [BATCH]);
+    await em.execute('delete from invitations where email like ?', [`${EMAIL_PREFIX}%`]);
     await em.execute(
       'delete from mentor_profiles where user_id in (select id from users where email like ?)',
       [`${EMAIL_PREFIX}%`],
@@ -120,7 +140,7 @@ describe('invitation service PostgreSQL concurrency', () => {
       tokenHash: tokenService.hashToken(token),
       stackTags: ['TypeScript'],
       expiresAt: new Date('2026-09-24T12:00:00.000Z'),
-      batch: BATCH,
+      batch: batchId,
     });
     em.persist([user, invitation]);
     await em.flush();
@@ -171,6 +191,12 @@ describe('invitation service PostgreSQL concurrency', () => {
       pool: { min: 0, max: 10 },
     });
     await orm.connect();
+    const em = orm.em.fork();
+    await cleanOwnedRows();
+    await em.nativeDelete(InvitationBatch, { number: BATCH_NUMBER });
+    const own = em.create(InvitationBatch, { number: BATCH_NUMBER, openedBy: null });
+    await em.persist(own).flush();
+    batchId = own.id;
   });
 
   beforeEach(async () => {
@@ -180,9 +206,8 @@ describe('invitation service PostgreSQL concurrency', () => {
   afterAll(async () => {
     if (orm) {
       const em = orm.em.fork();
-      await em.execute('drop trigger if exists test_hold_invitation_insert on invitations');
-      await em.execute('drop function if exists test_hold_invitation_insert()');
       await cleanOwnedRows();
+      await em.nativeDelete(InvitationBatch, { number: BATCH_NUMBER });
       await orm.close(true);
     }
   });
@@ -227,52 +252,37 @@ describe('invitation service PostgreSQL concurrency', () => {
     expect(invitation.publishDueAt).toEqual(PUBLISH_DUE_AT);
   });
 
-  it('uses the partial unique index to arbitrate concurrent normalized-email creation', async () => {
-    const control = orm.em.fork();
-    await control.execute(`
-      create or replace function test_hold_invitation_insert() returns trigger
-      language plpgsql as $$
-      begin
-        perform pg_advisory_xact_lock(${INSERT_GATE_KEY});
-        return new;
-      end
-      $$
-    `);
-    await control.execute(`
-      create trigger test_hold_invitation_insert
-      before insert on invitations
-      for each row execute function test_hold_invitation_insert()
-    `);
-
+  it('serializes concurrent normalized-email creation through the batch-row lock', async () => {
+    // Only the newest batch takes invitations, so every create queues on that batch's row:
+    // the second one finds the first one's pending row and is refused. The partial unique
+    // index stays the backstop and is proven on its own in migrations.integration.test.ts.
     const gate = orm.em.fork();
     await gate.begin();
-    await gate.execute(`select pg_advisory_xact_lock(${INSERT_GATE_KEY})`);
-    const first = serviceFor(orm.em.fork());
-    const second = serviceFor(orm.em.fork());
+    await gate.findOneOrFail(InvitationBatch, { id: batchId }, { lockMode: LockMode.PESSIMISTIC_WRITE });
+    const first = serviceFor(orm.em.fork(), null, OPERATOR_SESSION);
+    const second = serviceFor(orm.em.fork(), null, OPERATOR_SESSION);
     const settled = Promise.allSettled([
-      first.create({
-        email: `  ${EMAIL_PREFIX}Normalized@DevMentor.Test  `,
-        stackTags: ['TypeScript'],
-        batch: BATCH,
-      }),
-      second.create({
-        email: `${EMAIL_PREFIX}normalized@devmentor.test`,
-        stackTags: ['React'],
-        batch: BATCH,
-      }),
+      first.createInBatch(
+        batchId,
+        { email: `  ${EMAIL_PREFIX}Normalized@DevMentor.Test  `, stackTags: ['TypeScript'] },
+        NOW,
+      ),
+      second.createInBatch(
+        batchId,
+        { email: `${EMAIL_PREFIX}normalized@devmentor.test`, stackTags: ['React'] },
+        NOW,
+      ),
     ]);
 
     let waitFailure: unknown;
     try {
-      await waitForBlockedQueries('insert into "invitations"', 2);
+      await waitForBlockedQueries('from "invitation_batches"', 2);
     } catch (error) {
       waitFailure = error;
     } finally {
       await gate.commit();
     }
     const results = await settled;
-    await control.execute('drop trigger test_hold_invitation_insert on invitations');
-    await control.execute('drop function test_hold_invitation_insert()');
     if (waitFailure !== undefined) throw waitFailure;
 
     assertOneWinner(results, 'conflict');
@@ -282,6 +292,50 @@ describe('invitation service PostgreSQL concurrency', () => {
       revokedAt: null,
     });
     expect(rows).toHaveLength(1);
+  });
+
+  it('serializes two creates racing for the last seat of a batch through the batch-row lock', async () => {
+    const em = orm.em.fork();
+    for (let index = 1; index < INVITATION_BATCH_SIZE; index += 1) {
+      em.create(Invitation, {
+        email: `${EMAIL_PREFIX}seat-${index}@devmentor.test`,
+        tokenHash: tokenService.hashToken(`token-${BATCH}-seat-${index}`),
+        stackTags: ['Python'],
+        expiresAt: new Date('2026-09-24T12:00:00.000Z'),
+        // A few revoked rows: a revoke never frees a seat (R17), so they still count.
+        revokedAt: index <= 3 ? NOW : null,
+        batch: batchId,
+      });
+    }
+    await em.flush();
+
+    const gate = orm.em.fork();
+    await gate.begin();
+    await gate.findOneOrFail(InvitationBatch, { id: batchId }, { lockMode: LockMode.PESSIMISTIC_WRITE });
+    const settled = Promise.allSettled(
+      ['last-a', 'last-b'].map((suffix) =>
+        serviceFor(orm.em.fork(), null, OPERATOR_SESSION).createInBatch(
+          batchId,
+          { email: `${EMAIL_PREFIX}${suffix}@devmentor.test`, stackTags: ['React'] },
+          NOW,
+        ),
+      ),
+    );
+    let waitFailure: unknown;
+    try {
+      await waitForBlockedQueries('from "invitation_batches"', 2);
+    } catch (error) {
+      waitFailure = error;
+    } finally {
+      await gate.commit();
+    }
+    const results = await settled;
+    if (waitFailure !== undefined) throw waitFailure;
+
+    assertOneWinner(results, 'conflict');
+    const loser = results.find((result) => result.status === 'rejected') as PromiseRejectedResult;
+    expect((loser.reason as Error).message).toBe(BATCH_FULL_MESSAGE);
+    expect(await orm.em.fork().count(Invitation, { batch: batchId })).toBe(INVITATION_BATCH_SIZE);
   });
 
   it('serializes acceptance ahead of revoke without a partial revoke', async () => {

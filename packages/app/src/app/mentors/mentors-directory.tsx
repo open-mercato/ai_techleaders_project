@@ -2,7 +2,7 @@
 
 import { useRouter } from 'next/navigation';
 import type { MentorListingDto } from '@devmentor/core';
-import { Button, MentorDirectory, MentorListingCard, priceLabel } from '@devmentor/ui';
+import { Button, MentorDirectory, MentorListingCard, initialsFor, priceLabel } from '@devmentor/ui';
 import { EmptyState } from '@devmentor/ui/backend';
 
 export interface MentorsDirectoryProps {
@@ -61,14 +61,4 @@ export function MentorsDirectory({ mentors, tags, activeTag }: MentorsDirectoryP
       profileHref={`/m/${mentor.slug}`}
     />)}
   </MentorDirectory>;
-}
-
-/** First letter of the first two words — the avatar is decorative, so this need not be clever. */
-function initialsFor(displayName: string): string {
-  return displayName
-    .split(/\s+/)
-    .filter((part) => part.length > 0)
-    .slice(0, 2)
-    .map((part) => part[0]!.toUpperCase())
-    .join('');
 }

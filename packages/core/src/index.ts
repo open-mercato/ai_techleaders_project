@@ -59,10 +59,26 @@ export {
   type UserDto,
 } from './services/auth/user.service';
 export {
+  BATCH_FULL_MESSAGE,
+  BATCH_ZERO_CLOSED_MESSAGE,
+  TEST_BATCH_RESEND_MESSAGE,
+  D18_REQUIRED_PUBLISHERS,
+  INVITATION_BATCH_SIZE,
+  INVITATIONS_STOPPED_MESSAGE,
   InvitationService,
   INVALID_INVITATION_MESSAGE,
   type AcceptedInvitation,
+  type BatchCounts,
+  type BatchOverview,
+  type BatchReport,
+  type BatchSummary,
+  type CreatedBatchInvitation,
   type CreatedInvitation,
+  type InvitationReportRow,
+  type InvitationState,
+  type InvitationsStop,
+  type OpenedBatch,
+  type PublishVerdict,
   type InvitationCreateInput,
   type InvitationPublicDto,
   type InvitationViewer,
@@ -119,6 +135,18 @@ export {
   type PayoutRunSummary,
 } from './services/payments/payout.service';
 export {
+  NOTE_ANSWER_FIRST_MESSAGE,
+  NOTE_AWAITING_MESSAGE,
+  NOTE_CHANGED_MESSAGE,
+  NOTE_DECIDED_MESSAGE,
+  NOTE_MENTOR_ONLY_MESSAGE,
+  NOTE_NOTHING_TO_SEND_MESSAGE,
+  SessionNoteService,
+  type NoteDeclineCountDto,
+  type NoteVersionDto,
+  type NoteViewDto,
+} from './services/notes/session-note.service';
+export {
   MAX_SESSION_MESSAGES,
   SESSION_ENDED_MESSAGE,
   SESSION_FULL_MESSAGE,
@@ -127,6 +155,7 @@ export {
   SESSION_NOT_STARTED_MESSAGE,
   TextSessionService,
   sessionWindow,
+  type SessionAnswerDto,
   type SessionMessageDto,
   type SessionViewDto,
   type SessionWindow,
@@ -154,6 +183,20 @@ export {
   notificationReadSchema,
   type NotificationReadInput,
 } from './validators/notifications/notification-read.schema';
+export {
+  invitationCreateSchema,
+  invitationReportQuerySchema,
+  type InvitationCreateBody,
+} from './validators/invitations/invitation-create.schema';
+export { noteDraftSchema, type NoteDraftInput } from './validators/notes/note-draft.schema';
+export {
+  noteDeclineSchema,
+  type NoteDeclineInput,
+} from './validators/notes/note-decline.schema';
+export {
+  answerUpdateSchema,
+  type AnswerUpdateInput,
+} from './validators/sessions/answer-update.schema';
 export {
   messageCreateSchema,
   type MessageCreateInput,

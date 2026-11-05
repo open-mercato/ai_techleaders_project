@@ -1,0 +1,55 @@
+import { setupServer } from 'msw/node';
+import { afterAll, afterEach, beforeAll, beforeEach, expect, it, vi } from 'vitest';
+import { apiCall } from '@devmentor/ui/backend';
+import { mentorDemo } from './mentor-runtime';
+import { authDemo } from './auth-runtime';
+import { INITIAL_SESSION, sessionKey } from './session-view-model';
+import { SESSION_ENDPOINT, sessionDemo, sessionHandlers } from './session-runtime';
+const server = setupServer(...sessionHandlers);
+const key = sessionKey(INITIAL_SESSION);
+const request = (action: string, body: unknown = {}) => apiCall(`${location.origin}${SESSION_ENDPOINT}/${key}/${action}`, { body });
+const statuses: number[] = [];
+beforeAll(() => { server.listen({ onUnhandledRequest: 'error' }); server.events.on('response:mocked', ({ response }) => statuses.push(response.status)); });
+beforeEach(() => { authDemo.reset(); mentorDemo.reset(); sessionDemo.reset(); sessionDemo.ensure(INITIAL_SESSION); statuses.length = 0; });
+afterEach(() => { vi.restoreAllMocks(); server.resetHandlers(); }); afterAll(() => server.close());
+it('posts authored documents and actions through the sanctioned local API', async () => {
+  authDemo.github('alex', 'success'); sessionDemo.preview(INITIAL_SESSION, 'open', 0);
+  expect(await request('message', { message: 'Please share the failing example.' })).toMatchObject({ ok: true });
+  sessionDemo.preview(INITIAL_SESSION, 'ended', -1);
+  expect(await request('answer', { body: 'Validate the request at the HTTP boundary.', intent: 'send' })).toMatchObject({ ok: true });
+  expect(await request('note', { body: 'Keep ownership checks in the service and test both branches.', intent: 'send' })).toMatchObject({ ok: true });
+  authDemo.logout(); authDemo.github('jordan', 'success');
+  expect(await request('decline', { comment: 'Add the migration constraint.' })).toMatchObject({ ok: true });
+  authDemo.logout(); authDemo.github('alex', 'success');
+  expect(await request('note', { body: 'Keep ownership checks in the service. Preserve the existing response with an adapter.', intent: 'send' })).toMatchObject({ ok: true });
+  authDemo.logout(); authDemo.github('jordan', 'success');
+  expect(await request('approve')).toMatchObject({ ok: true });
+  expect(statuses).toEqual(Array(6).fill(200));
+});
+it('maps failure, retry and permission responses without false success', async () => {
+  expect(await request('cancel')).toMatchObject({ ok: false, error: { code: 'unauthorized' } });
+  authDemo.github('alex', 'success'); expect(await request('cancel')).toMatchObject({ ok: false, error: { code: 'forbidden' } });
+  authDemo.logout(); authDemo.github('jordan', 'success');
+  mentorDemo.bookSlot(INITIAL_SESSION.mentorId, INITIAL_SESSION.slot.id);
+  sessionDemo.setFailure(true); expect(await request('cancel')).toMatchObject({ ok: false, error: { code: 'service_unavailable' } });
+  expect(mentorDemo.getPublic('alex')?.slots.find(slot => slot.id === INITIAL_SESSION.slot.id)?.blockedReason).toBe('Booked');
+  expect(await request('cancel')).toMatchObject({ ok: true, data: { phase: 'cancelled' } });
+  expect(mentorDemo.getPublic('alex')?.slots.find(slot => slot.id === INITIAL_SESSION.slot.id)?.blockedReason).toBeUndefined();
+  expect(await request('cancel')).toMatchObject({ ok: false, error: { code: 'conflict' } });
+  expect(statuses).toEqual([401, 403, 503, 200, 409]);
+});
+it.each([false, true])('rejects an in-flight save after signout or account switch %s', async switchAccount => {
+  authDemo.github('jordan', 'success');
+  const read = Request.prototype.json;
+  vi.spyOn(Request.prototype, 'json').mockImplementationOnce(async function(this: Request) { const data = await read.call(this); authDemo.logout(); if (switchAccount) authDemo.github('alex', 'success'); return data; });
+  expect(await request('cancel')).toMatchObject({ ok: false, error: { code: 'unauthorized' } });
+  expect(sessionDemo.ensure(INITIAL_SESSION).phase).toBe('upcoming');
+});
+it('rejects malformed JSON and unknown failures without leaking input', async () => {
+  authDemo.github('jordan', 'success');
+  vi.spyOn(Request.prototype, 'json').mockRejectedValueOnce(new Error('secret'));
+  expect(await request('cancel')).toEqual({ ok: false, error: { code: 'validation_failed', message: 'This request could not be read. Please try again.' } });
+  vi.spyOn(sessionDemo, 'act').mockReturnValueOnce({ ok: false, error: { code: 'unknown', message: 'Try again.' } });
+  expect(await request('cancel')).toMatchObject({ ok: false, error: { code: 'unknown' } });
+  expect(statuses).toEqual([422, 500]);
+});

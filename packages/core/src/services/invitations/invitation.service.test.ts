@@ -2,7 +2,6 @@ import { describe, expect, it, vi } from 'vitest';
 import {
   Invitation,
   MentorProfile,
-  UniqueConstraintViolationException,
   User,
   type EntityManager,
   type IInvitation,
@@ -22,6 +21,7 @@ import {
 const NOW = new Date('2026-09-10T12:00:00.000Z');
 const USER_ID = '10000000-0000-4000-8000-000000000001';
 const INVITATION_ID = '20000000-0000-4000-8000-000000000001';
+const BATCH_ID = '40000000-0000-4000-8000-000000000001';
 
 function invitation(overrides: Partial<IInvitation> = {}): IInvitation {
   return {
@@ -34,7 +34,7 @@ function invitation(overrides: Partial<IInvitation> = {}): IInvitation {
     acceptedBy: null,
     publishDueAt: null,
     revokedAt: null,
-    batch: null,
+    batch: BATCH_ID,
     createdAt: NOW,
     updatedAt: NOW,
     ...overrides,
@@ -73,16 +73,12 @@ function profile(overrides: Partial<IMentorProfile> = {}): IMentorProfile {
   } as IMentorProfile;
 }
 
-function uniqueViolation(constraint?: string): UniqueConstraintViolationException {
-  const error = Object.create(UniqueConstraintViolationException.prototype) as
-    UniqueConstraintViolationException & { constraint?: string };
-  if (constraint !== undefined) error.constraint = constraint;
-  return error;
-}
-
 function makeHarness(session: Session | null = { userId: USER_ID, roles: ['mentee'] }) {
   const tx = {
     findOne: vi.fn(),
+    // No batch reaches 20 here, so no row is in a D18 test batch.
+    find: vi.fn().mockResolvedValue([]),
+    count: vi.fn().mockResolvedValue(0),
     create: vi.fn((entity: unknown, data: Record<string, unknown>) => {
       if (entity === Invitation) return invitation(data as Partial<IInvitation>);
       if (entity === MentorProfile) return profile(data as Partial<IMentorProfile>);
@@ -125,88 +121,12 @@ function makeHarness(session: Session | null = { userId: USER_ID, roles: ['mente
     tokenService: tokenService as unknown as TokenService,
     userService: userService as unknown as UserService,
     eventBus: eventBus as never,
+    mailer: { send: vi.fn() },
+    logger: {} as never,
     session: Promise.resolve(session),
   });
   return { service, em, tx, tokenService, userService, eventBus };
 }
-
-describe('InvitationService.create', () => {
-  it('normalizes the address, snapshots expiry, and returns the raw token only in the link', async () => {
-    const h = makeHarness();
-    h.tx.findOne.mockResolvedValueOnce(null).mockResolvedValueOnce(null);
-
-    await expect(
-      h.service.create({ email: '  Ada@Example.COM ', stackTags: ['TypeScript'], batch: 'pilot-1' }),
-    ).resolves.toEqual({
-      id: INVITATION_ID,
-      email: 'ada@example.com',
-      link: 'https://devmentor.test/invitation/raw-token',
-      expiresAt: '2026-09-24T12:00:00.000Z',
-    });
-    expect(h.tx.create).toHaveBeenCalledWith(
-      Invitation,
-      expect.objectContaining({
-        email: 'ada@example.com',
-        tokenHash: 'a'.repeat(64),
-        stackTags: ['TypeScript'],
-        batch: 'pilot-1',
-      }),
-    );
-    expect(h.tx.persist).toHaveBeenCalledOnce();
-    expect(h.tx.flush).toHaveBeenCalledOnce();
-  });
-
-  it('stores a null batch when no operator batch is supplied', async () => {
-    const h = makeHarness();
-    h.tx.findOne.mockResolvedValueOnce(null).mockResolvedValueOnce(null);
-    await h.service.create({ email: 'ada@example.com', stackTags: ['React'] });
-    expect(h.tx.create).toHaveBeenCalledWith(Invitation, expect.objectContaining({ batch: null }));
-  });
-
-  it('refuses an address whose current user already holds mentor', async () => {
-    const h = makeHarness();
-    h.tx.findOne.mockResolvedValueOnce(user({ roles: ['mentee', 'mentor'] }));
-    await expect(
-      h.service.create({ email: 'ada@example.com', stackTags: [] }),
-    ).rejects.toThrow('already a mentor');
-  });
-
-  it('refuses an existing unresolved invitation even when it is expired', async () => {
-    const h = makeHarness();
-    h.tx.findOne.mockResolvedValueOnce(null).mockResolvedValueOnce(
-      invitation({ expiresAt: new Date('2020-01-01T00:00:00Z') }),
-    );
-    await expect(
-      h.service.create({ email: 'ada@example.com', stackTags: [] }),
-    ).rejects.toThrow(ConflictError);
-  });
-
-  it('maps only the pending-email race to the same conflict', async () => {
-    const h = makeHarness();
-    h.em.transactional.mockRejectedValueOnce(
-      uniqueViolation('invitations_pending_email_unique'),
-    );
-    await expect(
-      h.service.create({ email: 'ada@example.com', stackTags: [] }),
-    ).rejects.toThrow('unresolved invitation');
-
-    h.em.transactional.mockRejectedValueOnce(uniqueViolation('invitations_token_hash_unique'));
-    await expect(
-      h.service.create({ email: 'ada@example.com', stackTags: [] }),
-    ).rejects.toBeInstanceOf(UniqueConstraintViolationException);
-
-    h.em.transactional.mockRejectedValueOnce(uniqueViolation());
-    await expect(
-      h.service.create({ email: 'ada@example.com', stackTags: [] }),
-    ).rejects.toBeInstanceOf(UniqueConstraintViolationException);
-
-    const unexpected = new Error('database offline');
-    h.em.transactional.mockRejectedValueOnce(unexpected);
-    await expect(
-      h.service.create({ email: 'ada@example.com', stackTags: [] }),
-    ).rejects.toBe(unexpected);
-  });
-});
 
 describe('InvitationService.lookup', () => {
   it('returns the public projection for a usable token', async () => {

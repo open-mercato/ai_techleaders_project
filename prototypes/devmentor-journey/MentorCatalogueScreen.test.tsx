@@ -4,10 +4,12 @@ import { LandingScreen } from './LandingScreen';
 import { MentorCatalogueScreen } from './MentorCatalogueScreen';
 import { MentorProfileScreen } from './MentorProfileScreen';
 import { DEMO_NOW } from './flow';
-import { getPrototypeMentors } from './mentors';
+import { getPrototypeMentors, synchronizeMentors } from './mentors';
 import { navigate } from './navigation';
 import { INITIAL_REVIEWS } from './reviews';
 import { createMentorDemo } from './mentor-model';
+import { AuthContext, useAuthController } from './auth-context';
+import { authDemo } from './auth-runtime';
 import { DEMO_ACCOUNTS } from './auth-model';
 
 vi.mock('./navigation', () => ({ navigate: vi.fn(), scrollToSection: vi.fn() }));
@@ -36,7 +38,7 @@ it('opens each selected mentor’s own details and returns focus to the clicked 
     expect(dialog.getByText(mentor.timeZone, { exact: true })).toBeTruthy();
     expect(dialog.getByText(`25 minutes: PLN ${mentor.price25}`)).toBeTruthy();
     expect(dialog.getByText(`50 minutes: PLN ${mentor.price50}`)).toBeTruthy();
-    expect(dialog.queryByRole('button', { name: 'View full profile' }) !== null).toBe(mentor.id === 'alex-laurent');
+    expect(dialog.getByRole('button', { name: 'View full profile' })).toBeTruthy();
     if (!mentor.availableSlots.length) expect(dialog.getByText('No times are published at the moment.')).toBeTruthy();
     fireEvent.click(dialog.getByRole('button', { name: 'Back to results' }));
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
@@ -145,4 +147,113 @@ it('uses saved profile edits for catalogue search, cards and the selected profil
   expect(dialog.queryByText('TypeScript types and narrowing')).toBeNull();
   fireEvent.click(dialog.getByRole('button', { name: 'View full profile' }));
   await waitFor(() => expect(onFullProfile).toHaveBeenCalledOnce());
+});
+
+it('opens every catalogue mentor by identity, including a profile without times', async () => {
+  const onFullProfile = vi.fn();
+  const mentors = getPrototypeMentors(prices, INITIAL_REVIEWS);
+  render(<MentorCatalogueScreen mentors={mentors} now={now} onFullProfile={onFullProfile}/>);
+  for (const mentor of mentors) {
+    fireEvent.click(screen.getByRole('button', {name: `View ${mentor.name}'s profile`}));
+    fireEvent.click(within(await screen.findByRole('dialog', {name: mentor.name})).getByRole('button',{name:'View full profile'}));
+    await waitFor(() => expect(onFullProfile).toHaveBeenLastCalledWith(mentor.id === 'alex-laurent' ? 'alex' : mentor.id));
+  }
+});
+
+it('synchronizes booked slots, missing prices and review totals for every catalogue profile', () => {
+ const demo=createMentorDemo();
+ const list=getPrototypeMentors(prices,INITIAL_REVIEWS);
+ const profiles=demo.getPublished();
+ const maya=profiles.find(p=>p.ownerId==='maya-patel')!;
+ maya.slots[0].blockedReason='Booked';
+ maya.slots.push({id:'soon',start:'2026-09-10T08:01:00Z'});
+ const lena=profiles.find(p=>p.ownerId==='lena-kowalska')!;
+ lena.prices[25]=null;
+ const sofia=profiles.find(p=>p.ownerId==='sofia-martins')!;
+ sofia.prices[50]=null;
+ const result=synchronizeMentors(list,profiles.filter(p=>p.ownerId!=='tomasz-zielinski'),{alex:INITIAL_REVIEWS});
+ expect(result.map(p=>p.id)).toEqual(['alex-laurent','maya-patel','daniel-okafor']);
+ expect(result[0].averageRating).toBeCloseTo(4.6667,3);
+ expect(result[1].nextAvailableAt).toBe(maya.slots[1].start);
+ expect(result[1].reviewCount).toBe(0);
+ expect(result[2].nextAvailableAt).toBeNull();
+});
+
+it('includes a newly published mentor only once both prices are set', () => {
+ const demo=createMentorDemo();const taylor=DEMO_ACCOUNTS.find(a=>a.id==='taylor')!;
+ demo.saveProfile(taylor,{displayName:'Taylor Morgan',description:'Accessible React forms',publicWorkUrl:'https://example.test/work',stacks:['React']});
+ demo.publishProfile(taylor);
+ const list=getPrototypeMentors(prices,INITIAL_REVIEWS);
+ expect(synchronizeMentors(list,demo.getPublished(),{}).some(p=>p.id==='taylor')).toBe(false);
+ demo.savePrices(taylor,{25:200,50:380});
+ expect(synchronizeMentors(list,demo.getPublished(),{}).find(p=>p.id==='taylor')).toMatchObject({name:'Taylor Morgan',price50:380});
+});
+
+it('shows the selected mentor’s own public details, specialties and availability', () => {
+  const demo = createMentorDemo();
+  const profiles = demo.getPublished();
+  const mentors = getPrototypeMentors(prices, INITIAL_REVIEWS);
+  const maya = profiles.find(profile => profile.ownerId === 'maya-patel')!;
+  const details = mentors.find(mentor => mentor.id === 'maya-patel')!;
+  const view = render(<MentorProfileScreen prices={prices} reviews={[]} profile={maya} details={details}/>);
+  expect(screen.getByRole('heading', { name: maya.displayName })).toBeTruthy();
+  expect(screen.getByText(details.languages.join(', '))).toBeTruthy();
+  expect(screen.getByRole('heading', { name: details.specialties[0].title })).toBeTruthy();
+  expect(screen.getByRole('link', { name: 'View public work' }).getAttribute('href')).toBe(maya.publicWorkUrl);
+  expect(screen.queryByRole('heading', { name: 'Sample answer' })).toBeNull();
+  fireEvent.click(screen.getByRole('button', { name: 'Choose a session' }));
+  expect(navigate).toHaveBeenLastCalledWith('s3');
+  view.rerender(<MentorProfileScreen prices={prices} reviews={[]} profile={{ ...maya, slots: [] }} details={details}/>);
+  expect(screen.getByText('No times available right now.')).toBeTruthy();
+  view.rerender(<MentorProfileScreen prices={prices} reviews={[]} profile={maya} bookable={false}/>);
+  expect(screen.getByText('Not bookable yet')).toBeTruthy();
+  expect(screen.queryByRole('button', { name: 'Choose a session' })).toBeNull();
+});
+
+it('keeps Alex’s work sample only while the published technologies match it', () => {
+  const profile = createMentorDemo().getPublic('alex')!;
+  const details = getPrototypeMentors(prices, INITIAL_REVIEWS)[0];
+  const view = render(<MentorProfileScreen prices={prices} reviews={INITIAL_REVIEWS} profile={profile} details={details}/>);
+  expect(screen.getByRole('heading', { name: 'Sample answer' })).toBeTruthy();
+  view.rerender(<MentorProfileScreen prices={prices} reviews={[]} profile={{ ...profile, stacks: ['TypeScript'] }}/>);
+  expect(screen.queryByRole('heading', { name: 'Sample answer' })).toBeNull();
+  view.rerender(<MentorProfileScreen prices={prices} reviews={[]} profile={{ ...profile, stacks: ['Python'] }}/>);
+  expect(screen.queryByRole('heading', { name: 'Sample answer' })).toBeNull();
+});
+
+it('returns a visitor from an unpublished profile to the catalogue', () => {
+  render(<MentorProfileScreen prices={prices} reviews={[]} profile={null}/>);
+  expect(screen.getByText('This profile is not published')).toBeTruthy();
+  fireEvent.click(screen.getByRole('button', { name: 'Browse mentors' }));
+  expect(navigate).toHaveBeenLastCalledWith('s19');
+});
+
+
+it('returns a mentor from their unpublished profile to the editor', () => {
+  authDemo.reset();
+  authDemo.github('alex', 'success');
+  function Preview() {
+    const auth = useAuthController(false);
+    return <AuthContext.Provider value={auth}><MentorProfileScreen prices={prices} reviews={[]} profile={null}/></AuthContext.Provider>;
+  }
+  render(<Preview/>);
+  fireEvent.click(screen.getByRole('button', { name: 'Back to profile editor' }));
+  expect(navigate).toHaveBeenLastCalledWith('s27');
+  authDemo.reset();
+});
+
+it('restores card focus when the profile action is clicked through its text or icon', async () => {
+  render(<MentorCatalogueScreen mentors={getPrototypeMentors(prices, INITIAL_REVIEWS)} now={now}/>);
+  const trigger = screen.getByRole('button', { name: "View Alex Laurent's profile" });
+  const label = document.createTreeWalker(trigger, NodeFilter.SHOW_TEXT).nextNode()!;
+  const icon = trigger.querySelector('svg')!;
+  expect(label).toBeTruthy();
+  expect(icon).toBeTruthy();
+  for (const target of [label, icon]) {
+    fireEvent.click(target);
+    const dialog = within(await screen.findByRole('dialog', { name: 'Alex Laurent' }));
+    fireEvent.click(dialog.getByRole('button', { name: 'Back to results' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(document.activeElement).toBe(trigger);
+  }
 });

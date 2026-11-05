@@ -90,6 +90,8 @@ describe('WorkspaceShell', () => {
     expect(await navOf(sessionWith('operator'))).toEqual([
       ['/admin', 'Dashboard'],
       ['/admin/users', 'Users'],
+      ['/admin/session-notes', 'Session notes'],
+      ['/admin/invitations', 'Invitations'],
     ]);
   });
 
@@ -97,6 +99,8 @@ describe('WorkspaceShell', () => {
     expect(await navOf(sessionWith('operator', 'mentor'))).toEqual([
       ['/admin', 'Dashboard'],
       ['/admin/users', 'Users'],
+      ['/admin/session-notes', 'Session notes'],
+      ['/admin/invitations', 'Invitations'],
       ['/mentor', 'Mentor workspace'],
       ['/mentor/profile', 'Mentor profile'],
       ['/mentor/prices', 'Session prices'],
@@ -112,6 +116,8 @@ describe('WorkspaceShell', () => {
     expect(elements(nav).map((element) => element.key)).toEqual([
       '/admin',
       '/admin/users',
+      '/admin/session-notes',
+      '/admin/invitations',
       '/mentor',
       '/mentor/profile',
       '/mentor/prices',

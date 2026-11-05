@@ -544,6 +544,40 @@
           "collation": null,
           "enumItems": [],
           "mappedType": "datetime"
+        },
+        "written_answer": {
+          "name": "written_answer",
+          "type": "text",
+          "unsigned": false,
+          "autoincrement": false,
+          "primary": false,
+          "nullable": true,
+          "unique": false,
+          "length": null,
+          "precision": null,
+          "scale": null,
+          "default": null,
+          "comment": null,
+          "collation": null,
+          "enumItems": [],
+          "mappedType": "text"
+        },
+        "written_answer_at": {
+          "name": "written_answer_at",
+          "type": "timestamptz(6)",
+          "unsigned": false,
+          "autoincrement": false,
+          "primary": false,
+          "nullable": true,
+          "unique": false,
+          "length": 6,
+          "precision": null,
+          "scale": null,
+          "default": null,
+          "comment": null,
+          "collation": null,
+          "enumItems": [],
+          "mappedType": "datetime"
         }
       },
       "indexes": [
@@ -615,8 +649,9 @@
       "checks": [
         {
           "name": "bookings_ends_at_matches_length",
-          "expression": "\"ends_at\" = \"starts_at\" + make_interval(mins => \"length_minutes\")",
-          "definition": "check (\"ends_at\" = \"starts_at\" + make_interval(mins => \"length_minutes\"))"
+          "expression": "ends_at = (starts_at + make_interval(mins => length_minutes))",
+          "definition": "CHECK ((ends_at = (starts_at + make_interval(mins => length_minutes))))",
+          "columnName": "ends_at"
         },
         {
           "name": "bookings_length_minutes_offered",
@@ -647,6 +682,12 @@
           "expression": "\"status\" in ('pending', 'confirmed', 'cancelled', 'expired')",
           "definition": "check (\"status\" in ('pending', 'confirmed', 'cancelled', 'expired'))",
           "columnName": "status"
+        },
+        {
+          "name": "bookings_written_answer_length",
+          "expression": "(length(written_answer) >= 1) AND (length(written_answer) <= 20000)",
+          "definition": "CHECK (((length(written_answer) >= 1) AND (length(written_answer) <= 20000)))",
+          "columnName": "written_answer"
         }
       ],
       "triggers": [],
@@ -691,6 +732,160 @@
       "comment": null
     },
     {
+      "name": "invitation_batches",
+      "schema": "public",
+      "columns": {
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamptz(6)",
+          "unsigned": false,
+          "autoincrement": false,
+          "primary": false,
+          "nullable": false,
+          "unique": false,
+          "length": 6,
+          "precision": null,
+          "scale": null,
+          "default": null,
+          "comment": null,
+          "collation": null,
+          "enumItems": [],
+          "mappedType": "datetime"
+        },
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "unsigned": false,
+          "autoincrement": false,
+          "primary": true,
+          "nullable": false,
+          "unique": false,
+          "length": null,
+          "precision": null,
+          "scale": null,
+          "default": null,
+          "comment": null,
+          "collation": null,
+          "enumItems": [],
+          "mappedType": "uuid"
+        },
+        "number": {
+          "name": "number",
+          "type": "int",
+          "unsigned": false,
+          "autoincrement": false,
+          "primary": false,
+          "nullable": false,
+          "unique": true,
+          "length": null,
+          "precision": null,
+          "scale": null,
+          "default": null,
+          "comment": null,
+          "collation": null,
+          "enumItems": [],
+          "mappedType": "integer"
+        },
+        "opened_by_id": {
+          "name": "opened_by_id",
+          "type": "uuid",
+          "unsigned": false,
+          "autoincrement": false,
+          "primary": false,
+          "nullable": true,
+          "unique": false,
+          "length": null,
+          "precision": null,
+          "scale": null,
+          "default": null,
+          "comment": null,
+          "collation": null,
+          "enumItems": [],
+          "mappedType": "uuid"
+        },
+        "resumed_at": {
+          "name": "resumed_at",
+          "type": "timestamptz(6)",
+          "unsigned": false,
+          "autoincrement": false,
+          "primary": false,
+          "nullable": true,
+          "unique": false,
+          "length": 6,
+          "precision": null,
+          "scale": null,
+          "default": null,
+          "comment": null,
+          "collation": null,
+          "enumItems": [],
+          "mappedType": "datetime"
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamptz(6)",
+          "unsigned": false,
+          "autoincrement": false,
+          "primary": false,
+          "nullable": false,
+          "unique": false,
+          "length": 6,
+          "precision": null,
+          "scale": null,
+          "default": null,
+          "comment": null,
+          "collation": null,
+          "enumItems": [],
+          "mappedType": "datetime"
+        }
+      },
+      "indexes": [
+        {
+          "columnNames": [
+            "number"
+          ],
+          "composite": false,
+          "constraint": true,
+          "keyName": "invitation_batches_number_unique",
+          "primary": false,
+          "unique": true
+        },
+        {
+          "columnNames": [
+            "id"
+          ],
+          "composite": false,
+          "constraint": true,
+          "keyName": "invitation_batches_pkey",
+          "primary": true,
+          "unique": true
+        }
+      ],
+      "checks": [
+        {
+          "name": "invitation_batches_number_non_negative",
+          "expression": "number >= 0",
+          "definition": "CHECK ((number >= 0))",
+          "columnName": "number"
+        }
+      ],
+      "triggers": [],
+      "foreignKeys": {
+        "invitation_batches_opened_by_id_foreign": {
+          "columnNames": [
+            "opened_by_id"
+          ],
+          "constraintName": "invitation_batches_opened_by_id_foreign",
+          "localTableName": "public.invitation_batches",
+          "referencedColumnNames": [
+            "id"
+          ],
+          "referencedTableName": "public.users",
+          "deleteRule": "restrict"
+        }
+      },
+      "comment": null
+    },
+    {
       "name": "invitations",
       "schema": "public",
       "columns": {
@@ -728,22 +923,22 @@
           "enumItems": [],
           "mappedType": "uuid"
         },
-        "batch": {
-          "name": "batch",
-          "type": "varchar(64)",
+        "batch_id": {
+          "name": "batch_id",
+          "type": "uuid",
           "unsigned": false,
           "autoincrement": false,
           "primary": false,
-          "nullable": true,
+          "nullable": false,
           "unique": false,
-          "length": 64,
+          "length": null,
           "precision": null,
           "scale": null,
           "default": null,
           "comment": null,
           "collation": null,
           "enumItems": [],
-          "mappedType": "string"
+          "mappedType": "uuid"
         },
         "created_at": {
           "name": "created_at",
@@ -902,6 +1097,16 @@
       "indexes": [
         {
           "columnNames": [
+            "batch_id"
+          ],
+          "composite": false,
+          "constraint": false,
+          "keyName": "invitations_batch_index",
+          "primary": false,
+          "unique": false
+        },
+        {
+          "columnNames": [
             "email"
           ],
           "composite": false,
@@ -958,6 +1163,18 @@
             "id"
           ],
           "referencedTableName": "public.users",
+          "deleteRule": "restrict"
+        },
+        "invitations_batch_id_foreign": {
+          "columnNames": [
+            "batch_id"
+          ],
+          "constraintName": "invitations_batch_id_foreign",
+          "localTableName": "public.invitations",
+          "referencedColumnNames": [
+            "id"
+          ],
+          "referencedTableName": "public.invitation_batches",
           "deleteRule": "restrict"
         }
       },
@@ -1404,7 +1621,11 @@
           "enumItems": [
             "booking_confirmed",
             "booking_cancelled",
-            "payout_held"
+            "payout_held",
+            "answer_posted",
+            "note_awaiting_approval",
+            "note_approved",
+            "note_declined"
           ],
           "mappedType": "enum"
         },
@@ -1486,8 +1707,8 @@
       "checks": [
         {
           "name": "notifications_kind_check",
-          "expression": "\"kind\" in ('booking_confirmed', 'booking_cancelled', 'payout_held')",
-          "definition": "check (\"kind\" in ('booking_confirmed', 'booking_cancelled', 'payout_held'))",
+          "expression": "\"kind\" in ('booking_confirmed', 'booking_cancelled', 'payout_held', 'answer_posted', 'note_awaiting_approval', 'note_approved', 'note_declined')",
+          "definition": "check (\"kind\" in ('booking_confirmed', 'booking_cancelled', 'payout_held', 'answer_posted', 'note_awaiting_approval', 'note_approved', 'note_declined'))",
           "columnName": "kind"
         }
       ],
@@ -2062,6 +2283,274 @@
           ],
           "referencedTableName": "public.bookings",
           "deleteRule": "cascade"
+        }
+      },
+      "comment": null
+    },
+    {
+      "name": "session_notes",
+      "schema": "public",
+      "columns": {
+        "body": {
+          "name": "body",
+          "type": "text",
+          "unsigned": false,
+          "autoincrement": false,
+          "primary": false,
+          "nullable": false,
+          "unique": false,
+          "length": null,
+          "precision": null,
+          "scale": null,
+          "default": null,
+          "comment": null,
+          "collation": null,
+          "enumItems": [],
+          "mappedType": "text"
+        },
+        "booking_id": {
+          "name": "booking_id",
+          "type": "uuid",
+          "unsigned": false,
+          "autoincrement": false,
+          "primary": false,
+          "nullable": false,
+          "unique": true,
+          "length": null,
+          "precision": null,
+          "scale": null,
+          "default": null,
+          "comment": null,
+          "collation": null,
+          "enumItems": [],
+          "mappedType": "uuid"
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamptz(6)",
+          "unsigned": false,
+          "autoincrement": false,
+          "primary": false,
+          "nullable": false,
+          "unique": false,
+          "length": 6,
+          "precision": null,
+          "scale": null,
+          "default": null,
+          "comment": null,
+          "collation": null,
+          "enumItems": [],
+          "mappedType": "datetime"
+        },
+        "decided_at": {
+          "name": "decided_at",
+          "type": "timestamptz(6)",
+          "unsigned": false,
+          "autoincrement": false,
+          "primary": false,
+          "nullable": true,
+          "unique": false,
+          "length": 6,
+          "precision": null,
+          "scale": null,
+          "default": null,
+          "comment": null,
+          "collation": null,
+          "enumItems": [],
+          "mappedType": "datetime"
+        },
+        "decline_comment": {
+          "name": "decline_comment",
+          "type": "text",
+          "unsigned": false,
+          "autoincrement": false,
+          "primary": false,
+          "nullable": true,
+          "unique": false,
+          "length": null,
+          "precision": null,
+          "scale": null,
+          "default": null,
+          "comment": null,
+          "collation": null,
+          "enumItems": [],
+          "mappedType": "text"
+        },
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "unsigned": false,
+          "autoincrement": false,
+          "primary": true,
+          "nullable": false,
+          "unique": false,
+          "length": null,
+          "precision": null,
+          "scale": null,
+          "default": null,
+          "comment": null,
+          "collation": null,
+          "enumItems": [],
+          "mappedType": "uuid"
+        },
+        "sent_at": {
+          "name": "sent_at",
+          "type": "timestamptz(6)",
+          "unsigned": false,
+          "autoincrement": false,
+          "primary": false,
+          "nullable": true,
+          "unique": false,
+          "length": 6,
+          "precision": null,
+          "scale": null,
+          "default": null,
+          "comment": null,
+          "collation": null,
+          "enumItems": [],
+          "mappedType": "datetime"
+        },
+        "status": {
+          "name": "status",
+          "type": "text",
+          "unsigned": false,
+          "autoincrement": false,
+          "primary": false,
+          "nullable": false,
+          "unique": false,
+          "length": null,
+          "precision": null,
+          "scale": null,
+          "default": "'draft'",
+          "comment": null,
+          "collation": null,
+          "enumItems": [
+            "draft",
+            "awaiting_approval",
+            "approved",
+            "declined"
+          ],
+          "mappedType": "enum"
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamptz(6)",
+          "unsigned": false,
+          "autoincrement": false,
+          "primary": false,
+          "nullable": false,
+          "unique": false,
+          "length": 6,
+          "precision": null,
+          "scale": null,
+          "default": null,
+          "comment": null,
+          "collation": null,
+          "enumItems": [],
+          "mappedType": "datetime"
+        },
+        "version": {
+          "name": "version",
+          "type": "int",
+          "unsigned": false,
+          "autoincrement": false,
+          "primary": false,
+          "nullable": false,
+          "unique": false,
+          "length": null,
+          "precision": null,
+          "scale": null,
+          "default": null,
+          "comment": null,
+          "collation": null,
+          "enumItems": [],
+          "mappedType": "integer"
+        }
+      },
+      "indexes": [
+        {
+          "columnNames": [
+            "booking_id"
+          ],
+          "composite": false,
+          "constraint": false,
+          "keyName": "session_notes_approved_booking_unique",
+          "primary": false,
+          "unique": true,
+          "where": "status = 'approved'::text"
+        },
+        {
+          "columnNames": [
+            "booking_id",
+            "version"
+          ],
+          "composite": true,
+          "constraint": true,
+          "keyName": "session_notes_booking_version_unique",
+          "primary": false,
+          "unique": true
+        },
+        {
+          "columnNames": [
+            "booking_id"
+          ],
+          "composite": false,
+          "constraint": false,
+          "keyName": "session_notes_live_booking_unique",
+          "primary": false,
+          "unique": true,
+          "where": "status = ANY (ARRAY['draft'::text, 'awaiting_approval'::text])"
+        },
+        {
+          "columnNames": [
+            "id"
+          ],
+          "composite": false,
+          "constraint": true,
+          "keyName": "session_notes_pkey",
+          "primary": true,
+          "unique": true
+        }
+      ],
+      "checks": [
+        {
+          "name": "session_notes_body_length",
+          "expression": "(length(body) >= 1) AND (length(body) <= 20000)",
+          "definition": "CHECK (((length(body) >= 1) AND (length(body) <= 20000)))",
+          "columnName": "body"
+        },
+        {
+          "name": "session_notes_decline_comment",
+          "expression": "(status = 'declined'::text) = (decline_comment IS NOT NULL)",
+          "definition": "CHECK (((status = 'declined'::text) = (decline_comment IS NOT NULL)))",
+          "columnName": "decline_comment"
+        },
+        {
+          "name": "session_notes_sent",
+          "expression": "(status = 'draft'::text) OR (sent_at IS NOT NULL)",
+          "definition": "CHECK (((status = 'draft'::text) OR (sent_at IS NOT NULL)))",
+          "columnName": "sent_at"
+        },
+        {
+          "name": "session_notes_status_check",
+          "expression": "\"status\" in ('draft', 'awaiting_approval', 'approved', 'declined')",
+          "definition": "check (\"status\" in ('draft', 'awaiting_approval', 'approved', 'declined'))",
+          "columnName": "status"
+        }
+      ],
+      "triggers": [],
+      "foreignKeys": {
+        "session_notes_booking_id_foreign": {
+          "columnNames": [
+            "booking_id"
+          ],
+          "constraintName": "session_notes_booking_id_foreign",
+          "localTableName": "public.session_notes",
+          "referencedColumnNames": [
+            "id"
+          ],
+          "referencedTableName": "public.bookings",
+          "deleteRule": "restrict"
         }
       },
       "comment": null

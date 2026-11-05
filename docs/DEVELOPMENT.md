@@ -424,14 +424,14 @@ for Next, the ORM, and request headroom, or deliberately lower the concurrency s
 | `npm run test:browser:install` | Install agent-browser's Chrome runtime locally |
 | `npm run test:integration` | Test an ephemeral PostgreSQL + production app with agent-browser. Set `AGENT_BROWSER_CDP=<port or ws:// url>` to attach to a Chrome you started yourself, for a machine that cannot launch the bundled one. |
 | `npm run payouts:run` | Pay every mentor whose session has finished. Safe to run twice - one payout per session is enforced by a unique index - and the same action the operator dashboard offers. |
-| `npm run invite -- create <email> --operator <label> --tags TypeScript,React [--batch <label>]` | Create a single-use mentor invitation. The audit line is token-free; the link is printed separately once. |
+| `npm run invite -- create …` | **Removed** (E05-S01): invitations are created on `/admin/invitations`, in batches of 20 under the D18 stop rule. The subcommand now exits non-zero with that pointer. |
 | `npm run invite -- revoke <id> --operator <label>` | Revoke a pending mentor invitation. |
 | `npm run invite -- resend <id> --operator <label>` | Rotate a pending invitation token and expiry, then print the new link separately. |
 | `npm run db:up` / `npm run db:down` | Start / stop local Postgres (Docker) |
 | `npm run db:migration:create -- --name <x>` | Generate a migration from entity diff |
 | `npm run db:migrate` / `npm run db:migrate:down` | Apply / revert migrations |
 | `npm run db:seed` | Run the default seeder |
-| `npm run db:seed:sessions` | Plant three confirmed text-session fixtures for manual QA — one before its start, one open now, one ended. Needs `db:seed` first, is safe to re-run, and is never part of `db:seed` |
+| `npm run db:seed:sessions` | Plant six confirmed text-session fixtures for manual QA — one before its start, one open now, one ended with the written answer still owed, one ended with it posted, one with a note sent for approval, one with a note the mentee declined. Needs `db:seed` first, is safe to re-run, and is never part of `db:seed` |
 
 ## Testing and pull-request checks
 

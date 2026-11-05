@@ -1,6 +1,7 @@
 import { ArrowRight, CalendarDays, Check, Clock3, FileCode2, FileText, Globe2, LockKeyhole, MessageSquare } from 'lucide-react';
 import { Badge, Button, Card, MentorRatingSummary, MentorReviews, TechnologyChips, type MentorReview } from '@devmentor/ui';
 import { EmptyState } from '@devmentor/ui/backend';
+import type { PrototypeMentor } from './mentors';
 import type { MentorProfile } from './mentor-model';
 import { useAuth } from './auth-context';
 import { PublicPage, Screen } from './Frame';
@@ -13,9 +14,10 @@ export interface MentorProfileScreenProps {
   reviews: MentorReview[];
   profile?: MentorProfile | null;
   bookable?: boolean;
+  details?: PrototypeMentor;
 }
 
-export function MentorProfileScreen({ prices, reviews, profile, bookable = true }: MentorProfileScreenProps) {
+export function MentorProfileScreen({ prices, reviews, profile, bookable = true, details }: MentorProfileScreenProps) {
   const auth = useAuth();
   if(profile===null) return <Screen id="s1" title="Mentor profile" description="Unpublished mentor pages are not visible to visitors." refs={['#16']}><PublicPage><div className="proto-narrow"><EmptyState title="This profile is not published" description="The mentor is still setting up their page. You can browse other mentors in the meantime." action={<Button onClick={()=>navigate(auth?.user?.roles.includes('mentor')?'s27':'s19')}>{auth?.user?.roles.includes('mentor')?'Back to profile editor':'Browse mentors'}</Button>}/></div></PublicPage></Screen>;
   const name=profile?.displayName??'Alex Laurent';
@@ -33,8 +35,8 @@ export function MentorProfileScreen({ prices, reviews, profile, bookable = true 
           <TechnologyChips stacks={profile?.stacks??['TypeScript', 'React', 'API design']} />
           <MentorRatingSummary average={average} reviewCount={reviews.length} />
           <dl className="mentor-profile-context">
-            <div><dt><Globe2 aria-hidden="true" />Session language</dt><dd>English</dd></div>
-            <div><dt><Clock3 aria-hidden="true" />Mentor timezone</dt><dd>Europe/Warsaw</dd></div>
+            <div><dt><Globe2 aria-hidden="true" />Session language</dt><dd>{details?.languages.join(', ') ?? 'English'}</dd></div>
+            <div><dt><Clock3 aria-hidden="true" />Mentor timezone</dt><dd>{details?.timeZone ?? 'Europe/Warsaw'}</dd></div>
           </dl>
         </header>
 
@@ -45,7 +47,7 @@ export function MentorProfileScreen({ prices, reviews, profile, bookable = true 
               <div><dt><strong>25 minutes</strong><span>A focused question</span></dt><dd>{money(prices[25])}</dd></div>
               <div><dt><strong>50 minutes</strong><span>More time for detail</span></dt><dd>{money(prices[50])}</dd></div>
             </dl>
-            <div className="mentor-profile-availability"><p><CalendarDays aria-hidden="true" />Published availability</p><div className="dm-fact-chips" role="group" aria-label="Days with published sessions">{profile ? profile.slots.filter(slot=>!slot.blockedReason).length ? [...new Set(profile.slots.filter(slot=>!slot.blockedReason).map(slot=>new Intl.DateTimeFormat('en-GB',{weekday:'long',timeZone:'UTC'}).format(new Date(slot.start))))].map(day=><Badge key={day} variant="outline">{day}</Badge>) : <p>No times available right now.</p> : <><Badge variant="outline">Thursday</Badge><Badge variant="outline">Friday</Badge></>}</div></div>
+            <div className="mentor-profile-availability"><p><CalendarDays aria-hidden="true" />Published availability</p><div className="dm-fact-chips" role="group" aria-label="Days with published sessions">{profile ? profile.slots.filter(slot=>!slot.blockedReason).length ? [...new Set(profile.slots.filter(slot=>!slot.blockedReason).map(slot=>new Intl.DateTimeFormat('en-GB',{weekday:'long',timeZone:details?.timeZone ?? 'Europe/Warsaw'}).format(new Date(slot.start))))].map(day=><Badge key={day} variant="outline">{day}</Badge>) : <p>No times available right now.</p> : <><Badge variant="outline">Thursday</Badge><Badge variant="outline">Friday</Badge></>}</div></div>
             <Button className="mentor-profile-book-button" onClick={() => navigate('s3')}>Choose a session<ArrowRight aria-hidden="true" /></Button>
             <p className="mentor-booking-hint">See the available times in your timezone. Book at least 2 hours ahead.</p></> : <EmptyState title="Not bookable yet" description="This mentor still needs to set both session prices. Check back once their setup is complete."/>}
             <ul className="mentor-profile-included" aria-label="Included with your session">
@@ -63,6 +65,7 @@ export function MentorProfileScreen({ prices, reviews, profile, bookable = true 
             <div className="mentor-profile-prose"><p>{profile?.description??'I work on API types, React component responsibilities and architecture choices that make code easier to change.'}</p></div>
           </section>
 
+          {details && profile?.ownerId !== 'alex' && <section className="mentor-profile-section"><h2>What I can help with</h2><ul className="mentor-profile-specialties">{details.specialties.map(item=><li key={item.title}><Check aria-hidden="true"/><div><h3>{item.title}</h3><p>{item.description}</p></div></li>)}</ul></section>}
           {(!profile || (profile.ownerId==='alex' && profile.stacks.includes('TypeScript') && profile.stacks.includes('React'))) && <>
           <section className="mentor-profile-section" aria-labelledby="mentor-specialties-title">
             <h2 id="mentor-specialties-title">What I can help with</h2>

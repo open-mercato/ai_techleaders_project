@@ -2,21 +2,19 @@ import { Meta } from '@storybook/addon-docs/blocks';
 
 <Meta title="Design system/Implementation handoff" />
 
-# E01 and E02 implementation handoff
+# DevMentor screen handoff
 
-Use these finished screen compositions alongside the feature specification when
-implementing accounts, roles and mentor onboarding. The prototype uses the same
-`@devmentor/ui` components, tokens, fonts and icons as this Storybook. Its account,
-save and provider responses are simulated locally. This handoff has 29 prototype
-screens; the complete Storybook contains 288 stories and 60 documentation pages.
+Open the epic's screens to review the layout, copy and actions. The prototype
+uses the same `@devmentor/ui` components, tokens, fonts and icons as this
+Storybook. Account, save and provider responses run locally with fictional data.
 
-The UI/prototype contract is
-`.ai/specs/2026-09-09-e02-design-handoff.md`. E01 also has the accounts-and-roles
-specification at `.ai/specs/2026-09-04-accounts-and-roles.md`. The UI contract
-covers all eight stories' visible flows. The E02 production contracts are also
-in the repository: `.ai/specs/2026-09-08-mentors-become-bookable.md` and its five
-story specifications. The prototype README links each specification. Use them
-alongside these UI compositions for services, data, authorization and integrations.
+The E01/E02 UI contract is `.ai/specs/2026-09-09-e02-design-handoff.md`.
+The completion contract for booking, sessions and operator screens is
+`.ai/specs/2026-10-05-complete-design-system-prototype.md`.
+The source map below covers E01/E02; the
+[E03 to E05 state map](?path=/docs/design-system-e03-to-e05-booking-sessions-and-operations--docs)
+covers the remaining epics. Production issue status and prototype coverage are
+tracked separately in [Available UI and remaining work](?path=/docs/design-system-what-is-missing--docs).
 
 <div className="dm-table-scroll" role="region" aria-label="Handoff entry points table" tabIndex={0} style={{ margin: '24px 0 32px' }}>
   <table className="dm-table" style={{ minWidth: 600, tableLayout: 'fixed' }}>
@@ -35,6 +33,18 @@ alongside these UI compositions for services, data, authorization and integratio
       <tr>
         <td style={{ verticalAlign: 'top', lineHeight: '24px', overflowWrap: 'anywhere' }}>E02 mentors become bookable</td>
         <td style={{ verticalAlign: 'top', lineHeight: '24px', overflowWrap: 'anywhere' }}><a href="/prototypes/devmentor-journey/index.html#s26">Accept an invitation</a> and <a href="?path=/docs/design-system-e02-mentors-become-bookable--docs">E02 state map</a></td>
+      </tr>
+      <tr>
+        <td style={{ verticalAlign: 'top', lineHeight: '24px', overflowWrap: 'anywhere' }}>E03 booking and payment</td>
+        <td style={{ verticalAlign: 'top', lineHeight: '24px', overflowWrap: 'anywhere' }}><a href="/prototypes/devmentor-journey/index.html#s19">Find a mentor</a>, <a href="/prototypes/devmentor-journey/index.html#s6">my sessions</a>, <a href="/prototypes/devmentor-journey/index.html#s35">cancellation</a> and <a href="/prototypes/devmentor-journey/index.html#s36">notifications</a></td>
+      </tr>
+      <tr>
+        <td style={{ verticalAlign: 'top', lineHeight: '24px', overflowWrap: 'anywhere' }}>E04 session, answer and private note</td>
+        <td style={{ verticalAlign: 'top', lineHeight: '24px', overflowWrap: 'anywhere' }}><a href="/prototypes/devmentor-journey/index.html#s7">Text session</a>, <a href="/prototypes/devmentor-journey/index.html#s33">write an answer</a>, <a href="/prototypes/devmentor-journey/index.html#s34">draft a note</a> and <a href="/prototypes/devmentor-journey/index.html#s9">review a note</a></td>
+      </tr>
+      <tr>
+        <td style={{ verticalAlign: 'top', lineHeight: '24px', overflowWrap: 'anywhere' }}>E05 operator work</td>
+        <td style={{ verticalAlign: 'top', lineHeight: '24px', overflowWrap: 'anywhere' }}><a href="/prototypes/devmentor-journey/index.html#s30">Invitation batches</a>, <a href="/prototypes/devmentor-journey/index.html#s31">price and fee settings</a> and <a href="/prototypes/devmentor-journey/index.html#s32">disputes</a></td>
       </tr>
       <tr>
         <td style={{ verticalAlign: 'top', lineHeight: '24px', overflowWrap: 'anywhere' }}>Existing mentor</td>
@@ -57,7 +67,7 @@ It serves the prototype at the same origin. A localhost link opens the copy
 running on the reader's computer; it is not a shared deployment. The source
 entrypoint and run instructions are `prototypes/devmentor-journey/README.md`.
 
-## Every story has a screen and a state map
+## E01 and E02 source map
 
 The screen IDs are permanent review references. Direct links to protected screens
 still check the current demo account. Use the role accounts in **Auth scenarios**
@@ -163,7 +173,7 @@ design rules. It does not publish changes or contact reviewers.
 
 ## Review before implementing
 
-Walk E01 and E02 from their start links, then repeat the failure paths in their
+Walk each epic from its start link, then repeat the failure paths in its
 state maps. Review light and dark themes, desktop and 320px mobile, keyboard
 order, validation focus and retained values after failure. On compact workspace
 screens, **Menu** opens the authorized navigation links. Existing comments

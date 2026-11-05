@@ -1,4 +1,5 @@
 export { cn } from './lib/utils';
+export { initialsFor } from './lib/initials';
 export { priceLabel } from './lib/money';
 export { Button, buttonVariants, type ButtonProps } from './components/ui/button';
 export {
@@ -18,6 +19,14 @@ export * from './components/availability/AvailabilityPicker';
 export * from './components/availability/SlotTime';
 export * from './components/bookings/BookingSummary';
 export * from './components/disputes/DisputeDetail';
+export * from './components/home/home-links';
+export * from './components/home/HomeClosingCta';
+export * from './components/home/HomeFooter';
+export * from './components/home/HomeHeader';
+export * from './components/home/HomeHero';
+export * from './components/home/HomeHowItWorks';
+export * from './components/home/HomeMentorBand';
+export * from './components/home/HomeSessionWalkthrough';
 export * from './components/invitations/InvitationBatch';
 export * from './components/mentors/MentorListingCard';
 export * from './components/mentors/MentorProfileCard';
@@ -57,3 +66,6 @@ export * from './components/ui/tabs';
 export * from './components/ui/textarea';
 export * from './components/ui/tooltip';
 export * from './time';
+
+export * from './components/operators/InvitationBatchSummary';
+export * from './components/sessions/SessionDocumentEditor';

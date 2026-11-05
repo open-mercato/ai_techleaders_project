@@ -39,10 +39,12 @@ describe('navLinksFor', () => {
     ]);
   });
 
-  it('gives an operator the dashboard and the users list', () => {
+  it('gives an operator the dashboard, the users list, the decline counts and invitations', () => {
     expect(navLinksFor(['operator'])).toEqual([
       { href: '/admin', label: 'Dashboard' },
       { href: '/admin/users', label: 'Users' },
+      { href: '/admin/session-notes', label: 'Session notes' },
+      { href: '/admin/invitations', label: 'Invitations' },
     ]);
   });
 
@@ -56,6 +58,8 @@ describe('navLinksFor', () => {
     expect(navLinksFor(['operator', 'mentor']).map((link) => link.href)).toEqual([
       '/admin',
       '/admin/users',
+      '/admin/session-notes',
+      '/admin/invitations',
       '/mentor',
       '/mentor/profile',
       '/mentor/prices',
@@ -69,6 +73,8 @@ describe('navLinksFor', () => {
     expect(navLinksFor(['mentee', 'mentor', 'operator']).map((link) => link.href)).toEqual([
       '/admin',
       '/admin/users',
+      '/admin/session-notes',
+      '/admin/invitations',
       '/mentor',
       '/mentor/profile',
       '/mentor/prices',
@@ -106,7 +112,9 @@ describe('navLinksFor', () => {
 
   it('exposes no route that would grant a role, for any combination of roles (R07)', () => {
     const permitted = [
-      '/admin', '/admin/users',
+      // `/admin/invitations` issues invitations — the one sanctioned way into `mentor`
+      // (D08/D19) — and is reachable only by the operator; it grants nothing to its viewer.
+      '/admin', '/admin/users', '/admin/session-notes', '/admin/invitations',
       '/mentor', '/mentor/profile', '/mentor/prices', '/mentor/slots', '/mentor/sessions', '/mentor/payouts',
       '/home',
     ];

@@ -1,0 +1,117 @@
+import { Meta } from '@storybook/addon-docs/blocks';
+
+<Meta title="Design system/E03 to E05 booking sessions and operations" />
+
+# Booking, sessions and operator screens
+
+Use these screens with the [E01/E02 handoff](?path=/docs/design-system-implementation-handoff--docs).
+They share the same components and sample accounts. Screen IDs remain stable so
+review comments and links keep their meaning. The UI contract is
+`.ai/specs/2026-10-05-complete-design-system-prototype.md`.
+
+## E03: booking and payment
+
+<div className="dm-table-scroll" role="region" aria-label="Booking screen map" tabIndex={0}>
+<table className="dm-table" style={{ minWidth: 740 }}>
+<thead><tr><th scope="col">Story</th><th scope="col">Screens</th><th scope="col">Review these states</th></tr></thead>
+<tbody>
+<tr><td><a href="https://github.com/open-mercato/ai_techleaders_project/issues/20">#20 Find a mentor</a></td><td><a href="/prototypes/devmentor-journey/index.html#s19">Catalogue, s19</a>; <a href="/prototypes/devmentor-journey/index.html#s1">profile, s1</a></td><td>Search, technology filters with icons, price and availability filters, empty results, clear filters and selected mentor.</td></tr>
+<tr><td><a href="https://github.com/open-mercato/ai_techleaders_project/issues/21">#21 Time and length</a></td><td><a href="/prototypes/devmentor-journey/index.html#s3">Select a session, s3</a>; s2 no times; s13 conflict</td><td>25 and 50 minutes, mentor prices, timezone, minimum two-hour notice, unavailable times and retained selection through sign-in.</td></tr>
+<tr><td><a href="https://github.com/open-mercato/ai_techleaders_project/issues/22">#22 Payment</a>; <a href="https://github.com/open-mercato/ai_techleaders_project/issues/34">#34 Checkout</a></td><td><a href="/prototypes/devmentor-journey/index.html#s4">Summary, s4</a>; s14 provider simulation; s5 recovery; s13 conflict or expiry</td><td>Pending, confirmation, failure and retry, taken slot and expired reservation. A provider return alone must not confirm payment.</td></tr>
+<tr><td><a href="https://github.com/open-mercato/ai_techleaders_project/issues/23">#23 Sessions and notifications</a></td><td><a href="/prototypes/devmentor-journey/index.html#s6">My sessions, s6</a>; <a href="/prototypes/devmentor-journey/index.html#s36">notifications, s36</a></td><td>No sessions, confirmed booking, participant identity, unread/read notice and opening the related session.</td></tr>
+<tr><td><a href="https://github.com/open-mercato/ai_techleaders_project/issues/24">#24 Cancellation</a></td><td><a href="/prototypes/devmentor-journey/index.html#s35">Cancel a session, s35</a>; s6 result</td><td>Full refund at least 24 hours before start; no refund inside 24 hours; refusal after start; failed request, retry and cancelled state.</td></tr>
+<tr><td><a href="https://github.com/open-mercato/ai_techleaders_project/issues/25">#25 Mentor share</a></td><td><a href="/prototypes/devmentor-journey/index.html#s36">Mentor activity, s36</a>; <a href="/prototypes/devmentor-journey/index.html#s28">Connect settings, s28</a></td><td>Gross price, recorded platform fee and mentor share; held before Connect setup, completion and refund states. PayoutStatus also documents scheduled, transferred and failed examples. Connect setup and a per-session payout are separate states.</td></tr>
+</tbody></table>
+</div>
+
+Booking source: `BookingScreens.tsx`, `MentorCatalogueScreen.tsx`,
+`MentorProfileScreen.tsx`, `mentors.ts`, `flow.ts` and `main.tsx`.
+Notifications and the session payment breakdown use `NotificationScreen.tsx` and
+`activity-model.ts`. These files live in
+`prototypes/devmentor-journey/`. Shared UI:
+[MentorSearch](?path=/docs/product-mentor-search--docs),
+[AvailabilityPicker and DurationSelector](?path=/docs/product-availability--docs),
+[BookingSummary](?path=/docs/product-booking--docs),
+[PaymentStatus and PayoutStatus](?path=/docs/product-payments--docs),
+[SessionCard and NotificationItem](?path=/docs/product-sessions--docs).
+
+The fee defaults to 20%. Each confirmed booking records its price and fee;
+changing settings affects later bookings. A refunded or cancelled session earns
+no fee or payout. An incomplete Connect account holds the payout. These are
+product rules from #25, not evidence of a live transfer in the prototype.
+
+## E04: text session, answer and private note
+
+<div className="dm-table-scroll" role="region" aria-label="Session and note screen map" tabIndex={0}>
+<table className="dm-table" style={{ minWidth: 740 }}>
+<thead><tr><th scope="col">Story</th><th scope="col">Screens</th><th scope="col">Participant and state</th></tr></thead>
+<tbody>
+<tr><td><a href="https://github.com/open-mercato/ai_techleaders_project/issues/26">#26 Text session</a></td><td><a href="/prototypes/devmentor-journey/index.html#s7">Conversation, s7</a></td><td>Upcoming, active and ended; participant-only content; message draft, send failure and retry; no composer after completion.</td></tr>
+<tr><td><a href="https://github.com/open-mercato/ai_techleaders_project/issues/27">#27 Written answer</a></td><td><a href="/prototypes/devmentor-journey/index.html#s33">Mentor authoring, s33</a>; <a href="/prototypes/devmentor-journey/index.html#s8">reader view, s8</a></td><td>The mentor can post from the session start and replace the answer until note approval. The mentee sees an answer still owed until it is posted. Approval freezes the answer.</td></tr>
+<tr><td><a href="https://github.com/open-mercato/ai_techleaders_project/issues/28">#28 Draft a private note</a></td><td><a href="/prototypes/devmentor-journey/index.html#s34">Mentor draft, s34</a>; <a href="/prototypes/devmentor-journey/index.html#s9">review, s9</a></td><td>The note follows the answer. Mentor draft/save/send; mentee read-only view; awaiting approval; failed save retains the draft.</td></tr>
+<tr><td><a href="https://github.com/open-mercato/ai_techleaders_project/issues/29">#29 Decide and revise</a></td><td>s9 decision; <a href="/prototypes/devmentor-journey/index.html#s10">requested changes, s10</a>; <a href="/prototypes/devmentor-journey/index.html#s15">approved note, s15</a></td><td>Confirmed mentee approval or decline with a required comment; mentor revision as a new version; history; approval only after the mentee's action; both parties retain the private note.</td></tr>
+</tbody></table>
+</div>
+
+Start at [My sessions](/prototypes/devmentor-journey/index.html#s6) with Jordan
+(mentee) or Alex (mentor). Open **Session and operator scenarios** in the review toolbar to change the session
+phase, then walk each role's actions. Switch accounts through sign-out/sign-in to
+review the other participant's view. A direct screen link must not grant an action
+reserved for the other role.
+
+Shared UI: [SessionTranscript and WrittenAnswer](?path=/docs/product-written-answer-and-transcript--docs),
+[NoteReview and VersionHistory](?path=/docs/product-private-notes--docs),
+CrudForm and the standard loading, error and empty states. Screen source is
+`SessionScreens.tsx`; transitions and requests live in `session-model.ts` and
+`session-runtime.ts`. [SessionDocumentEditor](?path=/docs/product-session-document-editor--docs) supplies the mentor form for saving a
+draft, posting an answer and sending a note for approval.
+Mentor reviews remain a separate, user-requested flow at s18.
+
+## E05: operator tasks
+
+<div className="dm-table-scroll" role="region" aria-label="Operator screen map" tabIndex={0}>
+<table className="dm-table" style={{ minWidth: 740 }}>
+<thead><tr><th scope="col">Story</th><th scope="col">Screen</th><th scope="col">Review these states</th></tr></thead>
+<tbody>
+<tr><td><a href="https://github.com/open-mercato/ai_techleaders_project/issues/30">#30 Invitation batches</a></td><td><a href="/prototypes/devmentor-journey/index.html#s30">Invitations, s30</a></td><td>Email and stack tags; sent/accepted/published counts; 20-invitation capacity; explicit new batch; 14-day publication check; stopped invitations; failed request and retry.</td></tr>
+<tr><td><a href="https://github.com/open-mercato/ai_techleaders_project/issues/31">#31 Price bounds and fee</a></td><td><a href="/prototypes/devmentor-journey/index.html#s31">Settings, s31</a></td><td>25- and 50-minute minimum/maximum in PLN, fee from 0 to 100%, invalid bounds, saved state, existing prices flagged without changing them, retained values after failure.</td></tr>
+<tr><td><a href="https://github.com/open-mercato/ai_techleaders_project/issues/32">#32 Quality disputes</a></td><td><a href="/prototypes/devmentor-journey/index.html#s37">Raise a dispute, s37</a>; <a href="/prototypes/devmentor-journey/index.html#s32">operator disputes, s32</a></td><td>Participant report after session start, open list, session evidence, required outcome and note, resolved result and empty list. Recording a manual refund is a record of an external action; it does not move money.</td></tr>
+</tbody></table>
+</div>
+
+Sam is the operator demo account. Operator navigation must disappear when access
+is revoked, and protected screens must withhold their content. The invitation
+stop rule applies when fewer than five of the first twenty mentors publish within
+two weeks. The design does not invent an automatic restart policy.
+
+Source: `OperatorScreens.tsx`, `operator-model.ts` and `operator-runtime.ts`.
+The review toolbar selects empty, open, full or stopped batches and can fail the
+next request.
+
+Open a received invitation from its row to follow the recipient's flow. Sign in
+with that email, accept the invitation, publish the mentor profile, set both
+prices and add a future time. Returning to the operator account updates the
+accepted and first-bookable counts. A different signed-in account sees that the
+invitation was sent to someone else and can switch to the sample invitation. The
+standalone sample invitation remains available for reviewing invitation states
+without creating a batch.
+
+Reuse [InvitationBatchSummary](?path=/docs/product-invitation-batch-summary--docs),
+[InvitationBatch](?path=/docs/product-invitation-batches--docs),
+[operator settings](?path=/docs/product-operator-settings--docs),
+[DisputeDetail](?path=/docs/product-disputes--docs), DataTable and CrudForm.
+On s32, operators see the aggregate count of declined note versions alongside
+authorized dispute evidence. The count exposes no private note body.
+
+## Review and implementation boundaries
+
+The prototype stores fictional state for the current visit. Provider controls
+simulate outcomes without contacting Stripe or GitHub. No real email, charge,
+refund, payout or account is created. Backend acceptance and release status stay
+on the linked GitHub stories.
+
+Review each changed flow at desktop and 320px in both themes. Check keyboard
+order, headings after navigation, invalid fields, failed saves, retained inputs,
+role restrictions and direct links to unavailable states. The verification record
+belongs to the current implementation run; this page does not assert that a
+production integration has passed.
