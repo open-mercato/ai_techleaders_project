@@ -74,6 +74,7 @@ export {
   type DisputeStatus,
   type IDispute,
 } from './disputes/dispute.entity';
+export {
   PLATFORM_SETTINGS_ID,
   PlatformSettings,
   type IPlatformSettings,
