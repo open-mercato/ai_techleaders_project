@@ -86,16 +86,29 @@ error does not carry them — they are never emitted as `null`.
   depth, because a caller can reach a service by another route (E01 spec, edge case 21).
 - `GET` and `POST /api/availability/slots` list and publish the signed-in mentor's active
   start times; `DELETE /api/availability/slots/[id]` soft-removes only a slot owned by that
-  mentor. The mutating verbs inherit the standard CSRF check. A duplicate active start answers
+  mentor, and answers 409 `conflict` instead when a booking still holds the slot (a
+  `confirmed` one, or a `pending` hold that has not lapsed). The message names the session's
+  length and its start in UTC (#74). The mutating verbs inherit the standard CSRF check. A duplicate active start answers
   the existing 409 `conflict` envelope, and owner responses are explicit `{ id, startsAt }`
   DTOs rather than entities. The owner DTO additively exposes optional `isFuture`, populated on
-  every live response from one server-clock snapshot with an inclusive `startsAt >= now` rule;
-  the exact public slot allowlist remains `{ id, startsAt, meetsLeadTime }`. A mentor may retain up to 500 active slots; publication at the
+  every live response from one server-clock snapshot with an inclusive `startsAt >= now` rule,
+  and optional `booking` (`{ id, lengthMinutes, status }` or `null`), the active booking on
+  that slot (#74); the exact public slot allowlist is `{ id, startsAt, meetsLeadTime,
+  viableLengths }`. A mentor may retain up to 500 active slots; publication at the
   cap answers 422 and asks the mentor to remove an existing time. Owner and public reads use
   that same explicit upper bound.
 - `GET /api/mentors/[slug]` additively includes `slots`, ordered by start time, with
-  `{ id, startsAt, meetsLeadTime }`. `meetsLeadTime` is true through the exact two-hour
-  boundary. Source-level `MentorProfilePublicDto.slots` remains optional for Slice 2 callers,
+  `{ id, startsAt, meetsLeadTime, viableLengths }`. `meetsLeadTime` is true through the exact
+  two-hour boundary. `viableLengths` (#74) lists the session lengths whose half-open interval
+  hits no booking of that mentor that still holds its time. It is empty for a taken time and
+  is computed with the same predicate `BookingService.start` enforces. It is **required** on
+  the source-level `SlotPublicDto`, which is a deliberate exception to the optional-field
+  rule. `SlotService.listPublic` is its only producer, and a default would mean "offer every
+  length", which is exactly the defect #74 fixed. A caller that builds the DTO by hand must
+  now say what it offers. The presentational mirror of that shape, `MentorPageProfile.slots[]`
+  in `@devmentor/ui`, requires the key for the same reason: the only default it could take is
+  "nothing is booked", which is what made the page label a sold time `Available`. Source-level
+  `MentorProfilePublicDto.slots` remains optional for Slice 2 callers,
   while the HTTP projection always supplies the array.
 - Mentor profile projections add integer-cent pricing without changing the existing keys.
   The live owner projection includes `prices`, `priceCurrency`, `priceBounds` and `offerReadiness`; the live

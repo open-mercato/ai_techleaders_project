@@ -99,6 +99,7 @@ export {
 } from './services/mentors/mentor-profile.service';
 export {
   SlotService,
+  type SlotOwnerBookingDto,
   type SlotOwnerDto,
   type SlotPublicDto,
 } from './services/availability/slot.service';

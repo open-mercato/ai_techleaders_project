@@ -19,6 +19,8 @@
 #     tearing down a non-launchd app process — a bare background job shares this script's process
 #     group (no job control in a non-interactive shell), so `kill "$app_pid"` alone left the actual
 #     `next-server` child (npm's grandchild) running and the port still bound
+#   2026-10-05 repair: kickstart the submitted launchd job and poll for its pid — on macOS 26
+#     `launchctl submit` registers the job but leaves it "not running", so no pid was ever reported
 set -eu
 
 # Kills a process and every descendant, deepest first. Needed only on the non-launchd path: a
@@ -223,8 +225,13 @@ if [ "$HAS_LAUNCHCTL" -eq 1 ]; then
   launchctl submit -l "$launch_label" -- /bin/sh -c \
     'cd "$1"; set -a; . "$2"; set +a; PATH=$5; export PATH; exec "$6" run dev --workspace @devmentor/app -- --hostname 127.0.0.1 --port "$3" --webpack > "$4" 2>&1' \
     sh "$project_root" "$project_root/$ENV_FILE" "$app_port" "$project_root/$APP_LOG" "$tool_path" "$npm_command"
-  sleep 1
-  app_pid=$(launchctl print "gui/$(id -u)/$launch_label" | sed -n 's/^[[:space:]]*pid = \([0-9][0-9]*\)$/\1/p' | head -n 1)
+  launchctl kickstart "gui/$(id -u)/$launch_label" >/dev/null 2>&1 || true
+  app_pid=
+  for _ in $(seq 1 15); do
+    sleep 1
+    app_pid=$(launchctl print "gui/$(id -u)/$launch_label" | sed -n 's/^[[:space:]]*pid = \([0-9][0-9]*\)$/\1/p' | head -n 1)
+    [ -z "$app_pid" ] || break
+  done
   [ -n "$app_pid" ] || { echo 'launchd did not report an application pid.' >&2; exit 1; }
 else
   launch_label=

@@ -182,6 +182,7 @@ export default defineConfig({
         'packages/core/src/services/mentors/mentor-profile.service.ts',
         'packages/core/src/services/availability/slot.service.ts',
         'packages/core/src/services/bookings/booking.service.ts',
+        'packages/core/src/services/bookings/booking-occupancy.ts',
         'packages/core/src/services/payments/payment-gateway.port.ts',
         'packages/core/src/services/payments/payment.service.ts',
         'packages/core/src/services/payments/payout.service.ts',

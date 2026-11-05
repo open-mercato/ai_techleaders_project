@@ -46,10 +46,10 @@ describe('TC-AVAILABILITY-001 published slot lifecycle', () => {
       let publicResponse = await fetch(`${baseUrl}/api/mentors/${mentor.slug}`);
       expect(publicResponse.status).toBe(200);
       let publicPayload = (await publicResponse.json()) as {
-        data: { slots: { id: string; startsAt: string; meetsLeadTime: boolean }[] };
+        data: { slots: { id: string; startsAt: string; meetsLeadTime: boolean; viableLengths: number[] }[] };
       };
       expect(publicPayload.data.slots).toEqual([
-        { id: first.data.id, startsAt, meetsLeadTime: true },
+        { id: first.data.id, startsAt, meetsLeadTime: true, viableLengths: [25, 50] },
       ]);
 
       await runAgentBrowser(session, 'open', `${baseUrl}/m/${mentor.slug}`);
@@ -95,7 +95,7 @@ describe('TC-AVAILABILITY-001 published slot lifecycle', () => {
       expect(publicResponse.status).toBe(200);
       publicPayload = (await publicResponse.json()) as typeof publicPayload;
       expect(publicPayload.data.slots).toEqual([
-        { id: second.data.id, startsAt, meetsLeadTime: true },
+        { id: second.data.id, startsAt, meetsLeadTime: true, viableLengths: [25, 50] },
       ]);
     } catch (error) {
       await captureBrowserFailure(session, 'availability-lifecycle');
@@ -135,12 +135,12 @@ describe('TC-AVAILABILITY-002 inclusive two-hour lead time', () => {
       });
 
       expect(await service.listPublic(mentor.profileId)).toEqual([
-        { id: slot.id, startsAt: startsAt.toISOString(), meetsLeadTime: true },
+        { id: slot.id, startsAt: startsAt.toISOString(), meetsLeadTime: true, viableLengths: [25, 50] },
       ]);
 
       now = new Date(EXACT_BOUNDARY_NOW.getTime() + 1);
       expect(await service.listPublic(mentor.profileId)).toEqual([
-        { id: slot.id, startsAt: startsAt.toISOString(), meetsLeadTime: false },
+        { id: slot.id, startsAt: startsAt.toISOString(), meetsLeadTime: false, viableLengths: [25, 50] },
       ]);
     } finally {
       try {

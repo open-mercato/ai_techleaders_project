@@ -9,7 +9,13 @@ export interface MentorPageProfile {
   publicWorkUrl: string;
   bio: string;
   stackTags: string[];
-  slots?: { id: string; startsAt: string; meetsLeadTime: boolean }[];
+  /**
+   * `viableLengths` is required for the same reason it is required on the server's
+   * `SlotPublicDto`: an absent value would have to default to something, and the only
+   * available default — "nothing is booked" — is what made this page call a sold time
+   * `Available` (#74). A caller that renders a time says what it still sells.
+   */
+  slots?: { id: string; startsAt: string; meetsLeadTime: boolean; viableLengths: readonly number[] }[];
   prices?: { price25Cents: number; price50Cents: number; currency: string } | null;
 }
 
@@ -72,7 +78,11 @@ export function MentorPageView({ profile, actions }: MentorPageViewProps) {
       {profile.slots?.length ? (
         <ul className="grid gap-3 sm:grid-cols-2">
           {profile.slots.map((slot) => <li key={slot.id} className="rounded-xl border border-slate-200 bg-slate-50 p-4 dark:border-slate-700 dark:bg-slate-800">
-            <SlotTime startsAt={slot.startsAt} meetsLeadTime={slot.meetsLeadTime} />
+            <SlotTime
+              startsAt={slot.startsAt}
+              meetsLeadTime={slot.meetsLeadTime}
+              booked={slot.viableLengths.length === 0}
+            />
           </li>)}
         </ul>
       ) : <p className="rounded-xl border border-slate-200 bg-slate-50 p-4 text-sm text-slate-700 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300">No future times are published. Check this page again later.</p>}
