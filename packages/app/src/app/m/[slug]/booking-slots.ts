@@ -12,7 +12,7 @@ export interface BookableSlot {
 
 export type SessionMinutes = 25 | 50;
 
-export interface SlotChoice {
+interface SlotChoice {
   id: string;
   start: string;
   label: string;

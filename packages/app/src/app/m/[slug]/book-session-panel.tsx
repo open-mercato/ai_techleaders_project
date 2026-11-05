@@ -20,7 +20,7 @@ import {
   type SessionMinutes,
 } from './booking-slots';
 
-export interface MentorPrices {
+interface MentorPrices {
   price25Cents: number;
   price50Cents: number;
   currency: string;
