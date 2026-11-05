@@ -8,6 +8,7 @@ import { SessionNote } from './notes/session-note.entity';
 import { SessionMessage } from './sessions/session-message.entity';
 import { Payout } from './payments/payout.entity';
 import { Invitation } from './invitations/invitation.entity';
+import { InvitationBatch } from './invitations/invitation-batch.entity';
 import { MentorProfile } from './mentors/mentor-profile.entity';
 import { PlatformSettings } from './operator/platform-settings.entity';
 
@@ -59,6 +60,10 @@ export {
 } from './notifications/notification-kind';
 export { ROLES, type Role } from './auth/roles';
 export { Invitation, type IInvitation } from './invitations/invitation.entity';
+export {
+  InvitationBatch,
+  type IInvitationBatch,
+} from './invitations/invitation-batch.entity';
 export { MentorProfile, type IMentorProfile } from './mentors/mentor-profile.entity';
 export {
   PLATFORM_SETTINGS_ID,
@@ -72,6 +77,7 @@ export const entities = [
   User,
   AuthRateLimit,
   MentorProfile,
+  InvitationBatch,
   Invitation,
   Slot,
   Booking,

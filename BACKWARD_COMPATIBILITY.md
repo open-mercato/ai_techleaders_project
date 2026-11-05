@@ -452,6 +452,14 @@ the change spans several concepts; note it in the PR body.
   breaking change to the harness: `packages/core/src/services/auth/seed-password.guard.test.ts`
   verifies the hash with the real `PasswordService` and fails when the two come apart.
 
+- Invitation batches (E05-S01): `invitation_batches` (`id`, timestamps, `number` int unique
+  and `>= 0`, `opened_by_id` nullable and **restricting** `users`, `resumed_at` timestamptz
+  nullable) and a required `invitations.batch_id` restricting `invitation_batches`, indexed by
+  `invitations_batch_index`. It replaced the free-text `invitations.batch varchar(64)` in one
+  migration (`invitation-batches`): pre-existing rows are backfilled into batch `0`, and the old
+  labels are not carried over — `down` restores the column empty, a recorded one-way loss.
+  The 20-invitation cap and the D18 stop are counted rules in `InvitationService`, not columns;
+  `resumed_at` is the only thing that lifts the stop and is set by hand under R18.
 - Platform settings (E05-S02): `platform_settings` holds **exactly one row** (`id` int = 1,
   enforced by `platform_settings_single_row`), with `min_price_25_cents`, `max_price_25_cents`,
   `min_price_50_cents`, `max_price_50_cents` (CHECK `> 0` and `min <= max` per length),
@@ -548,6 +556,10 @@ what the branch ruleset requires. CI itself invokes `build`, `typecheck`,
 `typecheck:storybook`, `typecheck:prototype`, `build-storybook`, `lint`, `test:unit:coverage`,
 `test:prototype`, `test:browser:install:ci` and `test:integration`, so those ten names are
 load-bearing even though `README.md`'s table does not list all of them.
+
+`npm run invite` keeps only `revoke` and `resend`: its `create` subcommand was removed by
+E05-S01 (it now exits non-zero pointing at `/admin/invitations`), because creation must go
+through the batch cap and the D18 stop that only the operator service enforces.
 
 **Breaking:** renaming or removing a script; renaming a CI job.
 
