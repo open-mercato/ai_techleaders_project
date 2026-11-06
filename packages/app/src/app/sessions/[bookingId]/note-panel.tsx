@@ -18,7 +18,7 @@ import { useState } from 'react';
 
 /** What the mentor reads until the written answer exists (D05 orders the answer first). */
 export const NOTE_ANSWER_FIRST_COPY = 'The written answer comes first.';
-export const NOTE_ANSWER_FIRST_DETAIL =
+const NOTE_ANSWER_FIRST_DETAIL =
   'Post the written answer above, then you can draft your private note about this session.';
 
 /** What the mentee reads while no sent note awaits them. An unsent draft is invisible (R12). */
