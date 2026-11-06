@@ -156,7 +156,7 @@ MikroORM CLI. Nothing under `packages/` reads `process.env` directly.
 | `MENTOR_PUBLISH_WINDOW_DAYS` | `14` | Days an accepted mentor has to publish a bookable session. Snapshotted at acceptance. |
 | `PLATFORM_CURRENCY` | `PLN` | **No longer the policy since E05-S02** — the price policy lives in the `platform_settings` row and is edited on `/admin/settings`; these three are still parsed and validated at startup (an invalid value still fails boot, a valid one changes nothing) until a later PR removes them. Fixed platform currency for mentor prices. The first release rejects every other currency. |
 | `PLATFORM_PRICE_BOUNDS` | `{"25":{"minCents":9000,"maxCents":60000},"50":{"minCents":18000,"maxCents":120000}}` | **No longer the policy since E05-S02** (see above); the migration seeded these values. Integer-cent inclusive bounds for 25- and 50-minute sessions. Must be valid JSON in the exact documented shape and no longer than 256 characters. |
-| `PLATFORM_FEE_PERCENT` | `20` | **No longer the policy since E05-S02** (see above); the migration seeded 20. DevMentor's share of a paid session, in whole percent (0-100). The fee **in force when a payment is confirmed** is snapshotted onto that booking, so changing this affects later sessions only. |
+| `PLATFORM_FEE_PERCENT` | `20` | **No longer the policy since E05-S02** (see above); the migration seeded 20. DevMentor's share of a paid session, in whole percent (0-100). Changing this variable changes no fee. The fee set on `/admin/settings` and **in force when a payment is confirmed** is snapshotted onto that booking, so a change there affects later sessions only. |
 
 ### Database
 
