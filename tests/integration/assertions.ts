@@ -78,7 +78,7 @@ export interface NodeQuery {
  * intended screen has — its `heading`, its own navigation links — over chrome that every
  * page shares, since chrome would still be there after a redirect to the wrong page.
  */
-export interface AbsenceProof {
+interface AbsenceProof {
   /** What the tree is, named for the failure message (`"the mentee's /home"`). */
   tree: string;
   /** Nodes that must be present in the same snapshot. */

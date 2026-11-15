@@ -12,14 +12,14 @@ export interface BookableSlot {
 
 export type SessionMinutes = 25 | 50;
 
-export interface SlotChoice {
+interface SlotChoice {
   id: string;
   start: string;
   label: string;
   blockedReason?: string;
 }
 
-export interface SlotDay {
+interface SlotDay {
   date: string;
   label: string;
   slots: SlotChoice[];

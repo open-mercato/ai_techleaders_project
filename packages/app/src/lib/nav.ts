@@ -36,7 +36,7 @@ import type { Role } from '@devmentor/core';
  */
 
 /** One workspace link: where it goes, and its accessible name. */
-export interface NavLink {
+interface NavLink {
   href: string;
   label: string;
 }

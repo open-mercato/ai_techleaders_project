@@ -1,7 +1,7 @@
 import { defineReadiness } from '../../domain/readiness';
 import type { StackTag } from '../../domain/vocabularies/stack-tags';
 
-export interface MentorPageReadinessInput {
+interface MentorPageReadinessInput {
   publicWorkUrl: string | null;
   bio: string | null;
   stackTags: readonly StackTag[];
@@ -28,7 +28,7 @@ export const mentorPagePublishable = defineReadiness<
   },
 ]);
 
-export interface MentorOfferReadinessInput {
+interface MentorOfferReadinessInput {
   publishedAt: Date | null;
   price25Cents: number | null;
   price50Cents: number | null;

@@ -1,7 +1,7 @@
 import type { DemoUser } from './auth-model';
 import type { SessionState } from './session-model';
 import { sessionForUser, sessionKey, type ConfirmedSession } from './session-view-model';
-export type ActivityItem = { id:string; title:string; description:string; href:string };
+type ActivityItem = { id:string; title:string; description:string; href:string };
 export function sessionActivity(booking:ConfirmedSession,user:DemoUser|null,state:SessionState):ActivityItem[] {
   if (!sessionForUser(booking,user)) return [];
   const key=sessionKey(booking);

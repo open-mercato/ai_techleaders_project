@@ -26,13 +26,13 @@ import { integrationArtifactsDirectory } from './agent-browser';
 export const appLogPath = resolve(integrationArtifactsDirectory, 'app.log');
 
 /** One captured message, exactly the fields `LogMailerAdapter` emits. */
-export interface CapturedMail {
+interface CapturedMail {
   to: string;
   subject: string;
   text: string;
 }
 
-export interface WaitForMailOptions {
+interface WaitForMailOptions {
   /** The log file to poll. Overridable so this helper is unit-testable against a fixture. */
   logPath?: string;
   /**

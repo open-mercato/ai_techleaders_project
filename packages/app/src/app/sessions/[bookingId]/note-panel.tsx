@@ -18,13 +18,13 @@ import { useState } from 'react';
 
 /** What the mentor reads until the written answer exists (D05 orders the answer first). */
 export const NOTE_ANSWER_FIRST_COPY = 'The written answer comes first.';
-export const NOTE_ANSWER_FIRST_DETAIL =
+const NOTE_ANSWER_FIRST_DETAIL =
   'Post the written answer above, then you can draft your private note about this session.';
 
 /** What the mentee reads while no sent note awaits them. An unsent draft is invisible (R12). */
 export const NOTE_NOTHING_AWAITS_COPY = 'Nothing awaits your approval.';
 
-export interface NotePanelProps {
+interface NotePanelProps {
   bookingId: string;
   /** Reported by the server, never guessed here: a mentee must never be shown an editor. */
   viewerRole: 'mentee' | 'mentor';

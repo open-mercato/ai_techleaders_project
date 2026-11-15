@@ -12,9 +12,9 @@ import type {
 } from '../payment-gateway.port';
 
 /** The secret the mock signs with. Not a credential: it protects nothing real. */
-export const MOCK_WEBHOOK_SECRET = 'mock-webhook-secret';
+const MOCK_WEBHOOK_SECRET = 'mock-webhook-secret';
 
-export interface SimulatedDelivery {
+interface SimulatedDelivery {
   rawBody: string;
   signature: string;
 }

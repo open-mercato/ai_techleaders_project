@@ -64,7 +64,7 @@ const COPY: Record<NotificationDto['kind'], { title: string; description: string
   },
 };
 
-export interface UnreadNotificationsProps {
+interface UnreadNotificationsProps {
   /** Which side of the product this home is, so a notification links to the right list. */
   as: 'mentee' | 'mentor';
 }

@@ -3,7 +3,7 @@ import { closeOrm } from '@devmentor/db';
 
 type InviteService = Pick<InvitationService, 'revoke' | 'resend'>;
 
-export interface InviteEffects {
+interface InviteEffects {
   invitationService: InviteService;
   writeLine(value: string): void;
 }

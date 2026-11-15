@@ -26,7 +26,7 @@ const encoder = new TextEncoder();
  * nothing else, and it lets a test construct an input without inventing a whole
  * environment.
  */
-export type SessionSecretEnv = Pick<AppEnv, 'SESSION_SECRET' | 'SESSION_SECRET_PREVIOUS'>;
+type SessionSecretEnv = Pick<AppEnv, 'SESSION_SECRET' | 'SESSION_SECRET_PREVIOUS'>;
 
 /**
  * The one key anything ever signs with. Never the previous secret.

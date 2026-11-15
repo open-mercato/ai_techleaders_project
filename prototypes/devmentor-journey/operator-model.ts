@@ -11,12 +11,12 @@ export const settingsSchema = z.object({ minimum25: amount, maximum25: amount, m
   .refine(value => value.maximum25 >= value.minimum25, { path: ['maximum25'], message: 'Maximum must be at least the minimum.' })
   .refine(value => value.maximum50 >= value.minimum50, { path: ['maximum50'], message: 'Maximum must be at least the minimum.' });
 export const disputeSchema = z.object({ key: z.string(), reason: z.string().trim().min(1, 'Describe what was missing or incorrect.').max(2000) });
-export type DisputeContext = { booking: ConfirmedSession; phase: string; messages: { author: string; body: string }[] };
+type DisputeContext = { booking: ConfirmedSession; phase: string; messages: { author: string; body: string }[] };
 export const outcomeSchema = z.object({ id: z.string(), outcome: z.enum(['no_refund', 'manual_refund']), note: z.string().trim().min(1, 'Explain the outcome for both participants.').max(2000) });
-export type OperatorSettings = z.infer<typeof settingsSchema>;
-export type OperatorInvitation = { id: string; email: string; stack: string; acceptedAt: number | null; publishedAt: number | null; ownerId?: string };
-export type OperatorBatch = { number: number; invitations: OperatorInvitation[] };
-export type OperatorDispute = { id: string; bookingKey: string; session: string; menteeId: string; mentorId: string; reason: string; messages: { author: string; body: string }[]; outcome: 'no_refund' | 'manual_refund' | null; note: string | null };
+type OperatorSettings = z.infer<typeof settingsSchema>;
+type OperatorInvitation = { id: string; email: string; stack: string; acceptedAt: number | null; publishedAt: number | null; ownerId?: string };
+type OperatorBatch = { number: number; invitations: OperatorInvitation[] };
+type OperatorDispute = { id: string; bookingKey: string; session: string; menteeId: string; mentorId: string; reason: string; messages: { author: string; body: string }[]; outcome: 'no_refund' | 'manual_refund' | null; note: string | null };
 export type OperatorResult = { ok: true; data: { saved: true } } | { ok: false; error: { code: string; message: string; fieldErrors?: Record<string, string[]> } };
 export type BatchPreview = 'active' | 'full' | 'stopped' | 'empty';
 export const DEFAULT_SETTINGS: OperatorSettings = { minimum25: 90, maximum25: 600, minimum50: 180, maximum50: 1200, platformFee: 20 };

@@ -18,7 +18,7 @@ import { signInCookieHeader } from '../agent-browser';
  * gateway that moves no money — and the app under test uses the mock because the harness
  * sets no `STRIPE_SECRET_KEY`.
  */
-export const MOCK_WEBHOOK_SECRET = 'mock-webhook-secret';
+const MOCK_WEBHOOK_SECRET = 'mock-webhook-secret';
 
 export const CSRF_HEADERS = {
   'content-type': 'application/json',
@@ -39,7 +39,7 @@ export async function withOrm<T>(
 }
 
 /** Sign a body the way the mock gateway does, so the webhook route accepts it. */
-export function signDelivery(event: Record<string, unknown>): {
+function signDelivery(event: Record<string, unknown>): {
   rawBody: string;
   signature: string;
 } {
@@ -65,7 +65,7 @@ export async function deliverWebhook(
   return { status: response.status, outcome: await response.text() };
 }
 
-export interface ReservedBooking {
+interface ReservedBooking {
   id: string;
   cookie: string;
   checkoutSessionId: string;

@@ -5,7 +5,7 @@ import { resetPublishedMentorProfile, seedOfferReadyMentor } from './mentor';
 import { resetTextSessions, seedTextSessions } from './session';
 
 /** Everything an API scenario about one ended session needs, seeded in the one order that works. */
-export interface SessionScenario {
+interface SessionScenario {
   slug: string;
   bookingId: string;
   unpaidBookingId: string;

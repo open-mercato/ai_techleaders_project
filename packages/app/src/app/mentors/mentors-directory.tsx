@@ -5,7 +5,7 @@ import type { MentorListingDto } from '@devmentor/core';
 import { Button, MentorDirectory, MentorListingCard, initialsFor, priceLabel } from '@devmentor/ui';
 import { EmptyState } from '@devmentor/ui/backend';
 
-export interface MentorsDirectoryProps {
+interface MentorsDirectoryProps {
   mentors: MentorListingDto[];
   /** Every tag the product offers, not only the ones currently represented. */
   tags: string[];
