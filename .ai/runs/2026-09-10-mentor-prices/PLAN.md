@@ -4,7 +4,7 @@ Date: 2026-09-10
 Status: complete
 Issue: #18
 Epic: #8
-Source spec: .ai/specs/2026-09-08-mentor-prices.md
+Source spec: .ai/specs/implemented/2026-09-08-mentor-prices.md
 Architecture authority: .ai/specs/2026-09-08-mentors-become-bookable.md
 
 ## Tasks

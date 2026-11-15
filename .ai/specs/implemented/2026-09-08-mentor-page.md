@@ -1,7 +1,7 @@
 # DevMentor — E02-S02: The mentor page and its share link
 
 Date: 2026-09-08
-Status: active
+Status: implemented (the page, publish/unpublish and preview; E03 since added viable lengths, fix #74 / PR #83)
 Issue: [#16](https://github.com/open-mercato/ai_techleaders_project/issues/16) (epic #8)
 Depends on: E02-S01 (#15); E01 Slices 1, 2 and 4
 Design authority for architecture, data model and contracts:

@@ -192,7 +192,10 @@ it.
 `QaSessionSeeder` (run explicitly, never from `npm run db:seed`) plants three confirmed
 bookings between the seeded mock mentee and mock mentor — one starting in 30 minutes, one
 open now, one that ended an hour ago, the open one carrying two messages — so
-`npm run db:seed:sessions` followed by a sign-in reaches every state in one step. It is a
+`npm run db:seed:sessions` followed by a sign-in reaches every state in one step. (Later
+stories grew it to **six** fixtures: an ended session with the written answer posted, one with
+a note sent for approval and one with a declined note — `packages/db/src/seeders/qa-session.seeder.ts`
+`FIXTURES`; `AGENTS.md` lists all six.) It is a
 separate seeder class precisely so the default seed's empty-list state stays what E03's
 screens and integration tests expect.
 

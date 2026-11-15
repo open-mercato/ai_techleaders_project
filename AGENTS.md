@@ -153,6 +153,10 @@ webhook, which authenticates by verifying a signature. See `BACKWARD_COMPATIBILI
   sessions list is a state E03's screens and integration tests assert on. A booking needs two
   hours of lead time, so without this no manually created session can ever be open now. Safe
   to re-run: it deletes and recreates only the rows carrying its own fixture keys.
+- `npm run invite -- revoke|resend <id> --operator <label>` — revoke a pending mentor
+  invitation, or rotate its token and expiry and print the new link. `create` was removed by
+  E05-S01: invitations are created on `/admin/invitations` in batches of 20, and the
+  subcommand exits non-zero with that pointer.
 
 ### Configuration
 

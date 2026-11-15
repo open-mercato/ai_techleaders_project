@@ -1,11 +1,15 @@
 # DevMentor — E02-S03: Publishing slots
 
 Date: 2026-09-08
-Status: active
+Status: implemented (publish/list/remove, plus the E03 hand-offs: viable lengths and the
+active-booking conflict on removal, fix #74 / PR #83)
 Issue: [#17](https://github.com/open-mercato/ai_techleaders_project/issues/17) (epic #8)
 Depends on: E02-S01 (#15), E02-S02 (#16); E01 Slices 1, 2 and 4
-Design authority for architecture, data model and the occupancy rule:
-`.ai/specs/2026-09-08-mentors-become-bookable.md` (Slice 3, and the "occupancy rule" section)
+Design authority for architecture and data model:
+`.ai/specs/2026-09-08-mentors-become-bookable.md` (Slice 3). That spec has no "occupancy rule"
+section — it hands occupancy to E03; the rule in force (a booking that still holds its time
+occupies every slot its half-open interval overlaps) is recorded in `BACKWARD_COMPATIBILITY.md`
+§1 (`/api/availability/slots` and `GET /api/mentors/[slug]`) and `.ai/lessons.md`
 
 A **thin story spec** — behaviour, screens and acceptance criteria only.
 
