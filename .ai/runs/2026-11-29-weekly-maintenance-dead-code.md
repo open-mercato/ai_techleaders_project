@@ -97,3 +97,13 @@ confirmed no other importer.
 - The workflow's step-5 command `npx jscpd src` points at a path that doesn't exist. It
   should use `packages/*/src`.
 - `npm run check:agents` (the verify step) doesn't exist (reported by step 3).
+
+## Follow-up: verification fix (`check:agents`)
+
+The workflow's verify step runs `npm test && npm run check:agents`. The second script never
+existed in this repository, so verification failed even with all unit tests green. Added
+`scripts/check-agents/check-agents.mjs` (`npm run check:agents`): scans tracked `*.md` files for
+`review_by: YYYY-MM-DD` frontmatter, prints a warning for each passed date (exit 0) and an error
+for a value that is not a real date (exit 1). Today it reports 0 files, 0 warnings, 0 errors.
+Unit tests at 100% coverage; file added to `coverage.include`. Unrelated: under a load average of
+~90, `seed-password.guard.test.ts` (scrypt) can hit the 5s timeout; it passes in isolation.
