@@ -100,6 +100,8 @@ session's `userId` inside each service query, never from a request field. Exampl
 | `/api/notifications` | Session | Scoped to the recipient, at most 50 |
 | `POST /api/payments/webhook` | Stripe signature (`csrf: false`) | The only CSRF opt-out |
 | `GET /api/mentor/payouts`; `POST /api/operator/payouts/run` | Mentor / operator | |
+| `GET, POST /api/disputes` | A party to a confirmed booking | One open dispute per booking (partial unique index); the reason comes from the party, the outcome only from the operator |
+| `GET /api/operator/disputes[/id]`; `POST /api/operator/disputes/[id]/resolve` | Operator | The detail reads the session transcript; resolving records the outcome and never moves money |
 | `GET, PUT /api/operator/settings` | Operator | Price bounds and platform fee; one row under a row lock, `updated_by_id` is the only record of who changed it (T-15) |
 | `GET /api/users`, `/admin/*` | Operator (checked live against `OPERATOR_EMAILS`) | Checked in the route and the service |
 | `GET /api/health` | No | Returns `databaseError` text |

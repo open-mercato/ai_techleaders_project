@@ -19,6 +19,11 @@ vi.mock('@devmentor/ui/backend', async (importOriginal) => ({
 
 // The note panel is its own polled resource with its own tests; here it is a probe that records
 // what the screen hands it, so this file's `useApiResource` double stays the session's alone.
+vi.mock('./dispute-panel', () => ({
+  DisputePanel: (props: Record<string, unknown>) => (
+    <div data-testid="dispute-panel">{JSON.stringify(props)}</div>
+  ),
+}));
 vi.mock('./note-panel', () => ({
   NotePanel: (props: Record<string, unknown>) => (
     <div data-testid="note-panel">{JSON.stringify(props)}</div>
@@ -549,5 +554,19 @@ describe('SessionScreen session note', () => {
     render(<SessionScreen bookingId={BOOKING_ID} backHref="/mentor/sessions" />);
 
     expect(noteProps()).toMatchObject({ viewerRole: 'mentor', mentorName: 'you', answerPosted: true });
+  });
+});
+
+describe('SessionScreen dispute', () => {
+  it('hands the dispute panel the session and its window state', () => {
+    loaded(view({ window: ENDED, answer: ANSWER, answerOwed: false }));
+
+    render(<SessionScreen bookingId={BOOKING_ID} backHref="/home" />);
+
+    expect(JSON.parse(screen.getByTestId('dispute-panel').textContent ?? '{}')).toEqual({
+      bookingId: BOOKING_ID,
+      windowState: 'ended',
+      timeZone: ZONE,
+    });
   });
 });

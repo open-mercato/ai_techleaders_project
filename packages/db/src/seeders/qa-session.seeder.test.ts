@@ -4,6 +4,7 @@ import { Booking } from '../entities/bookings/booking.entity';
 import { MentorProfile } from '../entities/mentors/mentor-profile.entity';
 import { Payout } from '../entities/payments/payout.entity';
 import { SessionNote } from '../entities/notes/session-note.entity';
+import { Dispute } from '../entities/disputes/dispute.entity';
 import { SessionMessage } from '../entities/sessions/session-message.entity';
 import { Slot } from '../entities/availability/slot.entity';
 import { User } from '../entities/auth/user.entity';
@@ -210,13 +211,14 @@ describe('QaSessionSeeder', () => {
 
     await new QaSessionSeeder().run(harness.em);
 
-    // Messages, then any note, then any payout, then the booking, then the slot: a payout restricts its
+    // Messages, then any dispute, then any note, then any payout, then the booking, then the slot: a payout restricts its
     // booking and a booking restricts its slot, so neither can go before what points at it,
     // and leaving the slot behind would eventually hit the active-slot index.
     expect(harness.deleted.map((call) => call.entity)).toEqual([
-      ...Array.from({ length: 6 }, () => [SessionMessage, SessionNote, Payout, Booking, Slot]).flat(),
+      ...Array.from({ length: 6 }, () => [SessionMessage, Dispute, SessionNote, Payout, Booking, Slot]).flat(),
     ]);
-    expect(harness.deleted.slice(0, 5).map((call) => call.where)).toEqual([
+    expect(harness.deleted.slice(0, 6).map((call) => call.where)).toEqual([
+      { booking: 'old-booking' },
       { booking: 'old-booking' },
       { booking: 'old-booking' },
       { booking: 'old-booking' },

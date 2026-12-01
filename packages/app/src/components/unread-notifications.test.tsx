@@ -129,6 +129,7 @@ describe('UnreadNotifications', () => {
   it.each([
     { kind: 'note_approved', title: 'Your session note was approved' },
     { kind: 'note_declined', title: 'Your session note needs a redraft' },
+    { kind: 'dispute_resolved', title: 'A dispute about your session was resolved' },
   ] as const)('sends a $kind notification to its own session, for the mentor', ({ kind, title }) => {
     resolves([{ ...unread, kind, bookingId: 'b-9' }]);
     render(<UnreadNotifications as="mentor" />);

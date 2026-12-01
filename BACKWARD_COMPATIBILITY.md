@@ -180,6 +180,19 @@ error does not carry them — they are never emitted as `null`.
 - `makeCrudRoute` behavior asserted by `packages/core/src/http/makeCrudRoute.test.ts`:
   the default id parameter `id`, and the messages "This operation is not supported",
   "Missing resource id", and "Request body must be valid JSON".
+- Quality disputes (E05-S03), all enveloped and additive: `GET /api/disputes?booking=<id>`
+  (either party; the latest dispute or `null`; 400 without a well-formed id) and
+  `POST /api/disputes` (`{ bookingId, reason }`; 403 non-party, checked before any state;
+  409 before the session starts, for a session that is not `confirmed`, or while one is
+  open); `GET /api/operator/disputes`, `GET /api/operator/disputes/[id]` and
+  `POST /api/operator/disputes/[id]/resolve` (`{ outcome: 'no_refund' | 'manual_refund',
+  outcomeNote }`; 409 once resolved — an outcome is never overwritten), operator-only.
+  **The operator transcript read is a deliberate scoping exception** to "a session is
+  readable only by its two parties" (R02): `TextSessionService.getForOperator` exists for
+  dispute resolution alone, is reached only through `GET /api/operator/disputes/[id]`, and
+  answers 404 for any session that was never disputed. Widening it — another route, another
+  caller, or dropping the dispute check — is a breaking change to that contract and needs its
+  own spec. No dispute route calls the payment gateway (R09).
 
 **Breaking:** removing or renaming a response field; changing a status code, an error
 code, or the envelope shape; making a currently public route require a session without
@@ -481,6 +494,14 @@ the change spans several concepts; note it in the PR body.
   defaults; code must never insert or delete another. Every price and fee consumer reads it
   through `PlatformSettingsService`, which is request-scoped and answers 503 when the row is
   missing.
+- Disputes (E05-S03): `disputes` (`id`, timestamps, `booking_id`, `raised_by_id` and the
+  nullable `resolved_by_id`, all **restricting**; `reason` text, `status` `open | resolved`
+  default `open`, `outcome` `no_refund | manual_refund`, `outcome_note`, `resolved_at`). The
+  partial unique index `disputes_open_booking_unique` allows one `open` dispute per booking;
+  `disputes_resolution_complete` sets the four resolution fields together exactly when the
+  status is `resolved`. Because a dispute restricts its booking, every fixture and seeder that
+  deletes bookings deletes the booking's disputes first. `notifications.kind` gains
+  `dispute_resolved`.
 
 **Breaking:** dropping or renaming a table or column; tightening a constraint that
 existing rows may violate; dropping or loosening either `roles` `CHECK`; editing an already
@@ -604,6 +625,9 @@ Event ids follow `concept.entity.action`. Today there are five, all subscribed i
   way, and the mentor needs to know that now rather than when a provider answers.
   `refunded` says whether one was owed at all — inside 24 hours the fee is forfeit (R09),
   which is a decision and not a failure.
+- `disputes.dispute.resolved`, payload `{ disputeId, bookingId, outcome }` (E05-S03),
+  emitted after the resolution commits; the subscriber notifies both parties. It carries no
+  reason and no note, and moves no money.
 
 **Breaking:** renaming an event id; removing or retyping a payload field.
 

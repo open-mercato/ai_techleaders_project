@@ -1,5 +1,5 @@
 import { createHmac } from 'node:crypto';
-import { Booking, MikroORM, Notification, Payout, SessionNote, Slot, entities } from '@devmentor/db';
+import { Booking, Dispute, MikroORM, Notification, Payout, SessionNote, Slot, entities } from '@devmentor/db';
 import { signInCookieHeader } from '../agent-browser';
 
 /**
@@ -167,6 +167,8 @@ export async function clearBookingData(databaseUrl: string): Promise<void> {
   await withOrm(databaseUrl, async (orm) => {
     const em = orm.em.fork();
     // A note `restrict`s its booking, so it has to go first.
+    // A dispute restricts its booking (E05-S03), like a note does.
+    await em.nativeDelete(Dispute, {});
     await em.nativeDelete(SessionNote, {});
     await em.nativeDelete(Payout, {});
     await em.nativeDelete(Notification, {});
