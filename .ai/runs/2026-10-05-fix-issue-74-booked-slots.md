@@ -22,6 +22,9 @@
   a time stops counting as chosen.
 - Mentor timetable (`/mentor/slots`): a new Booking column shows `Booked for N minutes`,
   `Held while the mentee pays` or `Not booked`. Booked rows offer no Remove action.
+  *(Later changed, 2026-10-06: the badge now carries only `Booked` / `On hold` with the length or
+  `Waiting for payment` on a muted line underneath — see
+  `.ai/runs/2026-10-06-mobile-booking-badge-fit.md`.)*
 
 - Review (fresh agent, `om-code-review`) requested one change: `BACKWARD_COMPATIBILITY.md` §1
   was stale. It was fixed in 4d7da7c, which also records the required `viableLengths` as a

@@ -7,6 +7,8 @@ when and how to add entries.
 Format: `- YYYY-MM-DD — one-line summary [(details)](lessons/slug.md)`
 Omit the link for lessons short enough to state inline.
 
+- 2026-11-06 — **A review fix that changes a specified rule must change the spec in the same commit.** The 2026-11-06 knowledge audit found E05-S01's review commit `1b8f9b9` had changed five service rules (open only when full, newest-batch-only creates, batch 0 closed, slot window from acceptance, no resend of an expired test-batch row) while the spec still described the old ones, and E05-S02 moved the price policy to `platform_settings` while three specs still named the env variables. A PLAN.md row is not a contract record. When a fix changes behaviour a spec states, edit the spec (or, for a spec already in `implemented/`, write a superseding one) in the same change, and grep the other active specs for the old rule.
+
 - 2026-10-08 — When the user asks for a spec for an *epic* but links one story, spec the
   epic: the one-capability-per-spec default narrowed "EPIC-05" to the linked #30 and the
   user corrected it — the named scope wins over the linked artifact; raise the split as a

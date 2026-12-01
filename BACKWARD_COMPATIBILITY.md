@@ -540,9 +540,11 @@ Variables, as listed in `.env.example` and documented in `README.md`'s Configura
   that gives sessions away. `PLATFORM_FEE_PERCENT` (whole percent, 0–100, default 20) is DevMentor's share
   of a paid session (D11/R10); the fee **in force at confirmation** is snapshotted onto the
   booking, so changing it never rewrites what an earlier session owed.
-  **Since E05-S02 the app no longer reads `PLATFORM_CURRENCY`, `PLATFORM_PRICE_BOUNDS` or
-  `PLATFORM_FEE_PERCENT`**: the policy is the `platform_settings` row (§3), edited on
-  `/admin/settings`. The three are still parsed and documented as the seed values; removing
+  **Since E05-S02 the app no longer takes its policy from `PLATFORM_CURRENCY`,
+  `PLATFORM_PRICE_BOUNDS` or `PLATFORM_FEE_PERCENT`**: the policy is the `platform_settings` row
+  (§3), edited on `/admin/settings`. The three are still parsed and validated at startup by
+  both zod schemas, so an invalid value still fails boot even though a valid one changes
+  nothing; they are documented as the seed values; removing
   them follows this section's path (both zod schemas, `.env.example`, `docs/DEVELOPMENT.md`,
   CI, the integration harness) in a later PR. A deployment that had customised them must
   re-enter its values once on `/admin/settings` — the migration seeds the compiled-in defaults.
@@ -589,11 +591,15 @@ referenced by `README.md`, `AGENTS.md`, `.github/workflows/ci.yml`,
 what the branch ruleset requires. CI itself invokes `build`, `typecheck`,
 `typecheck:storybook`, `typecheck:prototype`, `build-storybook`, `lint`, `test:unit:coverage`,
 `test:prototype`, `test:browser:install:ci` and `test:integration`, so those ten names are
-load-bearing even though `README.md`'s table does not list all of them.
+load-bearing even though the scripts table in `docs/DEVELOPMENT.md` does not list all of them.
 
 `npm run invite` keeps only `revoke` and `resend`: its `create` subcommand was removed by
 E05-S01 (it now exits non-zero pointing at `/admin/invitations`), because creation must go
-through the batch cap and the D18 stop that only the operator service enforces.
+through the batch cap and the D18 stop that only the operator service enforces. Since the
+E05-S01 review (`1b8f9b9`) `npm run invite -- resend` (and `InvitationService.resend`) also
+refuses, with `409 conflict`, an **expired** pending invitation of the D18 test batch: that row
+is a recorded non-publisher, and resending it would reopen a decided batch and lift the stop.
+Resending an unexpired invitation, or one from any other batch, is unchanged.
 
 **Breaking:** renaming or removing a script; renaming a CI job.
 

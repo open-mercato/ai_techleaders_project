@@ -1,7 +1,11 @@
 # DevMentor — E02-S04: Prices within the operator's bounds
 
 Date: 2026-09-08
-Status: ready — platform currency and initial bounds approved on 2026-09-10
+Status: implemented — platform currency and initial bounds approved on 2026-09-10. Superseded in
+part by E05-S02 (`.ai/specs/2026-10-06-operator.md`, PR #93): the bounds and currency now live in
+the single `platform_settings` row edited by the operator on `/admin/settings`; the
+`PLATFORM_CURRENCY` / `PLATFORM_PRICE_BOUNDS` variables below only seeded that row and are still
+validated at startup, but are no longer the policy.
 Issue: [#18](https://github.com/open-mercato/ai_techleaders_project/issues/18) (epic #8)
 Depends on: E02-S01 (#15), E02-S02 (#16), E02-S03 (#17); E01 Slices 1, 2 and 4
 Design authority for architecture, data model and money rules:
@@ -72,7 +76,8 @@ not a partially implemented behavior in this slice.
 
 `risk-high` (money), `needs-qa`, second reviewer. Compatibility: additive columns (§3); approved
 `PLATFORM_CURRENCY` and `PLATFORM_PRICE_BOUNDS` configuration (§4, additive), listed in `.env.example`
-and `README.md`. The approved defaults are production policy, not placeholders. A malformed,
+and `docs/DEVELOPMENT.md`. The approved defaults are production policy, not placeholders — since
+E05-S02 as the values the migration seeds into `platform_settings`, not as live configuration. A malformed,
 unsupported or incomplete resolved policy fails closed.
 
 `PLATFORM_CURRENCY` is the literal `PLN`. `PLATFORM_PRICE_BOUNDS` is a JSON object no longer than 256

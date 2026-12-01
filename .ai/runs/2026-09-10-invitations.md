@@ -4,7 +4,7 @@ Date: 2026-09-10
 Status: complete
 Issues: #15, #16
 Epic: #8
-Source doc: .ai/specs/2026-09-08-invitations.md
+Source doc: .ai/specs/implemented/2026-09-08-invitations.md
 Architecture and implementation authority: Slice 1 of `.ai/specs/2026-09-08-mentors-become-bookable.md`
 
 ## Goal
