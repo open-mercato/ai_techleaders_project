@@ -344,6 +344,8 @@ export default defineConfig({
         'packages/ui/src/time/LocalTime.tsx',
         'scripts/invite.ts',
         'scripts/payouts-run.ts',
+        'scripts/dev/index.mjs',
+        'scripts/dev/run.mjs',
         'scripts/release/release.mjs',
         'scripts/setup/effects.mjs',
         'scripts/setup/index.mjs',

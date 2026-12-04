@@ -1,4 +1,5 @@
 import { spawn } from 'node:child_process';
+import { randomBytes } from 'node:crypto';
 import { readFile, stat, writeFile } from 'node:fs/promises';
 import { connect } from 'node:net';
 
@@ -21,6 +22,7 @@ export const SPAWN_FAILED = -1;
  * @property {(host: string, port: number, timeoutMs: number) => Promise<boolean>} probeTcp
  * @property {(line: string) => void} log
  * @property {(ms: number) => Promise<void>} sleep
+ * @property {() => string} randomSecret
  * @property {string} nodeVersion
  * @property {string} platform
  * @property {Record<string, string|undefined>} env
@@ -96,6 +98,9 @@ export function createNodeEffects() {
     },
 
     sleep: (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
+
+    /** 32 random bytes, base64 — 44 characters, above `SESSION_SECRET`'s 32 minimum. */
+    randomSecret: () => randomBytes(32).toString('base64'),
 
     nodeVersion: process.version,
 
