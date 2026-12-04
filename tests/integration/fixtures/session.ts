@@ -38,7 +38,7 @@ interface TextSessionFixture {
 }
 
 const MINUTE = 60_000;
-const FIXTURE_FIRST_MESSAGE = 'Where should I validate an API request before saving it?';
+export const FIXTURE_FIRST_MESSAGE = 'Where should I validate an API request before saving it?';
 
 /** The fixture key, so cleanup removes exactly these rows and nothing a scenario made. */
 const KEYS = {
