@@ -42,9 +42,19 @@ npm run setup
 npm run dev
 ```
 
-`npm run setup` does everything the manual steps below do: installs workspace
-dependencies, creates `.env` from `.env.example`, makes sure a PostgreSQL is running,
-applies migrations, and seeds a sample mentor.
+`npm run setup` does everything the manual steps below do, plus two things a local
+sign-in needs:
+
+- installs workspace dependencies and creates `.env` from `.env.example`;
+- fills `SESSION_SECRET` with a generated value and `OPERATOR_EMAILS` with
+  `mock-operator@devmentor.test`, but only when `.env` leaves them unset or empty;
+- makes sure a PostgreSQL is running;
+- applies migrations and seeds the demo data (`npm run db:seed:demo`).
+
+After that, `npm run dev` serves an app you can sign in to. It reads the root `.env`
+through `scripts/dev/`, because Next on its own reads env files only from
+`packages/app`, and variables set in your shell still win. Restart the dev server after
+you edit `.env`.
 
 It is **idempotent** — run it as often as you like. Every step checks whether it is
 already done and reports itself as `ran` or `skipped`, so a second run only does the
@@ -54,14 +64,17 @@ work that is actually outstanding:
 ✔ Preflight (ran) — Node v24.10.0
 ↷ Install dependencies (skipped) — node_modules is up to date with package-lock.json
 ↷ Configure .env (skipped) — .env already exists and sets every documented variable
+↷ Prepare local sign-in (skipped) — .env already sets SESSION_SECRET and OPERATOR_EMAILS
 ✔ Start PostgreSQL (ran) — docker compose up -d postgres
 ✔ Wait for PostgreSQL (ran) — container reports healthy
 ✔ Apply migrations (ran) — npm run db:migrate
-✔ Seed sample data (ran) — npm run db:seed
+✔ Seed demo data (ran) — npm run db:seed:demo
 ```
 
-Your existing `.env` is never overwritten. If it is missing a variable that
-`.env.example` documents, setup leaves the file alone and warns you which key to add.
+Your existing `.env` is never replaced, and no value you set is changed. The only edit
+setup makes is filling an unset or empty `SESSION_SECRET` or `OPERATOR_EMAILS`. If
+`.env` is missing another variable that `.env.example` documents, setup warns you which
+key to add.
 Setting `DATABASE_URL` counts as setting the discrete `DB_HOST`, `DB_PORT`, `DB_NAME`,
 `DB_USER`, and `DB_PASSWORD` variables it replaces, so the URL style is never reported
 as incomplete.
@@ -106,15 +119,16 @@ The individual steps, if you would rather run them yourself or need to deviate:
 # 1. Install (links all workspaces)
 npm install
 
-# 2. Configure — copy the example and adjust if needed
+# 2. Configure — copy the example, then set SESSION_SECRET (at least 32 characters,
+#    e.g. `openssl rand -base64 32`) and OPERATOR_EMAILS=mock-operator@devmentor.test
 cp .env.example .env
 
 # 3. Start Postgres (defaults match .env)
 npm run db:up
 
-# 4. Create the schema and seed a sample mentor
+# 4. Create the schema and seed the demo data
 npm run db:migrate
-npm run db:seed
+npm run db:seed:demo
 
 # 5. Run the app
 npm run dev
@@ -411,8 +425,8 @@ for Next, the ORM, and request headroom, or deliberately lower the concurrency s
 
 | Command | Description |
 | --- | --- |
-| `npm run setup` | One-command install, configure, database up, migrate, and seed (idempotent; reuses an existing PostgreSQL, Docker only as fallback) |
-| `npm run dev` | Start the Next.js dev server |
+| `npm run setup` | One-command install, configure (including a local `SESSION_SECRET` and `OPERATOR_EMAILS` when empty), database up, migrate, and demo seed (idempotent; reuses an existing PostgreSQL, Docker only as fallback) |
+| `npm run dev` | Start the Next.js dev server with the root `.env` loaded |
 | `npm run build` / `npm run start` | Production build / serve |
 | `npm run typecheck` | `tsc --noEmit` across all packages |
 | `npm run lint` | ESLint, including dependency-direction rules |
@@ -432,6 +446,9 @@ for Next, the ORM, and request headroom, or deliberately lower the concurrency s
 | `npm run db:migrate` / `npm run db:migrate:down` | Apply / revert migrations |
 | `npm run db:seed` | Run the default seeder |
 | `npm run db:seed:sessions` | Plant six confirmed text-session fixtures for manual QA — one before its start, one open now, one ended with the written answer still owed, one ended with it posted, one with a note sent for approval, one with a note the mentee declined. Needs `db:seed` first, is safe to re-run, and is never part of `db:seed` |
+| `npm run db:seed:mentors` | Plant eight published catalogue mentors (`<slug>@catalog.devmentor.test`) with two weeks of slots |
+| `npm run db:seed:operator` | Fill every screen the mock operator can open: sessions, notes, payouts, notifications, invitations |
+| `npm run db:seed:demo` | `db:seed`, then the mentors, sessions and operator seeders (what `npm run setup` runs) |
 
 ## Testing and pull-request checks
 

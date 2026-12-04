@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import {
   DATABASE_URL_SUPERSEDES,
@@ -18,6 +19,8 @@ import {
   parseNodeMajor,
   parsePostgresUrl,
   resolveDatabaseTarget,
+  DEV_OPERATOR_EMAIL,
+  applyDevelopmentDefaults,
 } from './steps.mjs';
 
 describe('parseNodeMajor', () => {
@@ -354,6 +357,8 @@ describe('formatSummary', () => {
     expect(lines).toContain('Setup finished: 1 ran, 2 skipped, 1 warned, 0 failed.');
     expect(lines).toContain('  npm run dev');
     expect(lines.join('\n')).toContain('http://localhost:3000/admin');
+    expect(lines.join('\n')).toContain('mock-mentee@devmentor.test');
+    expect(lines.join('\n')).toContain(`${DEV_OPERATOR_EMAIL} (operator, reaches /admin)`);
   });
 
   it('tells the developer to re-run setup when a step failed', () => {
@@ -365,5 +370,43 @@ describe('formatSummary', () => {
     expect(lines).toContain('Setup finished: 1 ran, 0 skipped, 0 warned, 1 failed.');
     expect(lines.join('\n')).toContain('run `npm run setup` again');
     expect(lines.join('\n')).not.toContain('npm run dev');
+  });
+});
+
+describe('applyDevelopmentDefaults', () => {
+  const sessionSecret = 'generated-secret-generated-secret-0123456789';
+
+  it('matches the operator the database seeder creates', () => {
+    const seeder = readFileSync(new URL('../../packages/db/src/seeders/database.seeder.ts', import.meta.url), 'utf8');
+
+    expect(seeder).toContain(`SEED_OPERATOR_EMAIL = '${DEV_OPERATOR_EMAIL}'`);
+  });
+
+  it('fills empty assignments in place, quoted or exported, without touching the next line', () => {
+    const { text, filled } = applyDevelopmentDefaults(
+      'export SESSION_SECRET=""\n\nOPERATOR_EMAILS=  \nNEXT=1\n',
+      { sessionSecret },
+    );
+
+    expect(text).toBe(`SESSION_SECRET=${sessionSecret}\n\nOPERATOR_EMAILS=${DEV_OPERATOR_EMAIL}\nNEXT=1\n`);
+    expect(filled).toEqual(['SESSION_SECRET', 'OPERATOR_EMAILS']);
+  });
+
+  it('appends missing keys, adding the line break a file without one lacks', () => {
+    const { text } = applyDevelopmentDefaults('A=1', { sessionSecret });
+
+    expect(text).toBe(`A=1\nSESSION_SECRET=${sessionSecret}\nOPERATOR_EMAILS=${DEV_OPERATOR_EMAIL}\n`);
+  });
+
+  it('writes both keys into an empty file', () => {
+    const { text } = applyDevelopmentDefaults('', { sessionSecret });
+
+    expect(text).toBe(`SESSION_SECRET=${sessionSecret}\nOPERATOR_EMAILS=${DEV_OPERATOR_EMAIL}\n`);
+  });
+
+  it('never replaces a value the developer chose', () => {
+    const env = 'SESSION_SECRET=mine\nOPERATOR_EMAILS=founder@example.com\n';
+
+    expect(applyDevelopmentDefaults(env, { sessionSecret })).toEqual({ text: env, filled: [] });
   });
 });

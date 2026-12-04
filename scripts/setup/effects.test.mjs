@@ -41,6 +41,14 @@ describe('createNodeEffects', () => {
     await rm(directory, { recursive: true, force: true });
   });
 
+  it('generates a fresh base64 secret above the 32-character minimum each call', () => {
+    const first = effects.randomSecret();
+    const second = effects.randomSecret();
+
+    expect(first).toMatch(/^[A-Za-z0-9+/]{43}=$/);
+    expect(second).not.toBe(first);
+  });
+
   it('reports the running Node version, platform, and environment', () => {
     expect(effects.nodeVersion).toBe(process.version);
     expect(effects.platform).toBe(process.platform);

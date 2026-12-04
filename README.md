@@ -168,18 +168,8 @@ they stand.
 
 ## 🚀 Getting started
 
-Requires **Node ≥ 24**; Docker is optional. Run `npm install && npm run setup && npm run dev`
-and open <http://localhost:3000> — `npm run setup` is idempotent and does the whole job
-(installs the workspaces, writes `.env` from `.env.example`, reuses any PostgreSQL
-already listening and falls back to Docker Compose only when nothing answers, applies
-migrations, seeds the demo personas), reporting each step as `ran` or `skipped`. Sign in
-with email as `mock-mentee@devmentor.test`, or as `mock-operator@devmentor.test` to
-reach `/admin`, using the published demo password in
-`packages/db/src/seeders/seed-password.ts`; a mentor reaches the workspace at `/mentor`,
-and a public page appears at `/m/<slug>` once that mentor publishes one. Everything else
-— configuration variables, bring-your-own-PostgreSQL, manual setup, GitHub OAuth, the
-script table, tests and architecture — is in the
-**[development guide](./docs/DEVELOPMENT.md)**.
+Requires **Node ≥ 24**. Docker is optional. Three commands give you a running app with
+demo data:
 
 ```bash
 npm install
@@ -187,41 +177,39 @@ npm run setup
 npm run dev
 ```
 
-### Run the dev server with demo data
+Then open <http://localhost:3000>. `npm run setup` does the whole job and is safe to
+re-run, because every step reports itself as `ran` or `skipped`:
 
-`npm run setup` seeds only the mock personas, so `/mentors` and the signed-in screens
-start almost empty. To fill them:
-
-```bash
-npm run setup
-echo "SESSION_SECRET=$(openssl rand -base64 32)" >> .env
-ln -s ../../.env packages/app/.env
-npm run db:seed:demo
-npm run dev
-```
-
-- **`SESSION_SECRET`** is left unset in `.env.example`. Without it the app serves public
-  pages, but every sign-in fails.
-- **The link** is needed because `npm run dev` reads env files from `packages/app`, not
-  from the repository root. It makes the app use the same `.env` as setup and the
-  MikroORM CLI. Both paths are git-ignored. Do not `source` `.env` in your shell: that
-  strips the quotes from `PLATFORM_PRICE_BOUNDS` and every page fails.
-- **`npm run db:seed:demo`** runs the default seed and then three opt-in fixtures:
+- installs the workspaces;
+- writes `.env` from `.env.example`;
+- generates a local `SESSION_SECRET` and makes the seeded operator an operator through
+  `OPERATOR_EMAILS`, but only when `.env` leaves them empty;
+- reuses any PostgreSQL already listening, and starts one with Docker Compose only when
+  nothing answers;
+- applies migrations and seeds the demo data (`npm run db:seed:demo`):
+  - the mock personas;
   - eight published mentors with two weeks of slots;
   - the mock mentee's text sessions in every state;
   - a full operator workspace with sessions, notes, payouts, notifications and
     invitations.
 
-  It is safe to re-run, because each seeder replaces only its own rows.
+`npm run dev` reads that root `.env`. If you change `.env`, restart the dev server.
 
-All demo accounts use the password from `packages/db/src/seeders/seed-password.ts`:
+Sign in with email. Every demo account uses the password from
+`packages/db/src/seeders/seed-password.ts`:
 
 | Account | What you see |
 | --- | --- |
 | `mock-mentee@devmentor.test` | Mentee sessions, bookings and notes |
-| `mock-mentor@devmentor.test` | Mentor workspace at `/mentor` |
-| `mock-operator@devmentor.test` | Mentor workspace and `/admin` |
-| `*@catalog.devmentor.test` | The eight catalogue mentors on `/mentors` |
+| `mock-operator@devmentor.test` | Mentor workspace at `/mentor` and the admin panel at `/admin` |
+| `<slug>@catalog.devmentor.test`, e.g. `maja-kowalska@catalog.devmentor.test` | A catalogue mentor's workspace; their public page is `/m/<slug>` |
+
+`mock-mentor@devmentor.test` has no password on purpose. It signs in only through the
+mock GitHub identity that integration tests use.
+
+Everything else is in the **[development guide](./docs/DEVELOPMENT.md)**: configuration
+variables, bringing your own PostgreSQL, manual setup, GitHub OAuth, the script table,
+tests and architecture.
 
 ## 🚢 Deploy with Dokploy
 

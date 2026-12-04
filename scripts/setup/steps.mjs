@@ -241,6 +241,58 @@ export function missingEnvKeys(exampleText, envText) {
 }
 
 /**
+ * The operator a fresh development database can sign in as. Must equal
+ * `SEED_OPERATOR_EMAIL` in `packages/db/src/seeders/database.seeder.ts` — setup cannot
+ * import TypeScript, so `steps.test.mjs` guards the two against drift.
+ */
+export const DEV_OPERATOR_EMAIL = 'mock-operator@devmentor.test';
+
+/**
+ * Fill the two values a local sign-in needs, but only where `.env` leaves them unset or
+ * empty — a value the developer chose is never replaced.
+ *
+ * - `SESSION_SECRET`: without it every sign-in fails closed. `.env.example` leaves it
+ *   out on purpose (a committed secret is not a secret), so setup generates one per
+ *   machine instead.
+ * - `OPERATOR_EMAILS`: without it the seeded `mock-operator` cannot reach `/admin`.
+ *
+ * An existing empty assignment is filled in place; a missing or commented-out key is
+ * appended at the end of the file.
+ *
+ * @param {string} envText contents of `.env`
+ * @param {{sessionSecret: string}} values
+ * @returns {{text: string, filled: string[]}} the new contents and the keys it filled
+ */
+export function applyDevelopmentDefaults(envText, { sessionSecret }) {
+  const defaults = [
+    ['SESSION_SECRET', sessionSecret],
+    ['OPERATOR_EMAILS', DEV_OPERATOR_EMAIL],
+  ];
+  const declared = parseEnvAssignments(envText);
+  /** @type {string[]} */
+  const filled = [];
+  let text = String(envText);
+
+  for (const [key, value] of defaults) {
+    if (hasValue(declared[key])) {
+      continue;
+    }
+
+    const emptyAssignment = new RegExp(`^(?:export[ \\t]+)?${key}[ \\t]*=[ \\t]*(?:""|'')?[ \\t]*$`, 'm');
+
+    if (emptyAssignment.test(text)) {
+      text = text.replace(emptyAssignment, `${key}=${value}`);
+    } else {
+      text = `${text}${text === '' || text.endsWith('\n') ? '' : '\n'}${key}=${value}\n`;
+    }
+
+    filled.push(key);
+  }
+
+  return { text, filled };
+}
+
+/**
  * Decide whether `npm install` can be skipped.
  *
  * npm writes `node_modules/.package-lock.json` at the end of a successful install, so
@@ -393,6 +445,10 @@ export function formatSummary(results) {
     '  npm run dev',
     '',
     'Then open http://localhost:3000 (public) or http://localhost:3000/admin (admin).',
+    '',
+    'Sign in with email as mock-mentee@devmentor.test (mentee) or',
+    `${DEV_OPERATOR_EMAIL} (operator, reaches /admin). The password is`,
+    'SEED_PASSWORD in packages/db/src/seeders/seed-password.ts.',
   );
 
   return lines;

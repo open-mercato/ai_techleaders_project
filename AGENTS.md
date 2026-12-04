@@ -116,16 +116,22 @@ webhook, which authenticates by verifying a signature. See `BACKWARD_COMPATIBILI
 ### Scripts (run from the repo root)
 
 - `npm run setup` — one-command installer: `npm install`, `.env` from `.env.example`,
-  PostgreSQL available, migrations, seed. **Idempotent** — every step reports itself as
-  `ran` or `skipped`, an existing `.env` is never overwritten, and the dev server is
-  deliberately not started (`npm run dev` never exits). **Docker is a fallback, not a
+  local sign-in values, PostgreSQL available, migrations, demo seed (`db:seed:demo`).
+  **Idempotent** — every step reports itself as `ran` or `skipped`, and the dev server is
+  deliberately not started (`npm run dev` never exits). An existing `.env` is never
+  replaced. The one thing setup writes into it is filling `SESSION_SECRET` (generated)
+  and `OPERATOR_EMAILS` (`mock-operator@devmentor.test`) when they are unset or empty,
+  so a fresh clone can sign in and reach `/admin`. **Docker is a fallback, not a
   requirement**: setup TCP-probes the configured address (`DATABASE_URL`, else
   `DB_HOST`/`DB_PORT`, environment before `.env`) and reuses any PostgreSQL already
   listening; Compose is only used when nothing answers. Implementation in
   `scripts/setup/` (plain Node ESM, `node:*` built-ins only, so it runs on a fresh
   clone) — pure decisions in `steps.mjs`, all I/O behind the injectable effects in
   `effects.mjs`, ordering in `run.mjs`.
-- `npm run dev` — start the Next.js app (`@devmentor/app`).
+- `npm run dev` — start the Next.js app (`@devmentor/app`) through `scripts/dev/`, which
+  loads the root `.env` first (`process.loadEnvFile`; the real environment still wins)
+  because Next itself reads env files only from `packages/app`. Restart it after
+  editing `.env`.
 - `npm run build` / `npm run start` — production build / serve (force `NODE_ENV=production`).
 - `npm run typecheck` — `tsc --noEmit` across all packages.
 - `npm run lint` — ESLint (includes the dependency-direction rules).
@@ -168,32 +174,28 @@ webhook, which authenticates by verifying a signature. See `BACKWARD_COMPATIBILI
   notifications, and an invitation batch with one invitation per state. Needs `db:seed`
   first. Opt-in and re-runnable (fixture rows are deleted and recreated by their keys).
 - `npm run db:seed:demo` — `db:seed`, then `db:seed:mentors`, `db:seed:sessions` and
-  `db:seed:operator`, in that order. Use it to give a dev server realistic data. Re-runnable.
-  Never call it from integration tests: they own their data (see Testing requirements).
+  `db:seed:operator`, in that order. `npm run setup` runs it. Re-runnable. Never call it
+  from integration tests: they own their data (see Testing requirements).
 
 ### Running the dev server with seeded data
 
-1. Run `npm run setup`.
-2. Add `SESSION_SECRET=$(openssl rand -base64 32)` to the root `.env`. Without it,
-   sign-in fails.
-3. Link the root `.env` with `ln -s ../../.env packages/app/.env`. Next reads env files
-   only from `packages/app`, so without the link the app silently ignores the root
-   `.env`: `SESSION_SECRET`, `OPERATOR_EMAILS` and a non-default `DB_PORT` never reach
-   it. Never `source` the root `.env` in a shell, because that breaks the
-   `PLATFORM_PRICE_BOUNDS` JSON.
-4. Run `npm run db:seed:demo`.
-5. Run `npm run dev`.
+`npm install && npm run setup && npm run dev` is the whole procedure. Do not add manual
+steps such as linking `.env` into `packages/app` or sourcing it in a shell. Sourcing it
+breaks the `PLATFORM_PRICE_BOUNDS` JSON.
 
-Sign in as one of the following. All of them use `SEED_PASSWORD` from
-`packages/db/src/seeders/seed-password.ts`.
+Sign in with email using `SEED_PASSWORD` from `packages/db/src/seeders/seed-password.ts`:
 
-- `mock-mentee@devmentor.test`
-- `mock-mentor@devmentor.test`
-- `mock-operator@devmentor.test`, which also reaches `/admin`
-- any `*@catalog.devmentor.test` mentor
+- `mock-mentee@devmentor.test`: a mentee.
+- `mock-operator@devmentor.test`: reaches `/mentor` and `/admin`. Operator rights come
+  from `OPERATOR_EMAILS`, which setup fills.
+- `<slug>@catalog.devmentor.test`: a catalogue mentor.
 
-The README's "Run the dev server with demo data" section is the human-facing copy of
-these steps. Keep the two in step.
+`mock-mentor@devmentor.test` has no password on purpose. It is the GitHub-only account
+shape, reachable only through the mock identity adapter, and that adapter is allowed
+only in integration-test runs.
+
+The README's "Getting started" section is the human-facing copy of these steps. Keep the
+two in step.
 
 ### Configuration
 
@@ -201,7 +203,7 @@ these steps. Keep the two in step.
   `docker-compose.yml` (`devmentor` / `devmentor` / `devmentor`).
 - All env access funnels through zod schemas — `@devmentor/core` (`config/env.ts`) for
   the app, `@devmentor/db` (`env.ts`) for the MikroORM CLI. **Nothing under `packages/`
-  reads `process.env` directly.** There are exactly two documented exceptions, both
+  reads `process.env` directly.** There are exactly three documented exceptions, all
   outside `packages/`:
   - `tests/integration/environment.ts` — inherits the parent environment to pass
     ephemeral test configuration to migration/build/app child processes.
@@ -210,6 +212,9 @@ these steps. Keep the two in step.
     and `process.platform` behind the injectable `SetupEffects` adapter, and
     re-implements the `DATABASE_URL`-over-`DB_*` precedence in `steps.mjs`
     (`resolveDatabaseTarget`). Keep that precedence in step with the two zod schemas.
+  - `scripts/dev/index.mjs` — loads the root `.env` into the environment with
+    `process.loadEnvFile` before starting `next dev`. It reads no variable itself; the
+    app still validates everything through the zod schemas.
 
 ### Conventions & gotchas (learned the hard way — see `.ai/lessons.md`)
 

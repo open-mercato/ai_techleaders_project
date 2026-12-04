@@ -5,6 +5,7 @@ import {
   DATABASE_READY_TIMEOUT_MS,
   MINIMUM_NODE_MAJOR,
   configureEnvironment,
+  prepareLocalSignIn,
   installDependencies,
   npmExecutable,
   preflight,
@@ -30,6 +31,7 @@ function fakeEffects(overrides = {}) {
     probeTcp: vi.fn().mockResolvedValue(false),
     log: vi.fn(),
     sleep: vi.fn().mockResolvedValue(undefined),
+    randomSecret: vi.fn().mockReturnValue('generated-secret-generated-secret-0123456789'),
     nodeVersion: 'v24.10.0',
     platform: 'linux',
     env: {},
@@ -433,6 +435,49 @@ describe('runNpmScript', () => {
   });
 });
 
+describe('prepareLocalSignIn', () => {
+  it('fills an unset secret and an empty operator list, and never logs the secret', async () => {
+    const effects = fakeEffects({
+      readText: vi.fn().mockResolvedValue('A=1\n# SESSION_SECRET=\nOPERATOR_EMAILS=\n'),
+    });
+
+    const result = await prepareLocalSignIn(effects);
+
+    expect(result).toEqual({
+      name: 'Prepare local sign-in',
+      status: 'ran',
+      detail: 'filled SESSION_SECRET and OPERATOR_EMAILS in .env',
+    });
+    expect(effects.writeText).toHaveBeenCalledWith(
+      '.env',
+      'A=1\n# SESSION_SECRET=\nOPERATOR_EMAILS=mock-operator@devmentor.test\nSESSION_SECRET=generated-secret-generated-secret-0123456789\n',
+    );
+    expect(result.detail).not.toContain('generated-secret');
+    expect(effects.log).not.toHaveBeenCalled();
+  });
+
+  it('keeps values the developer already set and writes nothing', async () => {
+    const effects = fakeEffects({
+      readText: vi.fn().mockResolvedValue('SESSION_SECRET=mine-mine-mine-mine-mine-mine-mine-1\nOPERATOR_EMAILS=me@example.com\n'),
+    });
+
+    const result = await prepareLocalSignIn(effects);
+
+    expect(result.status).toBe('skipped');
+    expect(effects.writeText).not.toHaveBeenCalled();
+  });
+
+  it('fails when .env does not exist', async () => {
+    const effects = fakeEffects();
+
+    const result = await prepareLocalSignIn(effects);
+
+    expect(result.status).toBe('failed');
+    expect(result.detail).toContain('.env is missing');
+    expect(effects.randomSecret).not.toHaveBeenCalled();
+  });
+});
+
 describe('runSetup', () => {
   /**
    * Effects wired so every step succeeds against a healthy, already-installed repo
@@ -447,7 +492,11 @@ describe('runSetup', () => {
         return { code: 0, stdout: '', stderr: '' };
       }),
       mtime: vi.fn(async (path) => (path === 'package-lock.json' ? 100 : 200)),
-      readText: vi.fn(async (path) => (path === '.env.example' ? 'A=1\n' : 'A=local\n')),
+      readText: vi.fn(async (path) =>
+        path === '.env.example'
+          ? 'A=1\n'
+          : 'A=local\nSESSION_SECRET=an-existing-local-secret-of-32-chars\nOPERATOR_EMAILS=me@example.com\n',
+      ),
     });
   }
 
@@ -463,10 +512,12 @@ describe('runSetup', () => {
     expect(output).toContain('Preflight (ran)');
     expect(output).toContain('Install dependencies (skipped)');
     expect(output).toContain('Configure .env (skipped)');
+    expect(output).toContain('Prepare local sign-in (skipped)');
     expect(output).toContain('Start PostgreSQL (ran)');
     expect(output).toContain('Wait for PostgreSQL (ran)');
     expect(output).toContain('Apply migrations (ran)');
-    expect(output).toContain('Seed sample data (ran)');
+    expect(output).toContain('Seed demo data (ran)');
+    expect(effects.run).toHaveBeenCalledWith('npm', ['run', 'db:seed:demo']);
     expect(output).toContain('npm run dev');
   });
 

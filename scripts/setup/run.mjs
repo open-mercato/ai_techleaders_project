@@ -3,6 +3,7 @@ import {
   RAN,
   SKIPPED,
   WARNED,
+  applyDevelopmentDefaults,
   checkNodeVersion,
   formatStep,
   formatSummary,
@@ -116,6 +117,30 @@ export async function configureEnvironment(effects) {
   }
 
   return step('Configure .env', SKIPPED, '.env already exists and sets every documented variable');
+}
+
+/**
+ * Fill what a local sign-in needs — a generated `SESSION_SECRET` and the seeded operator
+ * in `OPERATOR_EMAILS` — wherever `.env` leaves them unset or empty. A value the
+ * developer set is kept as is. The generated secret is never logged.
+ *
+ * @param {import('./effects.mjs').SetupEffects} effects
+ */
+export async function prepareLocalSignIn(effects) {
+  const envText = await effects.readText('.env');
+
+  if (envText === null) {
+    return step('Prepare local sign-in', FAILED, '.env is missing — run `npm run setup` again to create it');
+  }
+
+  const { text, filled } = applyDevelopmentDefaults(envText, { sessionSecret: effects.randomSecret() });
+
+  if (filled.length === 0) {
+    return step('Prepare local sign-in', SKIPPED, '.env already sets SESSION_SECRET and OPERATOR_EMAILS');
+  }
+
+  await effects.writeText('.env', text);
+  return step('Prepare local sign-in', RAN, `filled ${filled.join(' and ')} in .env`);
 }
 
 /**
@@ -268,9 +293,13 @@ export async function runSetup(effects, options = {}) {
     async () => [preflight(effects)],
     async () => [await installDependencies(effects)],
     async () => [await configureEnvironment(effects)],
+    async () => [await prepareLocalSignIn(effects)],
     () => provisionDatabase(effects, options),
     async () => [await runNpmScript(effects, 'Apply migrations', 'db:migrate')],
-    async () => [await runNpmScript(effects, 'Seed sample data', 'db:seed')],
+    // The demo seed (default seed plus the mentor catalogue, QA sessions and operator
+    // workspace) so a fresh dev server has something to show. Integration tests are
+    // unaffected: they seed their own throwaway database.
+    async () => [await runNpmScript(effects, 'Seed demo data', 'db:seed:demo')],
   ];
 
   effects.log('DevMentor setup — re-running is safe; completed steps are skipped.');
