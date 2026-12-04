@@ -9,7 +9,7 @@ import { money } from './flow';
 import { navigate } from './navigation';
 import './mentor-profile.css';
 
-export interface MentorProfileScreenProps {
+interface MentorProfileScreenProps {
   prices: { 25: number; 50: number };
   reviews: MentorReview[];
   profile?: MentorProfile | null;

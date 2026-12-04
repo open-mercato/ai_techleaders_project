@@ -13,19 +13,19 @@ import {
   entities,
 } from '@devmentor/db';
 
-export interface PublishedMentorFixture {
+interface PublishedMentorFixture {
   profileId: string;
   slug: string;
   publicWorkUrl: string;
   bio: string;
 }
 
-export interface FutureMentorSlotFixture {
+interface FutureMentorSlotFixture {
   slotId: string;
   startsAt: string;
 }
 
-export interface OfferReadyMentorFixture
+interface OfferReadyMentorFixture
   extends PublishedMentorFixture, FutureMentorSlotFixture {
   price25Cents: number;
   price50Cents: number;
@@ -71,7 +71,7 @@ export async function seedPublishedMentorProfile(
   }
 }
 
-export interface MentorProfileMissingStackFixture {
+interface MentorProfileMissingStackFixture {
   profileId: string;
   publicWorkUrl: string;
   bio: string;

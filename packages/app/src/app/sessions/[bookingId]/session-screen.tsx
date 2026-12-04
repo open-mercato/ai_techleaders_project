@@ -165,7 +165,7 @@ export function transcriptMessages(
   }));
 }
 
-export interface SessionScreenProps {
+interface SessionScreenProps {
   bookingId: string;
   /**
    * Where "back" goes, supplied by the page from the caller's own roles.

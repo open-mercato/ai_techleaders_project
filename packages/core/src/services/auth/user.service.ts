@@ -326,7 +326,7 @@ function toUserDto(user: IUser): UserDto {
 /** A `roles_changed` payload waiting for its transaction to commit, or nothing to say. */
 export type PendingRolesChange = EventMap['auth.user.roles_changed'] | null;
 
-export interface StagedRoleGrant {
+interface StagedRoleGrant {
   roles: readonly Role[];
   sessionVersion: number;
   change: PendingRolesChange;

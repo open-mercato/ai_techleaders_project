@@ -65,7 +65,7 @@ export async function deliverWebhook(
   return { status: response.status, outcome: await response.text() };
 }
 
-export interface ReservedBooking {
+interface ReservedBooking {
   id: string;
   cookie: string;
   checkoutSessionId: string;

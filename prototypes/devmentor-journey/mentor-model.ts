@@ -32,7 +32,7 @@ export const mentorProfileSchema = z.object({
   stacks: z.array(z.enum(MENTOR_STACKS, 'Choose one of the available technologies.'))
     .min(1, 'Choose at least one technology.').transform(values => [...new Set(values)]),
 });
-export type PriceBounds = { minimum25: number; maximum25: number; minimum50: number; maximum50: number };
+type PriceBounds = { minimum25: number; maximum25: number; minimum50: number; maximum50: number };
 const DEFAULT_PRICE_BOUNDS: PriceBounds = { minimum25: 90, maximum25: 600, minimum50: 180, maximum50: 1200 };
 export function createMentorPricesSchema(bounds: PriceBounds) {
   return z.object({

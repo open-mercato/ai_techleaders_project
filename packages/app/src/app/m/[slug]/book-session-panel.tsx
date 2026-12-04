@@ -26,7 +26,7 @@ interface MentorPrices {
   currency: string;
 }
 
-export interface BookSessionPanelProps {
+interface BookSessionPanelProps {
   mentorSlug: string;
   mentorName: string;
   slots: BookableSlot[];

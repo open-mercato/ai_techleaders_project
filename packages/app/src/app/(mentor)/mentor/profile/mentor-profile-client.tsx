@@ -14,7 +14,7 @@ import {
 } from '@devmentor/ui/backend';
 import { useState } from 'react';
 
-export interface MentorProfileClientProps {
+interface MentorProfileClientProps {
   appUrl: string;
   stackOptions: readonly { label: string; value: string }[];
 }

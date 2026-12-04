@@ -5,7 +5,7 @@ import type { SessionListItemDto } from '@devmentor/core';
 import { Button, SessionCard, SessionIsTextNotice } from '@devmentor/ui';
 import { EmptyState, ErrorMessage, LoadingMessage, useApiResource } from '@devmentor/ui/backend';
 
-export interface SessionsListProps {
+interface SessionsListProps {
   /** `mentee` or `mentor` — which side of the booking this screen is. */
   as: 'mentee' | 'mentor';
   emptyTitle: string;

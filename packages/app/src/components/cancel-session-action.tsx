@@ -18,7 +18,7 @@ import {
 } from '@devmentor/ui';
 import { apiCall, ErrorMessage } from '@devmentor/ui/backend';
 
-export interface CancelSessionActionProps {
+interface CancelSessionActionProps {
   session: SessionListItemDto;
   /** Called once the cancellation landed, so the list can re-read itself. */
   onCancelled: () => void;

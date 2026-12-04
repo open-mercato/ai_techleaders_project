@@ -24,7 +24,7 @@ const NOTE_ANSWER_FIRST_DETAIL =
 /** What the mentee reads while no sent note awaits them. An unsent draft is invisible (R12). */
 export const NOTE_NOTHING_AWAITS_COPY = 'Nothing awaits your approval.';
 
-export interface NotePanelProps {
+interface NotePanelProps {
   bookingId: string;
   /** Reported by the server, never guessed here: a mentee must never be shown an editor. */
   viewerRole: 'mentee' | 'mentor';

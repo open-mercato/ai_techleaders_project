@@ -21,7 +21,7 @@ import {
  * The rows are written with the two seeded personas a mock sign-in can reach, so a scenario
  * can hold the same session from both sides.
  */
-export interface TextSessionFixture {
+interface TextSessionFixture {
   /** The session whose window is open right now. */
   openBookingId: string;
   /** The session whose window closed an hour ago. */

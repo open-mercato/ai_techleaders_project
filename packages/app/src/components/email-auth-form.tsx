@@ -36,7 +36,7 @@ import { homeFor } from '../lib/home-for';
 
 export type EmailAuthMode = 'sign-in' | 'register';
 
-export interface EmailAuthFormProps {
+interface EmailAuthFormProps {
   mode: EmailAuthMode;
   /** A validated same-site page path, or `''` for "no particular destination". */
   returnTo: string;

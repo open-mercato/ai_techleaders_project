@@ -19,7 +19,7 @@ interface SlotChoice {
   blockedReason?: string;
 }
 
-export interface SlotDay {
+interface SlotDay {
   date: string;
   label: string;
   slots: SlotChoice[];
