@@ -26,6 +26,7 @@ import { TextSessionService } from '../services/sessions/text-session.service';
 import { InvitationService } from '../services/invitations/invitation.service';
 import { MentorProfileService } from '../services/mentors/mentor-profile.service';
 import { PlatformSettingsService } from '../services/operator/platform-settings.service';
+import { DisputeService } from '../services/disputes/dispute.service';
 import { GithubIdentityAdapter } from '../services/auth/adapters/github-identity';
 import { MockGithubIdentityAdapter } from '../services/auth/adapters/mock-github-identity';
 import type { GithubIdentityPort } from '../services/auth/github-identity.port';
@@ -328,6 +329,7 @@ async function build(): Promise<AwilixContainer<Cradle>> {
     payoutService: asClass(PayoutService).scoped(),
     textSessionService: asClass(TextSessionService).scoped(),
     sessionNoteService: asClass(SessionNoteService).scoped(),
+    disputeService: asClass(DisputeService).scoped(),
     // Row-backed since E05-S02: reads `platform_settings` through the scope's EntityManager
     // and memoises that read for one request, so it is scoped like every other DB service.
     platformSettingsService: asClass(PlatformSettingsService).scoped(),
@@ -441,6 +443,13 @@ async function build(): Promise<AwilixContainer<Cradle>> {
       return withScope(({ notificationService }) => notificationService.onNoteDeclined(bookingId));
     },
   );
+  // Telling both parties a dispute about their session was resolved (E05-S03). Its own scope,
+  // for the same reason as the subscribers above; neither payload nor log carries the reason
+  // or the outcome note.
+  container.cradle.eventBus.on('disputes.dispute.resolved', ({ disputeId, bookingId, outcome }) => {
+    container.cradle.logger.info({ disputeId, bookingId, outcome }, 'disputes.dispute.resolved');
+    return withScope(({ notificationService }) => notificationService.onDisputeResolved(bookingId));
+  });
   container.cradle.eventBus.on(
     'availability.slot.published',
     ({ mentorProfileId, slotId, startsAt }) => {

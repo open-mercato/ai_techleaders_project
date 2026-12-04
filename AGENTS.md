@@ -153,6 +153,47 @@ webhook, which authenticates by verifying a signature. See `BACKWARD_COMPATIBILI
   sessions list is a state E03's screens and integration tests assert on. A booking needs two
   hours of lead time, so without this no manually created session can ever be open now. Safe
   to re-run: it deletes and recreates only the rows carrying its own fixture keys.
+- `npm run invite -- revoke|resend <id> --operator <label>` — revoke a pending mentor
+  invitation, or rotate its token and expiry and print the new link. `create` was removed by
+  E05-S01: invitations are created on `/admin/invitations` in batches of 20, and the
+  subcommand exits non-zero with that pointer.
+
+- `npm run db:seed:mentors` — plant a catalogue of eight published mentors
+  (`*@catalog.devmentor.test`, password `SEED_PASSWORD`) with different stacks, experience,
+  prices and two weeks of slots, so `/mentors` and its stack filter have realistic content.
+  Opt-in like `db:seed:sessions`, and re-runnable: it upserts the users and profiles and only
+  adds missing slots.
+- `npm run db:seed:operator` — fill every screen the mock operator can open: a published
+  mentor profile, nine sessions with the mock mentee in every state, notes, payouts,
+  notifications, and an invitation batch with one invitation per state. Needs `db:seed`
+  first. Opt-in and re-runnable (fixture rows are deleted and recreated by their keys).
+- `npm run db:seed:demo` — `db:seed`, then `db:seed:mentors`, `db:seed:sessions` and
+  `db:seed:operator`, in that order. Use it to give a dev server realistic data. Re-runnable.
+  Never call it from integration tests: they own their data (see Testing requirements).
+
+### Running the dev server with seeded data
+
+1. Run `npm run setup`.
+2. Add `SESSION_SECRET=$(openssl rand -base64 32)` to the root `.env`. Without it,
+   sign-in fails.
+3. Link the root `.env` with `ln -s ../../.env packages/app/.env`. Next reads env files
+   only from `packages/app`, so without the link the app silently ignores the root
+   `.env`: `SESSION_SECRET`, `OPERATOR_EMAILS` and a non-default `DB_PORT` never reach
+   it. Never `source` the root `.env` in a shell, because that breaks the
+   `PLATFORM_PRICE_BOUNDS` JSON.
+4. Run `npm run db:seed:demo`.
+5. Run `npm run dev`.
+
+Sign in as one of the following. All of them use `SEED_PASSWORD` from
+`packages/db/src/seeders/seed-password.ts`.
+
+- `mock-mentee@devmentor.test`
+- `mock-mentor@devmentor.test`
+- `mock-operator@devmentor.test`, which also reaches `/admin`
+- any `*@catalog.devmentor.test` mentor
+
+The README's "Run the dev server with demo data" section is the human-facing copy of
+these steps. Keep the two in step.
 
 ### Configuration
 

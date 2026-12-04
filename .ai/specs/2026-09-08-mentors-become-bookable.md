@@ -1,13 +1,22 @@
 # DevMentor — Mentors Become Bookable (E02)
 
 Date: 2026-09-08
-Status: active — moves to `implemented/` when its four first-iteration slices land
+Status: implemented — the four first-iteration slices and the E03 additions have landed.
+Superseded in part since (the current contract is the cited document, not this one):
+- E05-S01 (`.ai/specs/2026-10-06-operator.md`, PR #91): invitations are created on
+  `/admin/invitations` in batches of 20; `npm run invite -- create` refuses; the free-text
+  `invitations.batch` column is replaced by the required FK `invitations.batch_id`.
+- E05-S02 (same spec, PR #93): price bounds, the platform fee and the currency are read from the
+  single `platform_settings` row edited on `/admin/settings`, not from `PLATFORM_*` env
+  variables (still validated at startup, no longer the policy) — `BACKWARD_COMPATIBILITY.md` §4.
+- Fix #74 (PR #83): the public slot's `viableLengths` and the active-booking conflict on slot
+  removal are **required**, not additive — `BACKWARD_COMPATIBILITY.md` §1 records the exception.
 Issue: [#8](https://github.com/open-mercato/ai_techleaders_project/issues/8) — stories #15, #16, #17, #18
 Design authority: `.ai/specs/product-brief.md`, `.ai/specs/2026-09-01-engineering-standards.md`
 Builds on: `.ai/specs/2026-09-04-accounts-and-roles.md` (E01), `.ai/specs/2026-09-04-platform-primitives.md`
 Uses the non-normative pattern catalogue: `.ai/specs/2026-09-08-platform-primitives-ii.md`
-Story specs: `2026-09-08-invitations.md`, `-mentor-page.md`, `-availability-slots.md`,
-`-mentor-prices.md` — each owns its acceptance criteria and screens; this document is the sole
+Story specs (all in `implemented/`): `2026-09-08-invitations.md`, `-mentor-page.md`,
+`-availability-slots.md`, `-mentor-prices.md` — each owns its acceptance criteria and screens; this document is the sole
 authority for architecture, data model and contracts shared by those four stories. Stripe Connect is
 a separate 1.1 capability owned by `2026-09-08-stripe-connect-onboarding.md`; this epic records only
 the launch dependency on it.
@@ -198,7 +207,8 @@ packages/core/src/
   services/operator/platform-settings.service.ts   † B16′   (Slice 4)
   validators/mentors/{mentor-profile-update,mentor-prices-update}.schema.ts
   validators/availability/slot-create.schema.ts
-  config/env.ts                                  + PLATFORM_CURRENCY, PLATFORM_PRICE_BOUNDS (Slice 4),
+  config/env.ts                                  + PLATFORM_CURRENCY, PLATFORM_PRICE_BOUNDS (Slice 4;
+                                                   no longer the policy since E05-S02),
                                                    INVITATION_TTL_DAYS,
                                                    MENTOR_PUBLISH_WINDOW_DAYS (Slice 1)
   container/{container,cradle}.ts                + one registration per new service
@@ -274,7 +284,7 @@ and is added by hand to the `entities` array in `packages/db/src/entities/index.
 | `accepted_by_id` | `uuid` null, FK `users` | **not unique** — see below |
 | `publish_due_at` | `timestamptz` null | `acceptedAt + MENTOR_PUBLISH_WINDOW_DAYS` (14, R17), snapshotted |
 | `revoked_at` | `timestamptz` null | the operator's undo for a wrong address |
-| `batch` | `varchar(64)` null | free text until #30 gives batches a table |
+| `batch` | `varchar(64)` null | free text until #30 — replaced by E05-S01 with the required FK `batch_id` → `invitation_batches` |
 
 `token_hash` is unique so a duplicate mint is a constraint violation rather than two live links. The
 partial state (`accepted_at` set with `accepted_by_id` null, or the reverse) is impossible because both
@@ -386,7 +396,7 @@ check and never defines its own opt-out.
 | `/api/mentors/me/publish` | POST | `mentor` + CSRF | — | owner DTO, or `422` with `fieldErrors` from the readiness gate |
 | `/api/mentors/me/unpublish` | POST | `mentor` + CSRF | — | owner DTO with `publishedAt: null`; slug retained |
 | `/api/mentors/me/prices` | PUT | `mentor` + CSRF | `mentorPricesUpdateSchema` | owner DTO, or `422` naming the breached bound |
-| `/api/mentors/[slug]` | GET | **public** | — | public DTO; `prices` and slots as defined below; `404` if unpublished; E03 additively adds viable lengths |
+| `/api/mentors/[slug]` | GET | **public** | — | public DTO; `prices` and slots as defined below; `404` if unpublished; E03 adds viable lengths as a **required** `viableLengths` (fix #74) |
 | `/api/availability/slots` | GET, POST | `mentor`; CSRF on `POST` | `slotCreateSchema` | the mentor's slots / the created slot |
 | `/api/availability/slots/[id]` | DELETE | `mentor` + CSRF | — | `{ id }`; E03 adds the active-booking conflict |
 
@@ -412,7 +422,9 @@ Price reads use storage-safe values, never formatted decimal strings. The public
 `{ id, startsAt, meetsLeadTime }`, where `meetsLeadTime = startsAt >= now + 2h`. The owner DTO uses
 the same price object and additionally contains `priceBounds: { p25: PriceBounds; p50: PriceBounds }`;
 bounds never cross the public projection. E03 snapshots the cents and currency directly from this
-server-owned representation and additively supplies viable lengths.
+server-owned representation and supplies viable lengths — shipped by fix #74 as a **required**
+`viableLengths` on `SlotPublicDto`, a deliberate exception to the additive rule recorded in
+`BACKWARD_COMPATIBILITY.md` §1.
 
 Shared schemas in `core/src/validators/`, imported by both the route and `CrudForm`:
 
@@ -696,7 +708,8 @@ generated primitives. Integration coverage supplements and never replaces unit c
 7. **Pages and durable read** — `/invitation/[token]`, `GET /api/mentors/me/onboarding`, and `/mentor`
    showing the first publish-by deadline through `LocalTime` after redirect or refresh. Slice 1 uses
    existing feedback primitives; `ReadinessChecklist` ships with its B22 source in Slice 2.
-8. **`scripts/invite.ts`** (R18) with `create`, `revoke` and `resend` subcommands, its own complete unit
+8. **`scripts/invite.ts`** (R18) with `create`, `revoke` and `resend` subcommands (`create` retired
+   by E05-S01 in favour of `/admin/invitations`), its own complete unit
    coverage, an `invite` npm script and README documentation. Each command requires an operator label
    and prints a token-free audit line for the shared note; only successful create/resend separately
    prints the raw link.
@@ -755,7 +768,8 @@ generated primitives. Integration coverage supplements and never replaces unit c
 1. **`core/src/money/money.ts`** (B12′) — `Cents`, exact major-decimal parsing and `withinBounds`.
    Fee splitting remains #25's responsibility and R10 remains unchanged.
 2. **`vocabularies/session-lengths.ts`**; after founder confirmation, `config/env.ts` gains
-   `PLATFORM_CURRENCY` and `PLATFORM_PRICE_BOUNDS`, with the approved values as defaults; §4's six
+   `PLATFORM_CURRENCY` and `PLATFORM_PRICE_BOUNDS`, with the approved values as defaults (since
+   E05-S02 they only seed the `platform_settings` row); §4's six
    files move together. No `PLATFORM_FEE_PERCENT` lands before its first caller.
 3. **`PlatformSettingsService`** (B16′) — `get`, `boundsFor`, with the misconfiguration rejection.
 4. **`mentor-prices` migration** + entity; `mentorPricesUpdateSchema`;

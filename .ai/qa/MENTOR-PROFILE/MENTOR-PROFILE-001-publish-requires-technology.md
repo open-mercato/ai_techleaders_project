@@ -52,7 +52,7 @@ Screenshot: `test-results/integration/mentor-profile-publish-blocked-missing-tec
 
 - The rule is in `packages/core/src/services/mentors/readiness.ts` (`mentorPagePublishable`,
   key `stackTags`, label "Choose at least one technology.").
-- `.ai/specs/2026-09-08-mentor-page.md` (UI/UX section) says a refused publish returns `fieldErrors`
+- `.ai/specs/implemented/2026-09-08-mentor-page.md` (UI/UX section) says a refused publish returns `fieldErrors`
   keyed to the field so the message lands next to the input. Its acceptance criteria state this
   explicitly only for a missing public-work link. **Needs human review:** the expected result for a
   missing technology comes from the code and from behaviour observed in the running app, not from a

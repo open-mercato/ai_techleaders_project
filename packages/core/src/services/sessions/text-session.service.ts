@@ -1,5 +1,6 @@
 import {
   Booking,
+  Dispute,
   LockMode,
   MAX_MESSAGE_LENGTH,
   SessionMessage,
@@ -8,7 +9,7 @@ import {
   type IBooking,
   type ISessionMessage,
 } from '@devmentor/db';
-import type { Session } from '../../http/auth';
+import { requireRole, type Session } from '../../http/auth';
 import { ConflictError, ForbiddenError, NotFoundError, UnauthorizedError } from '../../http/errors';
 import type { EventBus } from '../../events/event-bus';
 import type { Clock } from '../../time/clock';
@@ -87,6 +88,20 @@ export interface SessionViewDto {
   answer: SessionAnswerDto | null;
   answerOwed: boolean;
   viewerRole: 'mentee' | 'mentor';
+}
+
+/**
+ * The transcript as the operator reads it to resolve a dispute (E05-S03). Names both parties
+ * rather than "you" and a counterpart, because the reader is neither.
+ */
+export interface OperatorTranscriptDto {
+  bookingId: string;
+  menteeName: string;
+  mentorName: string;
+  lengthMinutes: number;
+  window: SessionWindow;
+  messages: SessionMessageDto[];
+  answer: SessionAnswerDto | null;
 }
 
 /**
@@ -239,6 +254,40 @@ export class TextSessionService {
       answer,
       answerOwed: window.state === 'ended' && answer === null,
       viewerRole: isMentee ? 'mentee' : 'mentor',
+    };
+  }
+
+  /**
+   * The operator's read of a **disputed** session's transcript (E05-S03) — the one deliberate
+   * exception to "a session is readable only by its two parties" (R02), documented in
+   * `BACKWARD_COMPATIBILITY.md`. It exists for dispute resolution alone, so it refuses with
+   * 404 any booking that has never been disputed: the exception cannot become a general
+   * transcript browser. `getForParty` is untouched.
+   */
+  async getForOperator(bookingId: string): Promise<OperatorTranscriptDto> {
+    const session = await this.signedIn();
+    requireRole(session, 'operator');
+    const booking = await this.em.findOne(
+      Booking,
+      { id: bookingId },
+      { populate: ['mentee', 'mentorProfile', 'mentorProfile.user'] },
+    );
+    if (booking === null || (await this.em.count(Dispute, { booking: booking.id })) === 0) {
+      throw new NotFoundError(SESSION_NOT_FOUND_MESSAGE);
+    }
+    const messages = await this.em.find(
+      SessionMessage,
+      { booking: booking.id },
+      { populate: ['author'], orderBy: { createdAt: 'asc', id: 'asc' } },
+    );
+    return {
+      bookingId: booking.id,
+      menteeName: booking.mentee.displayName,
+      mentorName: booking.mentorProfile.user.displayName,
+      lengthMinutes: booking.lengthMinutes,
+      window: sessionWindow(booking, this.clock.now()),
+      messages: messages.map(toMessageDto),
+      answer: toAnswerDto(booking),
     };
   }
 

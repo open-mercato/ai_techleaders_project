@@ -18,6 +18,7 @@ const SESSION_KINDS: ReadonlySet<NotificationDto['kind']> = new Set([
   'note_awaiting_approval',
   'note_approved',
   'note_declined',
+  'dispute_resolved',
 ]);
 
 function destinationFor(
@@ -61,6 +62,10 @@ const COPY: Record<NotificationDto['kind'], { title: string; description: string
   note_declined: {
     title: 'Your session note needs a redraft',
     description: 'Your mentee declined the note and left a comment. Read it in the session.',
+  },
+  dispute_resolved: {
+    title: 'A dispute about your session was resolved',
+    description: 'The outcome and its note are on the session page.',
   },
 };
 

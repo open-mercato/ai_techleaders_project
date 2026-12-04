@@ -1,0 +1,53 @@
+import { signInCookieHeader } from '<worktree>/tests/integration/agent-browser';
+import pg from '<worktree>/node_modules/pg/lib/index.js';
+const base = 'http://127.0.0.1:3917';
+const csrf = { 'content-type': 'application/json', 'x-devmentor-request': '1' };
+const db = new pg.Client({ connectionString: process.env.DATABASE_URL });
+const out: string[] = [];
+const check = (n: string, ok: boolean, d: unknown = '') => out.push(`${ok ? 'PASS' : 'FAIL'} ${n} ${ok ? '' : JSON.stringify(d)}`);
+async function call(method: string, path: string, cookie: string, body?: unknown) {
+  const r = await fetch(base + path, { method, redirect: 'manual', headers: { ...(method === 'GET' ? {} : csrf), cookie }, body: body === undefined ? undefined : JSON.stringify(body) });
+  const text = await r.text(); let json: any = null; try { json = JSON.parse(text); } catch {}
+  return { status: r.status, json, text };
+}
+(async () => {
+  await db.connect();
+  for (let i = 0; i < 60; i++) { try { await fetch(base + '/api/health'); break; } catch { await new Promise(r => setTimeout(r, 1000)); } }
+  const mentee = await signInCookieHeader(base, 'mock-mentee'); const mentor = await signInCookieHeader(base, 'mock-mentor'); const op = await signInCookieHeader(base, 'mock-operator');
+  const q = async (sql: string, p: unknown[] = []) => (await db.query(sql, p)).rows;
+  const [future] = await q("select id from bookings where status='confirmed' and starts_at > now() order by starts_at limit 1");
+  const [ended] = await q("select b.id from bookings b where b.status='confirmed' and b.starts_at < now() - interval '2 hours' and exists (select 1 from session_messages m where m.booking_id=b.id) order by b.starts_at limit 1");
+  const [other] = await q("select id from bookings where status='confirmed' and starts_at < now() and id <> $1 order by starts_at desc limit 1", [ended.id]);
+  let r = await call('GET', `/api/disputes?booking=${ended.id}`, mentee); check('no dispute yet', r.status === 200 && r.json.data === null, r.json);
+  r = await call('GET', '/api/disputes', mentee); check('missing param 400', r.status === 400, r.status);
+  r = await call('POST', '/api/disputes', mentee, { bookingId: future.id, reason: 'too early' }); check('before start 409', r.status === 409 && /not started/.test(r.json.error.message), r.json);
+  r = await call('POST', '/api/disputes', op, { bookingId: ended.id, reason: 'stranger' }); check('non-party 403', r.status === 403, r.json);
+  await q("update bookings set status='cancelled' where id=$1", [other.id]);
+  r = await call('POST', '/api/disputes', mentee, { bookingId: other.id, reason: 'cancelled' }); check('cancelled booking 409', r.status === 409 && /confirmed/.test(r.json.error.message), r.json);
+  await q("update bookings set status='confirmed' where id=$1", [other.id]);
+  r = await call('POST', '/api/disputes', mentee, { bookingId: ended.id, reason: 'The mentor did not answer my question.' }); check('mentee raises', r.status === 200 && r.json.data.status === 'open' && r.json.data.raisedBy === 'mentee', r.json);
+  const disputeId = r.json.data.id;
+  r = await call('POST', '/api/disputes', mentor, { bookingId: ended.id, reason: 'second' }); check('second open 409', r.status === 409, r.json);
+  r = await call('GET', `/api/disputes?booking=${ended.id}`, mentor); check('mentor sees open dispute', r.json.data?.status === 'open', r.json);
+  r = await call('GET', '/api/operator/disputes', mentee); check('mentee list 403', r.status === 403, r.status);
+  r = await call('GET', '/api/operator/disputes', op); check('operator list', r.status === 200 && r.json.data.some((d: any) => d.id === disputeId && d.mentorName === 'Mock Mentor'), r.json);
+  r = await call('GET', `/api/operator/disputes/${disputeId}`, op); check('operator detail with transcript', r.status === 200 && r.json.data.transcript.messages.length > 0, r.json?.data?.transcript);
+  r = await call('GET', `/api/operator/disputes/${disputeId}`, mentor); check('mentor detail 403', r.status === 403, r.status);
+  r = await call('GET', '/api/operator/disputes/40000000-0000-4000-8000-000000000009', op); check('unknown dispute 404', r.status === 404, r.status);
+  r = await call('POST', `/api/operator/disputes/${disputeId}/resolve`, mentor, { outcome: 'no_refund', outcomeNote: 'x' }); check('mentor resolve 403', r.status === 403, r.status);
+  r = await call('POST', `/api/operator/disputes/${disputeId}/resolve`, op, { outcome: 'automatic', outcomeNote: 'x' }); check('bad outcome 422', r.status === 422, r.status);
+  r = await call('POST', `/api/operator/disputes/${disputeId}/resolve`, op, { outcome: 'manual_refund', outcomeNote: 'Refunded by hand in Stripe.' }); check('operator resolves', r.status === 200 && r.json.data.status === 'resolved' && r.json.data.outcome === 'manual_refund', r.json);
+  r = await call('POST', `/api/operator/disputes/${disputeId}/resolve`, op, { outcome: 'no_refund', outcomeNote: 'overwrite' }); check('second resolve 409, unchanged', r.status === 409, r.json);
+  r = await call('GET', `/api/disputes?booking=${ended.id}`, mentee); check('mentee sees outcome', r.json.data.outcome === 'manual_refund' && r.json.data.outcomeNote === 'Refunded by hand in Stripe.', r.json);
+  await new Promise(res => setTimeout(res, 500));
+  const notes = await q("select u.email from notifications n join users u on u.id=n.user_id where n.kind='dispute_resolved' and n.booking_id=$1 order by u.email", [ended.id]);
+  check('both parties notified', notes.length === 2, notes);
+  const [money] = await q("select refund_status from bookings where id=$1", [ended.id]); check('no money moved', money.refund_status === 'none', money);
+  r = await call('POST', '/api/disputes', mentor, { bookingId: ended.id, reason: 'A new concern after the outcome.' }); check('new dispute after resolution', r.status === 200, r.json);
+  { const again = await call('GET', `/api/operator/disputes/${r.json.data.id}`, op); check('history shows the resolved one', again.json.data.history.length === 1 && again.json.data.history[0].outcome === 'manual_refund', again.json?.data?.history); }
+  for (const [p, c] of [['/admin/disputes', op], [`/admin/disputes/${disputeId}`, op], [`/sessions/${ended.id}`, mentee]] as const) { r = await call('GET', p, c); check(`page ${p} 200`, r.status === 200, r.status); }
+  r = await call('GET', '/admin/disputes', mentor); check('mentor page redirected', r.status >= 300 && r.status < 400, r.status);
+  const noCsrf = await fetch(base + '/api/disputes', { method: 'POST', headers: { cookie: mentee, 'content-type': 'application/json' }, body: '{}' }); check('POST without CSRF 403', noCsrf.status === 403, noCsrf.status);
+  await q('delete from notifications where kind=$1', ['dispute_resolved']); await q('delete from disputes');
+  await db.end(); console.log(out.join('\n')); if (out.some(l => l.startsWith('FAIL'))) process.exit(1);
+})().catch(e => { console.error(e); process.exit(1); });

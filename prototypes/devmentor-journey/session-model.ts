@@ -4,7 +4,7 @@ import type { DemoUser } from './auth-model';
 import { sessionForUser, sessionKey, type ConfirmedSession } from './session-view-model';
 
 export type SessionPhase = 'upcoming' | 'open' | 'ended' | 'cancelled';
-export type SessionNote = { version: number; body: string; state: 'awaiting-approval' | 'approved' | 'declined'; comment: string };
+type SessionNote = { version: number; body: string; state: 'awaiting-approval' | 'approved' | 'declined'; comment: string };
 export type SessionState = {
   phase: SessionPhase;
   hoursBefore: number;

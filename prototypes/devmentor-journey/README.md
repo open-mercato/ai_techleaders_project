@@ -23,10 +23,10 @@ defines the account implementation. The E02 production specifications are also
 in the repository. Use the [E02 architecture and shared contracts](../../.ai/specs/2026-09-08-mentors-become-bookable.md)
 with the relevant story specification:
 
-- [Invitations](../../.ai/specs/2026-09-08-invitations.md)
-- [Mentor page](../../.ai/specs/2026-09-08-mentor-page.md)
-- [Availability](../../.ai/specs/2026-09-08-availability-slots.md)
-- [Prices](../../.ai/specs/2026-09-08-mentor-prices.md)
+- [Invitations](../../.ai/specs/implemented/2026-09-08-invitations.md)
+- [Mentor page](../../.ai/specs/implemented/2026-09-08-mentor-page.md)
+- [Availability](../../.ai/specs/implemented/2026-09-08-availability-slots.md)
+- [Prices](../../.ai/specs/implemented/2026-09-08-mentor-prices.md)
 - [Stripe Connect, iteration 1.1](../../.ai/specs/2026-09-08-stripe-connect-onboarding.md)
 
 These specifications define production behavior; the prototype simulates it for

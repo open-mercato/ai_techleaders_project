@@ -1,7 +1,9 @@
 # DevMentor — E02-S01: Invitations and the mentor role grant
 
 Date: 2026-09-08
-Status: active
+Status: implemented; superseded in part by E05-S01 (`.ai/specs/2026-10-06-operator.md`, PR #91) —
+invitations are now created on `/admin/invitations` in batches of 20, `npm run invite -- create`
+refuses with a pointer there, and only `revoke`/`resend` remain in the script.
 Issue: [#15](https://github.com/open-mercato/ai_techleaders_project/issues/15) (epic #8)
 Depends on: E01 Slices 1, 2 and 4 (the test toolchain, the session mechanism, shadcn `input`) — see the
 epic spec's prerequisite table; the issue names E01-S01 (#12), which covers only the session half
@@ -41,11 +43,11 @@ caller's session cookie** (because `grantRole` bumps `session_version`) and crea
 `MentorProfile.initialPublishDueAt`; later invitations never reset it. `revoke` and token-rotating
 `resend` apply only while an invitation is pending and lock against acceptance. At most one unresolved
 invitation may exist per normalized email. Also in: the by-hand `invite create|revoke|resend` script
-(R18), the mentor home's publish-by ask and the owner-scoped onboarding-status read that survives
+(R18; since E05-S01 only `revoke|resend` — `create` refuses and points at `/admin/invitations`), the mentor home's publish-by ask and the owner-scoped onboarding-status read that survives
 redirect/refresh.
 
-**Out:** batches of 20 and the two-week report (#30 — until then the operator counts from
-`publish_due_at` by hand); the mentor page fields (#16); a real mail transport (E01's log mailer is
+**Out:** batches of 20 and the two-week report (#30 — since shipped by E05-S01 on
+`/admin/invitations`); the mentor page fields (#16); a real mail transport (E01's log mailer is
 enough until the October batch, D16); any operator screen.
 
 ## 📝 UI/UX
@@ -102,14 +104,15 @@ revoked as a proxy for role removal. Emergency removal uses the separately audit
 operation, because invitation state alone cannot prove that a mentor role is safe to remove.
 
 Acceptance locks the persisted user before the invitation and profile so separate historical tokens
-for one account cannot race profile creation or reset the first deadline. The operator script is the
-production caller for create, revoke and resend and emits a token-free audit line for the shared note.
+for one account cannot race profile creation or reset the first deadline. The operator script was the
+production caller for create, revoke and resend — since E05-S01 creation happens only on
+`/admin/invitations` and the script keeps revoke and resend — and emits a token-free audit line for the shared note.
 
 ## 📝 Risks
 
 `risk-high` — this is the only self-service role grant in the product, and R07 forbids any other.
 `needs-qa`, second reviewer. Compatibility: a new table (`up` and `down`, §3), a new event (§6,
-additive), a new `invite` npm script (§5, additive, listed in `README.md`). Every changed production
+additive), a new `invite` npm script (§5, additive, listed in the scripts table of `docs/DEVELOPMENT.md`). Every changed production
 file, including pages and `scripts/invite.ts`, is explicitly included in the 100%-coverage gate.
 
 ## 📝 Decisions in play
