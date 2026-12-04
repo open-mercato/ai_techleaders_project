@@ -37,6 +37,7 @@
     "db:seed:sessions": "npm run seed:sessions --workspace @devmentor/db",
     "db:seed:mentors": "npm run seed:mentors --workspace @devmentor/db",
     "db:seed:operator": "npm run seed:operator --workspace @devmentor/db",
+    "db:seed:demo": "npm run db:seed && npm run db:seed:mentors && npm run db:seed:sessions && npm run db:seed:operator",
     "db:up": "docker compose up -d postgres",
     "db:down": "docker compose down",
     "prototype": "node scripts/build-prototype.mjs",

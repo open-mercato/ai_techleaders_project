@@ -167,6 +167,33 @@ webhook, which authenticates by verifying a signature. See `BACKWARD_COMPATIBILI
   mentor profile, nine sessions with the mock mentee in every state, notes, payouts,
   notifications, and an invitation batch with one invitation per state. Needs `db:seed`
   first. Opt-in and re-runnable (fixture rows are deleted and recreated by their keys).
+- `npm run db:seed:demo` — `db:seed`, then `db:seed:mentors`, `db:seed:sessions` and
+  `db:seed:operator`, in that order. Use it to give a dev server realistic data. Re-runnable.
+  Never call it from integration tests: they own their data (see Testing requirements).
+
+### Running the dev server with seeded data
+
+1. Run `npm run setup`.
+2. Add `SESSION_SECRET=$(openssl rand -base64 32)` to the root `.env`. Without it,
+   sign-in fails.
+3. Link the root `.env` with `ln -s ../../.env packages/app/.env`. Next reads env files
+   only from `packages/app`, so without the link the app silently ignores the root
+   `.env`: `SESSION_SECRET`, `OPERATOR_EMAILS` and a non-default `DB_PORT` never reach
+   it. Never `source` the root `.env` in a shell, because that breaks the
+   `PLATFORM_PRICE_BOUNDS` JSON.
+4. Run `npm run db:seed:demo`.
+5. Run `npm run dev`.
+
+Sign in as one of the following. All of them use `SEED_PASSWORD` from
+`packages/db/src/seeders/seed-password.ts`.
+
+- `mock-mentee@devmentor.test`
+- `mock-mentor@devmentor.test`
+- `mock-operator@devmentor.test`, which also reaches `/admin`
+- any `*@catalog.devmentor.test` mentor
+
+The README's "Run the dev server with demo data" section is the human-facing copy of
+these steps. Keep the two in step.
 
 ### Configuration
 
