@@ -93,6 +93,7 @@ describe('WorkspaceShell', () => {
       ['/admin/session-notes', 'Session notes'],
       ['/admin/invitations', 'Invitations'],
       ['/admin/settings', 'Settings'],
+      ['/admin/disputes', 'Disputes'],
     ]);
   });
 
@@ -103,6 +104,7 @@ describe('WorkspaceShell', () => {
       ['/admin/session-notes', 'Session notes'],
       ['/admin/invitations', 'Invitations'],
       ['/admin/settings', 'Settings'],
+      ['/admin/disputes', 'Disputes'],
       ['/mentor', 'Mentor workspace'],
       ['/mentor/profile', 'Mentor profile'],
       ['/mentor/prices', 'Session prices'],
@@ -121,6 +123,7 @@ describe('WorkspaceShell', () => {
       '/admin/session-notes',
       '/admin/invitations',
       '/admin/settings',
+      '/admin/disputes',
       '/mentor',
       '/mentor/profile',
       '/mentor/prices',

@@ -122,6 +122,59 @@ describe('CrudForm', () => {
     expect(document.activeElement).toBe(input('Email'));
   });
 
+  it('submits fixed values with the fields, validated by the same schema, without rendering them', async () => {
+    const schema = z.object({ name: z.string().min(1), resourceId: z.string().min(1) });
+    render(<CrudForm schema={schema} fields={textFields} endpoint="/api/things" fixedValues={{ resourceId: 'r-1' }} />);
+    expect(screen.queryByLabelText(/resourceId/)).toBeNull();
+    fireEvent.change(input('Name'), { target: { value: 'Ada' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    await waitFor(() => expect(request).toHaveBeenCalledWith('/api/things', { method: 'POST', body: { name: 'Ada', resourceId: 'r-1' } }));
+  });
+
+  it('shows an error on a fixed value in the form alert instead of swallowing it', async () => {
+    const schema = z.object({ name: z.string(), resourceId: z.string().min(5, 'That resource is not valid.') });
+    render(<CrudForm schema={schema} fields={textFields} endpoint="/api/things" fixedValues={{ resourceId: 'r' }} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    expect(screen.getByRole('alert').textContent).toBe('That resource is not valid.');
+    expect(request).not.toHaveBeenCalled();
+  });
+
+  it('routes server errors for unrendered keys to the alert, keeps field-scoped ones, and reports refusals', async () => {
+    const onError = vi.fn();
+    const refusal = {
+      code: 'validation',
+      message: 'Validation failed',
+      fieldErrors: { resourceId: ['Unknown resource.'], 'name.0': ['Too short.'], name: ['Taken.'] },
+    };
+    request.mockResolvedValueOnce({ ok: false, error: refusal });
+    render(<CrudForm schema={textSchema} fields={textFields} endpoint="/api/things" fixedValues={{ resourceId: 'r-1' }} onError={onError} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    expect(await screen.findByText('Unknown resource.')).toBeTruthy();
+    expect(screen.getByText('Taken.')).toBeTruthy();
+    expect(onError).toHaveBeenCalledExactlyOnceWith(refusal);
+
+    const conflict = { code: 'conflict', message: 'Someone else got there first.' };
+    request.mockResolvedValueOnce({ ok: false, error: conflict });
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    expect(await screen.findByText('Someone else got there first.')).toBeTruthy();
+    expect(onError).toHaveBeenLastCalledWith(conflict);
+  });
+
+  it('does not report a successful save as an error', async () => {
+    const onError = vi.fn();
+    render(<CrudForm schema={textSchema} fields={textFields} endpoint="/api/things" onError={onError} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    await waitFor(() => expect(request).toHaveBeenCalledOnce());
+    expect(onError).not.toHaveBeenCalled();
+  });
+
+  it('lets a rendered field win over a fixed value of the same name', async () => {
+    render(<CrudForm schema={textSchema} fields={textFields} endpoint="/api/things" fixedValues={{ name: 'fixed' }} />);
+    fireEvent.change(input('Name'), { target: { value: 'typed' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    await waitFor(() => expect(request).toHaveBeenCalledWith('/api/things', { method: 'POST', body: { name: 'typed' } }));
+  });
+
   it('focuses a root validation alert when there is no invalid field', () => {
     render(<CrudForm schema={textSchema.refine(() => false, 'These settings conflict.')} fields={textFields} endpoint="/api/profile" />);
     fireEvent.click(screen.getByRole('button', { name: 'Save' }));

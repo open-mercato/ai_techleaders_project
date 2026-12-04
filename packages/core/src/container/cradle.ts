@@ -18,6 +18,7 @@ import type { TextSessionService } from '../services/sessions/text-session.servi
 import type { InvitationService } from '../services/invitations/invitation.service';
 import type { MentorProfileService } from '../services/mentors/mentor-profile.service';
 import type { PlatformSettingsService } from '../services/operator/platform-settings.service';
+import type { DisputeService } from '../services/disputes/dispute.service';
 import type { GithubIdentityPort } from '../services/auth/github-identity.port';
 import type { Mailer } from '../services/notifications/mailer.port';
 import type { PaymentGateway } from '../services/payments/payment-gateway.port';
@@ -116,6 +117,11 @@ export interface Cradle {
    * the caller's own `session`.
    */
   sessionNoteService: SessionNoteService;
+  /**
+   * Quality disputes (E05-S03). SCOPED: it holds `em` and answers the party and operator
+   * questions through the caller's own `session`. Deliberately has no payment gateway.
+   */
+  disputeService: DisputeService;
   platformSettingsService: PlatformSettingsService;
   /**
    * Email verification (Slice 4). **SCOPED because it holds `em`** — it writes

@@ -4,7 +4,7 @@ import type { DemoUser } from './auth-model';
 import { sessionForUser, sessionKey, type ConfirmedSession } from './session-view-model';
 
 export type SessionPhase = 'upcoming' | 'open' | 'ended' | 'cancelled';
-export type SessionNote = { version: number; body: string; state: 'awaiting-approval' | 'approved' | 'declined'; comment: string };
+type SessionNote = { version: number; body: string; state: 'awaiting-approval' | 'approved' | 'declined'; comment: string };
 export type SessionState = {
   phase: SessionPhase;
   hoursBefore: number;
@@ -18,7 +18,7 @@ export type SessionState = {
 export type SessionResult = { ok: true; data: SessionState } | { ok: false; error: { code: string; message: string } };
 export const sessionActions = ['message', 'answer', 'note', 'approve', 'decline', 'cancel'] as const;
 export type SessionAction = typeof sessionActions[number];
-export const documentSchema = z.object({ body: z.string().trim().min(1, 'Write the answer or note before saving.').max(20000, 'Keep this text within 20,000 characters.'), intent: z.enum(['draft', 'send']) });
+const documentSchema = z.object({ body: z.string().trim().min(1, 'Write the answer or note before saving.').max(20000, 'Keep this text within 20,000 characters.'), intent: z.enum(['draft', 'send']) });
 export const messageSchema = z.object({ message: z.string().trim().min(1, 'Write a message before sending.').max(4000, 'Keep this message under 4,000 characters.') });
 export const declineSchema = z.object({ comment: z.string().trim().min(1, 'Tell the mentor what needs to change.').max(2000, 'Keep your comment under 2,000 characters.') });
 const fail = (code: string, message: string): SessionResult => ({ ok: false, error: { code, message } });

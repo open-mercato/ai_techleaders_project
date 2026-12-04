@@ -445,3 +445,36 @@ describe('NotificationService.onAnswerPosted', () => {
     );
   });
 });
+
+describe('NotificationService.onDisputeResolved (E05-S03)', () => {
+  it('tells both parties, links to the session, and carries neither the reason nor the note', async () => {
+    const h = makeHarness();
+
+    await h.service.onDisputeResolved(BOOKING_ID);
+
+    expect(h.created.map((row) => [row.kind, (row.user as { id: string }).id])).toEqual([
+      ['dispute_resolved', MENTEE_ID],
+      ['dispute_resolved', MENTOR_USER_ID],
+    ]);
+    expect(h.mailer.send.mock.calls.map(([message]) => message.to)).toEqual([
+      'ada@devmentor.test',
+      'mentor@devmentor.test',
+    ]);
+    for (const [message] of h.mailer.send.mock.calls) {
+      expect(message.subject).toBe('A dispute about your session was resolved');
+      expect(message.text).toContain(`${APP_URL}/sessions/${BOOKING_ID}`);
+    }
+  });
+
+  it('says nothing when the booking has gone', async () => {
+    const h = makeHarness({ stored: null });
+
+    await expect(h.service.onDisputeResolved(BOOKING_ID)).resolves.toBeUndefined();
+
+    expect(h.created).toHaveLength(0);
+    expect(h.logger.warn).toHaveBeenCalledWith(
+      { bookingId: BOOKING_ID },
+      'booking vanished before the dispute notification',
+    );
+  });
+});

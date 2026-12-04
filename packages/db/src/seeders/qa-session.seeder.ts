@@ -3,6 +3,7 @@ import { Seeder } from '@mikro-orm/seeder';
 import { Booking } from '../entities/bookings/booking.entity';
 import { MentorProfile } from '../entities/mentors/mentor-profile.entity';
 import { SessionNote } from '../entities/notes/session-note.entity';
+import { Dispute } from '../entities/disputes/dispute.entity';
 import { Payout } from '../entities/payments/payout.entity';
 import { SessionMessage } from '../entities/sessions/session-message.entity';
 import { Slot } from '../entities/availability/slot.entity';
@@ -165,6 +166,8 @@ export class QaSessionSeeder extends Seeder {
       if (previous !== null) {
         const slotId = previous.slot.id;
         await em.nativeDelete(SessionMessage, { booking: previous.id });
+        // A dispute restricts its booking (E05-S03), like a note does.
+        await em.nativeDelete(Dispute, { booking: previous.id });
         // A note `restrict`s its booking (it is the mentor's asset, never a side effect of a row
         // delete), so a fixture a tester has drafted a note on cannot go until the note does.
         await em.nativeDelete(SessionNote, { booking: previous.id });

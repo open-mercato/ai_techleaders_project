@@ -1,5 +1,5 @@
 import { createHmac } from 'node:crypto';
-import { Booking, MikroORM, Notification, Payout, SessionNote, Slot, entities } from '@devmentor/db';
+import { Booking, Dispute, MikroORM, Notification, Payout, SessionNote, Slot, entities } from '@devmentor/db';
 import { signInCookieHeader } from '../agent-browser';
 
 /**
@@ -18,7 +18,7 @@ import { signInCookieHeader } from '../agent-browser';
  * gateway that moves no money — and the app under test uses the mock because the harness
  * sets no `STRIPE_SECRET_KEY`.
  */
-export const MOCK_WEBHOOK_SECRET = 'mock-webhook-secret';
+const MOCK_WEBHOOK_SECRET = 'mock-webhook-secret';
 
 export const CSRF_HEADERS = {
   'content-type': 'application/json',
@@ -39,7 +39,7 @@ export async function withOrm<T>(
 }
 
 /** Sign a body the way the mock gateway does, so the webhook route accepts it. */
-export function signDelivery(event: Record<string, unknown>): {
+function signDelivery(event: Record<string, unknown>): {
   rawBody: string;
   signature: string;
 } {
@@ -167,6 +167,8 @@ export async function clearBookingData(databaseUrl: string): Promise<void> {
   await withOrm(databaseUrl, async (orm) => {
     const em = orm.em.fork();
     // A note `restrict`s its booking, so it has to go first.
+    // A dispute restricts its booking (E05-S03), like a note does.
+    await em.nativeDelete(Dispute, {});
     await em.nativeDelete(SessionNote, {});
     await em.nativeDelete(Payout, {});
     await em.nativeDelete(Notification, {});
