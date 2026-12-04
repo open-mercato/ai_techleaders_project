@@ -187,6 +187,42 @@ npm run setup
 npm run dev
 ```
 
+### Run the dev server with demo data
+
+`npm run setup` seeds only the mock personas, so `/mentors` and the signed-in screens
+start almost empty. To fill them:
+
+```bash
+npm run setup
+echo "SESSION_SECRET=$(openssl rand -base64 32)" >> .env
+ln -s ../../.env packages/app/.env
+npm run db:seed:demo
+npm run dev
+```
+
+- **`SESSION_SECRET`** is left unset in `.env.example`. Without it the app serves public
+  pages, but every sign-in fails.
+- **The link** is needed because `npm run dev` reads env files from `packages/app`, not
+  from the repository root. It makes the app use the same `.env` as setup and the
+  MikroORM CLI. Both paths are git-ignored. Do not `source` `.env` in your shell: that
+  strips the quotes from `PLATFORM_PRICE_BOUNDS` and every page fails.
+- **`npm run db:seed:demo`** runs the default seed and then three opt-in fixtures:
+  - eight published mentors with two weeks of slots;
+  - the mock mentee's text sessions in every state;
+  - a full operator workspace with sessions, notes, payouts, notifications and
+    invitations.
+
+  It is safe to re-run, because each seeder replaces only its own rows.
+
+All demo accounts use the password from `packages/db/src/seeders/seed-password.ts`:
+
+| Account | What you see |
+| --- | --- |
+| `mock-mentee@devmentor.test` | Mentee sessions, bookings and notes |
+| `mock-mentor@devmentor.test` | Mentor workspace at `/mentor` |
+| `mock-operator@devmentor.test` | Mentor workspace and `/admin` |
+| `*@catalog.devmentor.test` | The eight catalogue mentors on `/mentors` |
+
 ## 🚢 Deploy with Dokploy
 
 DevMentor ships with a production image and a separate Compose definition for

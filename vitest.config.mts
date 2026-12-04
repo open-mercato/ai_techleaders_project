@@ -262,6 +262,8 @@ export default defineConfig({
         'packages/db/migrations/Migration20261008130000_platform_settings.ts',
         'packages/db/migrations/Migration20261008133000_disputes.ts',
         'packages/db/src/seeders/database.seeder.ts',
+        'packages/db/src/seeders/mentor-catalog.seeder.ts',
+        'packages/db/src/seeders/operator-workspace.seeder.ts',
         'packages/db/src/seeders/qa-session.seeder.ts',
         'packages/db/src/seeders/seed-password.ts',
         'packages/ui/src/backend/actions/WorkflowAction.tsx',
