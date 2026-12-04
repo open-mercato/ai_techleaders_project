@@ -1,7 +1,9 @@
 # DevMentor — Mentors Become Bookable (E02)
 
 Date: 2026-09-08
-Status: implemented — the four first-iteration slices and the E03 additions have landed.
+Status: implemented — the four first-iteration slices and the E03 additions have landed. The file
+has not moved to `implemented/` yet: `tests/integration/mentor-booking.integration.test.ts` and
+`packages/ui/.storybook/E02Flow.mdx` link to this path, and that move is open as a team decision.
 Superseded in part since (the current contract is the cited document, not this one):
 - E05-S01 (`.ai/specs/2026-10-06-operator.md`, PR #91): invitations are created on
   `/admin/invitations` in batches of 20; `npm run invite -- create` refuses; the free-text
