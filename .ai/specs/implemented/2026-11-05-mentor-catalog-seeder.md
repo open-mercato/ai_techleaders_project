@@ -1,5 +1,8 @@
 # Mentor catalogue and operator workspace seeders
 
+Date: 2026-11-05
+Status: implemented on PR #104 (`aff739b`, merged 2026-12-04 as `8e48dfd`).
+
 ## Problem / Goal
 
 A fresh database has one bookable mentor at most (`mock-mentor`, and only after it

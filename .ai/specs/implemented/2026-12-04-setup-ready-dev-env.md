@@ -1,5 +1,8 @@
 # `npm run setup` leaves a dev server you can sign in to
 
+Date: 2026-12-04
+Status: implemented on PR #106 (`ee574a3`, merged 2026-12-04 as `c0e0cc1`).
+
 ## Problem / Goal
 
 On a fresh clone, `npm install && npm run setup && npm run dev` starts an app nobody can sign in to:
