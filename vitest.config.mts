@@ -342,6 +342,7 @@ export default defineConfig({
         'packages/ui/src/lib/money.ts',
         'packages/ui/src/time/formatInstant.ts',
         'packages/ui/src/time/LocalTime.tsx',
+        'scripts/check-agents/check-agents.mjs',
         'scripts/invite.ts',
         'scripts/payouts-run.ts',
         'scripts/dev/index.mjs',

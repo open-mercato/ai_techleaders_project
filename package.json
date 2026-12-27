@@ -23,6 +23,7 @@
     "lint": "eslint",
     "typecheck": "tsc --noEmit",
     "test": "npm run test:unit",
+    "check:agents": "node -e \"import('./scripts/check-agents/check-agents.mjs').then(({ main }) => { process.exitCode = main(); })\"",
     "test:unit": "vitest run --config vitest.config.mts",
     "test:unit:coverage": "vitest run --config vitest.config.mts --coverage",
     "test:prototype": "node --test prototypes/devmentor-journey/prototype.test.mjs prototypes/devmentor-journey/navigation.test.ts && vitest run --config prototypes/devmentor-journey/vitest.config.mts",
